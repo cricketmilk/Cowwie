@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="people" path="people/" />
+    <!-- Check-in trackers and reports, written fresh each time one is shared. -->
+    <cache-path name="reports" path="reports/" />
 </paths>

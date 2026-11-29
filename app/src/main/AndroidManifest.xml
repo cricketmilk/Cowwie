@@ -46,6 +46,30 @@
             android:name=".TasksActivity"
             android:exported="false" />
 
+        <!-- Check-ins: new hires and their 30/60/90-day, 6-month and 1-year
+             check-ins. Exported so a list can be shared straight into it: a
+             spreadsheet from mail or Files, or text copied out of one. -->
+        <activity
+            android:name=".CheckInsActivity"
+            android:exported="true"
+            android:label="@string/checkins_label"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="text/tab-separated-values" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+            </intent-filter>
+        </activity>
+
+        <!-- A tracker or report, shown before it is sent. -->
+        <activity
+            android:name=".ReportActivity"
+            android:exported="false" />
+
         <!-- Lets the system camera write captured photos into our private files dir. -->
         <provider
             android:name="androidx.core.content.FileProvider"

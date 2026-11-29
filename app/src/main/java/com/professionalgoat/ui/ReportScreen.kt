@@ -1,0 +1,213 @@
+package com.professionalgoat.ui
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.webkit.WebView
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.FileProvider
+import com.professionalgoat.checkins.EmailDraft
+import com.professionalgoat.checkins.ReportPdf
+import java.io.File
+
+/**
+ * A tracker or report as it will be received, with the three ways out: the
+ * drafted email (when it is for a manager), the share sheet, and the printer.
+ * What is attached is a PDF; if the PDF cannot be made the page itself goes.
+ */
+@Composable
+fun ReportScreen(
+    title: String,
+    html: String,
+    htmlFile: File,
+    email: EmailDraft?,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    var busy by remember { mutableStateOf(false) }
+    var pdf by remember { mutableStateOf<File?>(null) }
+    var preview by remember { mutableStateOf<WebView?>(null) }
+
+    /** Hands [then] the PDF, made once; the HTML page when it cannot be made. */
+    fun withAttachment(then: (File, String) -> Unit) {
+        pdf?.takeIf { it.exists() }?.let { then(it, "application/pdf"); return }
+        if (busy) return
+        busy = true
+        val out = File(htmlFile.parentFile, htmlFile.nameWithoutExtension + ".pdf")
+        ReportPdf.render(context, html, out) { made ->
+            busy = false
+            if (made != null && made.length() > 0) { pdf = made; then(made, "application/pdf") }
+            else then(htmlFile, "text/html")
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(top = 24.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onBack) { Text("‹ Back", fontSize = 16.sp) }
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        if (email != null) {
+            Text(
+                text = "To ${email.to.ifBlank { "(add the address in your mail app)" }} · ${email.subject}",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
+
+        AndroidView(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(12.dp)),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    // Our own static page: no scripts, no network, no files.
+                    settings.javaScriptEnabled = false
+                    settings.blockNetworkLoads = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
+                    loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+                    preview = this
+                }
+            },
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (email != null) {
+                Button(
+                    enabled = !busy,
+                    onClick = { withAttachment { file, mime -> sendEmail(context, email, file, mime) } },
+                    modifier = Modifier.weight(1.4f),
+                ) { Text(if (busy) "Preparing…" else "✉ Draft email", maxLines = 1) }
+            }
+            val share: () -> Unit = { withAttachment { file, mime -> shareFile(context, title, file, mime) } }
+            if (email == null) {
+                Button(enabled = !busy, onClick = share, modifier = Modifier.weight(1.4f)) {
+                    Text(if (busy) "Preparing…" else "Share PDF", maxLines = 1)
+                }
+            } else {
+                OutlinedButton(enabled = !busy, onClick = share, modifier = Modifier.weight(1f)) { Text("Share", maxLines = 1) }
+            }
+            OutlinedButton(
+                onClick = {
+                    val web = preview
+                    val activity = context as? Activity
+                    if (web != null && activity != null) {
+                        try {
+                            (activity.getSystemService(Context.PRINT_SERVICE) as PrintManager)
+                                .print(title, web.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "Printing isn't available on this phone", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            ) { Text("Print", maxLines = 1) }
+        }
+    }
+}
+
+private fun uriFor(context: Context, file: File): Uri =
+    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+
+/** Opens the mail app with everything filled in. Nothing is sent until you press send there. */
+private fun sendEmail(context: Context, email: EmailDraft, file: File, mime: String) {
+    try {
+        val uri = uriFor(context, file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            if (email.to.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(email.to))
+            putExtra(Intent.EXTRA_SUBJECT, email.subject)
+            putExtra(Intent.EXTRA_TEXT, email.body)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            // Only mail apps, not every app that can take a file.
+            context.startActivity(Intent(send).apply { selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) })
+        } catch (_: ActivityNotFoundException) {
+            context.startActivity(Intent.createChooser(send, "Send with"))
+        }
+    } catch (_: Exception) {
+        Toast.makeText(context, "Couldn't open a mail app", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun shareFile(context: Context, title: String, file: File, mime: String) {
+    try {
+        val uri = uriFor(context, file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "Share $title"))
+    } catch (_: Exception) {
+        Toast.makeText(context, "Couldn't share this report", Toast.LENGTH_SHORT).show()
+    }
+}

@@ -35,11 +35,48 @@ typed back into them.
 - **Follow-ups**: typed or spoken, due today/tomorrow/next week, optionally
   about someone in People. Overdue and today's show on the dashboard; tap the
   ring to complete.
+- **Check-ins**: every new hire's 30, 60 and 90-day check-ins, 90-day
+  evaluation, 6-month and 1-year check-ins, laid out with due dates the moment
+  the hire list goes in. See *New hire check-ins* below.
 - **People**: take a picture, say their name, add role, department and a note.
   New hires at orientation, candidates, the charge nurse you met once. Share or
   save a photo, or start a follow-up about them.
 - **Desk link**: pair with Ifreglen; see its briefs; send a spoken note; bridge
   notifications (opt-in via Android's notification access).
+
+### New hire check-ins
+
+Dashboard → **📋 Check-ins**.
+
+- **Getting the list in.** Copy the rows out of the new-hire spreadsheet and
+  paste them; or open the `.xlsx`/`.csv` from the Add menu; or share the file
+  (or selected text) to Professional Goat from mail or Files. With a header
+  row the columns can be in any order (name or first/last, department/unit,
+  manager/supervisor, manager email, start/hire date). Without one, the date
+  is the start date, an address is the manager's email, and the rest are name,
+  department, manager. What was found, grouped by department, is shown before
+  anything is saved; lines it could not use are listed with why. Adding the
+  same list twice adds nobody twice.
+- **Tracking.** Hires are grouped by department or by manager. Each has six
+  boxes; tap one when its form comes in (tap again to undo). Red is past due,
+  gold is due within 14 days, green is in. The two counters at the top filter
+  to who needs attention, and the dashboard shows the same counts.
+- **For a manager.** Group by manager → *Send tracker*. You see the tracker
+  they will get (their hires, every milestone, what is past due), and *Draft
+  email* opens your mail app with the address, subject, body and the tracker
+  as a PDF already in place. The email is written for where their team
+  stands: a nudge listing what is past due, a heads-up for what is coming due,
+  or a thank-you when everything is in. Nothing is sent until you press send.
+- **For leadership.** *Leadership report*: completion of items due to date,
+  past due and coming due, broken down by department, manager and milestone,
+  with the past-due and next-30-days lists. Share it as a PDF or print it.
+- *Your details* holds the name and organization that sign the emails and
+  head the reports.
+
+Due dates: 30, 60 and 90 days, 6 calendar months and 1 year after the start
+date; the 90-day evaluation falls with the 90-day check-in. The roster lives
+in `hires.json` in the app's private storage and goes nowhere except in the
+reports you choose to send.
 
 ### Setup
 
@@ -64,10 +101,20 @@ app/src/main/java/com/professionalgoat/
 ├── MainActivity.kt              # always-on activity, permission flow, goat://pair deep link
 ├── PeopleActivity.kt            # hosts PeopleScreen
 ├── TasksActivity.kt             # hosts TasksScreen (follow-ups)
+├── CheckInsActivity.kt          # hosts CheckInsScreen; share target for hire lists
+├── ReportActivity.kt            # hosts ReportScreen (preview, email, share, print)
+├── checkins/
+│   ├── Milestones.kt            # the six milestones, due dates, status, tallies (unit-tested)
+│   ├── HireImport.kt            # pasted rows / CSV → hires, with or without a header (unit-tested)
+│   ├── XlsxReader.kt            # first sheet of an .xlsx as tab-separated text (unit-tested)
+│   ├── ListSource.kt            # a picked or shared file → text for HireImport
+│   ├── CheckInReport.kt         # manager tracker, leadership report, drafted email (unit-tested)
+│   └── ReportPdf.kt             # a report page → paginated US Letter PDF
 ├── data/
 │   ├── CalendarRepository.kt    # today's events via CalendarContract.Instances
 │   ├── PersonRepository.kt      # photo + name + role/dept/note, JSON index
 │   ├── TaskRepository.kt        # follow-ups, JSON file
+│   ├── HireRepository.kt        # new hires and what has been turned in, JSON file
 │   └── Settings.kt              # API key, model, desk pairing, bridge flags
 ├── desk/
 │   ├── DeskLink.kt              # parses every pairing-link shape (unit-tested)
@@ -80,6 +127,8 @@ app/src/main/java/com/professionalgoat/
 ├── ui/
 │   ├── DashboardScreen.kt       # clock, goat, digest, briefs, follow-ups, agenda, action bar
 │   ├── TasksScreen.kt           # follow-ups list and editor
+│   ├── CheckInsScreen.kt        # grouped hires, milestone boxes, import and edit dialogs
+│   ├── ReportScreen.kt          # report preview with Draft email / Share / Print
 │   ├── PeopleScreen.kt          # faces grid, details, follow up, share
 │   ├── SettingsDialog.kt        # desk link, notification bridge, AI digest
 │   ├── GoatAvatar.kt            # the pixel goat (also the launcher icon's source)
