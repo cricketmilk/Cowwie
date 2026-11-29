@@ -1,0 +1,232 @@
+package com.professionalgoat.checkins
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class CheckInsTest {
+
+    private val today = LocalDate.of(2026, 11, 29)
+    private fun d(s: String) = LocalDate.parse(s)
+    private fun hire(name: String, start: String, dept: String = "ICU", mgr: String = "Dana Okafor", email: String = "", vararg done: Milestone) =
+        Hire(name, name, dept, mgr, email, d(start).toEpochDay(), done.associate { it.key to it.dueOn(d(start)).toEpochDay() })
+
+    // ------------------------------------------------------------ milestones
+
+    @Test
+    fun `due dates count days then calendar months`() {
+        val s = d("2026-08-31")
+        assertEquals(d("2026-09-30"), Milestone.D30.dueOn(s))
+        assertEquals(d("2026-10-30"), Milestone.D60.dueOn(s))
+        assertEquals(d("2026-11-29"), Milestone.D90.dueOn(s))
+        assertEquals(Milestone.D90.dueOn(s), Milestone.EVAL90.dueOn(s))
+        assertEquals(d("2027-02-28"), Milestone.M6.dueOn(s))
+        assertEquals(d("2027-08-31"), Milestone.Y1.dueOn(s))
+    }
+
+    @Test
+    fun `status moves from upcoming to due soon to overdue and done wins`() {
+        val h = hire("A", "2026-08-31")
+        assertEquals(Status.OVERDUE, h.status(Milestone.D30, today))
+        assertEquals(Status.DUE_SOON, h.status(Milestone.D90, today)) // due today
+        assertEquals(Status.UPCOMING, h.status(Milestone.M6, today))
+        assertEquals(Status.DUE_SOON, hire("B", "2026-11-13").status(Milestone.D30, today)) // 14 days out
+        assertEquals(Status.UPCOMING, hire("C", "2026-11-14").status(Milestone.D30, today)) // 15 days out
+        assertEquals(Status.DONE, hire("D", "2026-08-31", done = arrayOf(Milestone.D30)).status(Milestone.D30, today))
+    }
+
+    @Test
+    fun `tally and completion`() {
+        val hires = listOf(hire("A", "2026-08-31", done = arrayOf(Milestone.D30)), hire("B", "2026-11-20"))
+        val t = Tally.of(hires, today)
+        assertEquals(Tally(2, 1, 1, 2, 8), t)
+        assertEquals(50, t.completionPercent)
+        assertNull(Tally.of(listOf(hire("B", "2026-11-20")), today).completionPercent)
+    }
+
+    @Test
+    fun `groups sort a to z with the blank heading last`() {
+        val g = CheckIns.group(listOf(hire("A", "2026-09-01", dept = ""), hire("B", "2026-09-01", dept = "Pharmacy"), hire("C", "2026-08-01", dept = "ICU"), hire("D", "2026-07-01", dept = "ICU")), false)
+        assertEquals(listOf("ICU", "Pharmacy", "No department"), g.map { it.first })
+        assertEquals(listOf("D", "C"), g[0].second.map { it.name })
+    }
+
+    // ---------------------------------------------------------------- import
+
+    @Test
+    fun `excel paste with a header row`() {
+        val r = HireImport.parse(
+            "Employee Name\tEmp ID\tDepartment\tSupervisor\tSupervisor Email\tHire Date\n" +
+                "Okafor, Dana\t1001\tICU\tLee, Sam\tsam.lee@hospital.org\t11/3/2026\n" +
+                "Priya Shah\t1002\tICU\tLee, Sam\t\t11/10/26\n" +
+                "No Date Person\t1003\tLab\tKim Park\t\tTBD\n",
+            today,
+        )
+        assertEquals(
+            listOf(
+                ParsedHire("Dana Okafor", "ICU", "Sam Lee", "sam.lee@hospital.org", d("2026-11-03")),
+                ParsedHire("Priya Shah", "ICU", "Sam Lee", "sam.lee@hospital.org", d("2026-11-10")),
+            ),
+            r.hires,
+        )
+        assertEquals(1, r.skipped.size)
+        assertTrue(r.skipped[0].contains("no start date"))
+    }
+
+    @Test
+    fun `first and last name columns and a quoted csv`() {
+        val r = HireImport.parse(
+            "First Name,Last Name,Unit,Manager,Start Date\nDana,Okafor,\"Med-Surg, 4 West\",Sam Lee,\"Nov 3, 2026\"\n",
+            today,
+        )
+        assertEquals(listOf(ParsedHire("Dana Okafor", "Med-Surg, 4 West", "Sam Lee", "", d("2026-11-03"))), r.hires)
+    }
+
+    @Test
+    fun `no header, columns worked out from their contents`() {
+        val r = HireImport.parse("Dana Okafor\tICU\tSam Lee\t2026-11-03\n11/10\tPriya Shah\tPharmacy\tKim Park\tkim@h.org", today)
+        assertEquals(ParsedHire("Dana Okafor", "ICU", "Sam Lee", "", d("2026-11-03")), r.hires[0])
+        assertEquals(ParsedHire("Priya Shah", "Pharmacy", "Kim Park", "kim@h.org", d("2026-11-10")), r.hires[1])
+    }
+
+    @Test
+    fun `typed by hand with wide spaces`() {
+        val r = HireImport.parse("Dana Okafor   ICU   Sam Lee   Nov 3\nPriya Shah   Lab   Kim Park   12/1/2026", today)
+        assertEquals(2, r.hires.size)
+        assertEquals(d("2026-11-03"), r.hires[0].start)
+        assertEquals("Lab", r.hires[1].department)
+    }
+
+    @Test
+    fun `dates in every shape`() {
+        for (s in listOf("2026-01-05", "1/5/2026", "01/05/26", "1-5-2026", "Jan 5, 2026", "January 5 2026", "5-Jan-26", "5 January 2026",
+            "2026-01-05 00:00:00", "1/5/2026 12:00:00 AM", "46027", "46027.0", "Mon, Jan 5, 2026", "Jan 5th, 2026")) {
+            assertEquals(s, d("2026-01-05"), HireImport.parseDate(s, today))
+        }
+        // No year: the nearest one. From late November, "Jan 5" is next January.
+        assertEquals(d("2027-01-05"), HireImport.parseDate("Jan 5", today))
+        assertEquals(d("2026-10-05"), HireImport.parseDate("10/5", today))
+        for (s in listOf("", "ICU", "1001", "4 West", "13/45/2026", "Dana")) assertNull(s, HireImport.parseDate(s, today))
+    }
+
+    @Test
+    fun `an employee email column is not the manager's`() {
+        val r = HireImport.parse("Name,Email,Department,Manager,Start\nDana Okafor,dana@h.org,ICU,Sam Lee,11/3/2026", today)
+        assertEquals("", r.hires[0].managerEmail)
+    }
+
+    @Test
+    fun `xlsx first sheet becomes rows the importer reads`() {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { z ->
+            fun put(name: String, body: String) { z.putNextEntry(ZipEntry(name)); z.write(body.toByteArray()); z.closeEntry() }
+            put("xl/sharedStrings.xml", "<sst><si><t>Name</t></si><si><t>Department</t></si><si><t>Manager</t></si><si><t>Start Date</t></si>" +
+                "<si><r><t>Dana </t></r><r><t>Okafor</t></r></si><si><t>ICU</t></si><si><t>Sam Lee &amp; Co</t></si></sst>")
+            put("xl/worksheets/sheet2.xml", "<worksheet><sheetData><row><c t=\"inlineStr\"><is><t>wrong sheet</t></is></c></row></sheetData></worksheet>")
+            put("xl/worksheets/sheet1.xml", "<worksheet><sheetData>" +
+                "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c><c r=\"C1\" t=\"s\"><v>2</v></c><c r=\"D1\" t=\"s\"><v>3</v></c></row>" +
+                "<row r=\"2\"><c r=\"A2\" t=\"s\"><v>4</v></c><c r=\"C2\" t=\"s\"><v>6</v></c><c r=\"D2\" s=\"1\"><v>46329</v></c></row>" +
+                "</sheetData></worksheet>")
+        }
+        val tsv = XlsxReader.toTsv(ByteArrayInputStream(bytes.toByteArray()))
+        assertEquals("Name\tDepartment\tManager\tStart Date\nDana Okafor\t\tSam Lee & Co\t46329", tsv)
+        assertEquals(listOf(ParsedHire("Dana Okafor", "", "Sam Lee & Co", "", d("2026-11-03"))), HireImport.parse(tsv, today).hires)
+    }
+
+    // --------------------------------------------------------------- outputs
+
+    private val team = listOf(
+        hire("Dana Okafor", "2026-08-10", email = "sam.lee@hospital.org", mgr = "Sam Lee", done = arrayOf(Milestone.D30, Milestone.D60)),
+        hire("Priya Shah", "2026-09-21", mgr = "Sam Lee", done = arrayOf(Milestone.D30)),
+        hire("Marcus <Bell>", "2026-11-02", mgr = "Sam Lee"),
+    )
+
+    @Test
+    fun `email nudges when something is overdue`() {
+        val e = CheckInReport.managerEmail("Lee, Sam", team, today, Sender("Alex Rivera", "Mercy General HR"))
+        assertEquals("sam.lee@hospital.org", e.to)
+        assertEquals("Action needed: 3 new hire check-ins past due", e.subject)
+        assertTrue(e.body.startsWith("Hi Sam,\n"))
+        assertTrue(e.body.contains("• Dana Okafor: 90-day check-in, was due Nov 8 (21 days ago)"))
+        assertTrue(e.body.contains("• Dana Okafor: 90-day evaluation, was due Nov 8"))
+        assertTrue(e.body.contains("• Priya Shah: 60-day check-in, was due Nov 20 (9 days ago)"))
+        assertTrue(e.body.contains("Also coming due in the next two weeks:"))
+        assertTrue(e.body.contains("• Marcus <Bell>: 30-day check-in, due Dec 2"))
+        assertTrue(e.body.endsWith("Thank you,\nAlex Rivera\nMercy General HR\n"))
+    }
+
+    @Test
+    fun `email is a heads-up when things are only coming due, and a thank-you when all is in`() {
+        val soon = CheckInReport.managerEmail("Sam Lee", listOf(team[2]), today)
+        assertEquals("Upcoming: 1 new hire check-in due soon", soon.subject)
+        assertTrue(soon.body.contains("check-in is coming due"))
+        assertTrue(soon.body.endsWith("Thank you,\nHuman Resources\n"))
+
+        val current = CheckInReport.managerEmail("", listOf(hire("New Person", "2026-11-25", mgr = "")), today)
+        assertEquals("New hire check-ins: your team is current", current.subject)
+        assertTrue(current.body.startsWith("Hello,\n"))
+        assertTrue(current.body.contains("The next one is New Person's 30-day check-in, due Dec 25."))
+    }
+
+    @Test
+    fun `first names`() {
+        assertEquals("Sam", CheckInReport.firstName("Lee, Sam"))
+        assertEquals("Dana", CheckInReport.firstName("Dr. Dana Okafor"))
+        assertEquals("", CheckInReport.firstName("No manager listed"))
+    }
+
+    @Test
+    fun `reports escape what was typed and carry the numbers`() {
+        val m = CheckInReport.managerHtml("Sam Lee", team, today, Sender("Alex Rivera", "Mercy General"))
+        assertTrue(m.contains("Marcus &lt;Bell&gt;"))
+        assertFalse(m.contains("<Bell>"))
+        assertTrue(m.contains("Past due"))
+        val l = CheckInReport.leadershipHtml(team, today)
+        assertTrue(l.contains("50%")) // 3 received of 6 come due
+        assertEquals("50% of items due to date have been received; 3 items are past due.", CheckInReport.summaryLine(team, Tally.of(team, today), listOf("ICU" to Tally.of(team, today)), today))
+    }
+
+    /** Writes the two reports with a realistic roster so they can be opened and looked at. */
+    @Test
+    fun `sample reports`() {
+        val roster = HireImport.parse(
+            """
+            Name	Department	Manager	Manager Email	Start Date
+            Dana Okafor	ICU	Sam Lee	sam.lee@mercygeneral.org	12/1/2025
+            Priya Shah	ICU	Sam Lee		6/8/2026
+            Marcus Bell	ICU	Sam Lee		8/24/2026
+            Elena Vasquez	ICU	Sam Lee		11/2/2026
+            Tom Nguyen	Emergency	Kim Park		5/18/2026
+            Aisha Rahman	Emergency	Kim Park		9/14/2026
+            Jordan Wells	Emergency	Kim Park		10/26/2026
+            Grace Liu	Med-Surg 4 West	Renee Carter		7/13/2026
+            Owen Brooks	Med-Surg 4 West	Renee Carter		9/28/2026
+            Hannah Schmidt	Pharmacy	Luis Ortega		8/31/2026
+            Ben Adeyemi	Pharmacy	Luis Ortega		11/16/2026
+            Sofia Rossi	Environmental Services	Mark Dunn		6/22/2026
+            """.trimIndent(),
+            today,
+        ).hires.mapIndexed { i, p ->
+            val h = Hire("h$i", p.name, p.department, p.manager, p.managerEmail, p.start.toEpochDay())
+            // Most of what has come due is in; a few are not.
+            val late = setOf("Priya Shah" to Milestone.D90, "Priya Shah" to Milestone.EVAL90, "Tom Nguyen" to Milestone.M6, "Aisha Rahman" to Milestone.D60, "Sofia Rossi" to Milestone.D90, "Sofia Rossi" to Milestone.EVAL90)
+            h.copy(done = Milestone.entries.filter { it.dueOn(p.start).isBefore(today) && (p.name to it) !in late }
+                .associate { it.key to it.dueOn(p.start).minusDays((i % 4).toLong()).toEpochDay() })
+        }
+        val out = File("build/sample-reports").apply { mkdirs() }
+        val sender = Sender("Alex Rivera", "Mercy General Hospital")
+        File(out, "leadership.html").writeText(CheckInReport.leadershipHtml(roster, today, sender))
+        val sam = roster.filter { it.manager == "Sam Lee" }
+        File(out, "manager.html").writeText(CheckInReport.managerHtml("Sam Lee", sam, today, sender))
+        File(out, "email.txt").writeText(CheckInReport.managerEmail("Sam Lee", sam, today, sender).let { "To: ${it.to}\nSubject: ${it.subject}\n\n${it.body}" })
+        assertEquals(12, roster.size)
+    }
+}

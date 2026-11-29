@@ -22,6 +22,18 @@ class Settings(context: Context) {
         get() = prefs.getString(KEY_MODEL, DEFAULT_MODEL) ?: DEFAULT_MODEL
         set(value) = prefs.edit().putString(KEY_MODEL, value.trim().ifBlank { DEFAULT_MODEL }).apply()
 
+    // ---------------------------------------------------------------- check-ins
+
+    /** Signs the check-in emails and reports. */
+    var senderName: String
+        get() = prefs.getString(KEY_SENDER_NAME, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SENDER_NAME, value.trim()).apply()
+
+    /** The line under the name, and the reports' header: the hospital or the department. */
+    var senderOrg: String
+        get() = prefs.getString(KEY_SENDER_ORG, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SENDER_ORG, value.trim()).apply()
+
     // ---------------------------------------------------------------- desk link
 
     /** Base URL that answered last, e.g. `http://192.168.0.12:8793`. */
@@ -100,6 +112,8 @@ class Settings(context: Context) {
     companion object {
         private const val KEY_API_KEY = "api_key"
         private const val KEY_MODEL = "model"
+        private const val KEY_SENDER_NAME = "sender_name"
+        private const val KEY_SENDER_ORG = "sender_org"
         private const val KEY_DESK_API = "desk_api"
         private const val KEY_DESK_ALTS = "desk_alts"
         private const val KEY_DESK_TOKEN = "desk_token"

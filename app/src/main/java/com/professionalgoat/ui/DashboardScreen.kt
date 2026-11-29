@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.professionalgoat.CheckInsActivity
 import com.professionalgoat.PeopleActivity
 import com.professionalgoat.TasksActivity
 import com.professionalgoat.data.CalendarEvent
@@ -100,6 +103,7 @@ fun DashboardScreen(
     val context = LocalContext.current
     val repository = remember { CalendarRepository(context) }
     val tasksRepo = remember { TaskRepository(context) }
+    val hiresRepo = remember { com.professionalgoat.data.HireRepository(context) }
     val peopleRepo = remember { PersonRepository(context) }
     val settings = remember { Settings(context) }
     val desk = remember { DeskClient(settings) }
@@ -130,9 +134,11 @@ fun DashboardScreen(
 
     var tasks by remember { mutableStateOf(listOf<Task>()) }
     var people by remember { mutableStateOf(listOf<Person>()) }
+    var checkIns by remember { mutableStateOf<com.professionalgoat.checkins.Tally?>(null) }
     LaunchedEffect(resumeTick, now.toLocalDate()) {
         tasks = withContext(Dispatchers.IO) { tasksRepo.open() }
         people = withContext(Dispatchers.IO) { peopleRepo.load() }
+        checkIns = withContext(Dispatchers.IO) { com.professionalgoat.checkins.Tally.of(hiresRepo.load(), now.toLocalDate()) }
     }
     fun refreshTasks() { tasks = tasksRepo.open() }
 
@@ -262,6 +268,26 @@ fun DashboardScreen(
                 }
             }
 
+            checkIns?.takeIf { it.overdue > 0 || it.dueSoon > 0 }?.let { c ->
+                item {
+                    val color = if (c.overdue > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    SectionLabel("Check-ins", color)
+                    Text(
+                        text = listOfNotNull(
+                            "${c.overdue} past due".takeIf { c.overdue > 0 },
+                            "${c.dueSoon} due in the next 14 days".takeIf { c.dueSoon > 0 },
+                        ).joinToString(" · "),
+                        fontSize = 17.sp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = interactive) { context.startActivity(Intent(context, CheckInsActivity::class.java)) }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                    )
+                }
+            }
+
             item {
                 Spacer(Modifier.height(8.dp))
                 SectionLabel("Today", MaterialTheme.colorScheme.secondary)
@@ -303,7 +329,7 @@ fun DashboardScreen(
     }
 }
 
-/** The bottom bar: People, Follow-ups, a spoken note to the desk, and the desk's dot. */
+/** The bottom bar: People, Follow-ups, Check-ins, a spoken note to the desk, and the desk's dot. */
 @Composable
 private fun DashboardActions(
     deskState: DeskState,
@@ -341,15 +367,16 @@ private fun DashboardActions(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            // Four actions are wider than a narrow phone: they slide rather than squeeze.
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DeskDot(deskState)
-        Spacer(Modifier.weight(1f))
         ActionText("👥 People") { context.startActivity(Intent(context, PeopleActivity::class.java)) }
-        Spacer(Modifier.width(18.dp))
         ActionText("☑ Follow-ups") { context.startActivity(Intent(context, TasksActivity::class.java)) }
-        Spacer(Modifier.width(18.dp))
+        ActionText("📋 Check-ins") { context.startActivity(Intent(context, CheckInsActivity::class.java)) }
         ActionText("🎤 Note") {
             try {
                 noteSpeech.launch(
