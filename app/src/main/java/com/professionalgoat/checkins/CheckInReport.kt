@@ -76,8 +76,11 @@ object CheckInReport {
     /**
      * The same email, routed the way it really travels: drafted to your own
      * work address, then forwarded from there to whoever it is for. The first
-     * line says who that is and is the only thing to delete; the subject is
-     * already the one the recipient should see.
+     * line says who that is. A forward quotes the original's From/To header
+     * block directly above it, and that block carries the personal address
+     * the draft was sent from, so the line asks for itself and everything
+     * above it to be deleted: one selection, and the manager sees neither.
+     * The subject is already the one the recipient should see.
      */
     fun viaWorkInbox(draft: EmailDraft, recipientName: String, workEmail: String): EmailDraft {
         val who = when {
@@ -85,7 +88,7 @@ object CheckInReport {
             draft.to.isBlank() -> recipientName
             else -> "$recipientName <${draft.to}>"
         }.ifBlank { "(recipient)" }
-        return EmailDraft(workEmail, draft.subject, "$FORWARD_PREFIX$who  (delete this line before forwarding)\n\n${draft.body}")
+        return EmailDraft(workEmail, draft.subject, "$FORWARD_PREFIX$who  (delete this line and everything above it before sending)\n\n${draft.body}")
     }
 
     /** The cover note for the leadership report, on its way through the work inbox. */

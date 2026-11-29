@@ -64,8 +64,11 @@ Dashboard → **📋 Check-ins**.
 - **Mail goes through your work inbox.** Nothing can be sent to a manager
   from this phone, so every draft is addressed to your own work email (set it
   under *Your details*) and written to be forwarded from there. Its first line
-  is `FORWARD TO: Sam Lee <address>`; delete that line, forward, done. The
-  subject is already the one the recipient should see.
+  is `FORWARD TO: Sam Lee <address>`. When you forward, your mail program
+  quotes a From/To block above it that shows the personal address the draft
+  came from; delete that line and everything above it in one go and the
+  manager sees neither. The subject is already the one they should see, and
+  nothing in the body or the PDF names your personal address.
 - **For a manager.** Group by manager → *Send tracker*. You see the tracker
   they will get (their hires, every milestone, what is past due), and *Email
   to work* opens your mail app with your work address, the subject, the body

@@ -183,7 +183,7 @@ class CheckInsTest {
         val via = CheckInReport.viaWorkInbox(direct, "Sam Lee", "alex@mercygeneral.org")
         assertEquals("alex@mercygeneral.org", via.to)
         assertEquals(direct.subject, via.subject) // forwarding must not need a new subject
-        assertTrue(via.body.startsWith("FORWARD TO: Sam Lee <sam.lee@hospital.org>  (delete this line before forwarding)\n\nHi Sam,\n"))
+        assertTrue(via.body.startsWith("FORWARD TO: Sam Lee <sam.lee@hospital.org>  (delete this line and everything above it before sending)\n\nHi Sam,\n"))
         // No address on file: the name alone still says who it is for.
         assertTrue(CheckInReport.viaWorkInbox(direct.copy(to = ""), "Sam Lee", "").body.startsWith("FORWARD TO: Sam Lee  ("))
 
