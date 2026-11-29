@@ -46,7 +46,8 @@ import java.io.File
 
 /**
  * A tracker or report as it will be received, with the three ways out: the
- * drafted email (when it is for a manager), the share sheet, and the printer.
+ * drafted email (to your own work inbox, to forward from there), the share
+ * sheet, and the printer.
  * What is attached is a PDF; if the PDF cannot be made the page itself goes.
  */
 @Composable
@@ -100,7 +101,7 @@ fun ReportScreen(
 
         if (email != null) {
             Text(
-                text = "To ${email.to.ifBlank { "(add the address in your mail app)" }} · ${email.subject}",
+                text = "Goes to ${email.to.ifBlank { "your work email (set it under Your details)" }}, ready to forward · ${email.subject}",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.secondary,
                 maxLines = 2,
@@ -138,16 +139,12 @@ fun ReportScreen(
             if (email != null) {
                 Button(
                     enabled = !busy,
-                    onClick = { withAttachment { file, mime -> sendEmail(context, email, file, mime) } },
+                    onClick = { withAttachment { file, mime -> sendEmail(context, email, listOf(file), mime) } },
                     modifier = Modifier.weight(1.4f),
-                ) { Text(if (busy) "Preparing…" else "✉ Draft email", maxLines = 1) }
+                ) { Text(if (busy) "Preparing…" else "✉ Email to work", maxLines = 1) }
             }
             val share: () -> Unit = { withAttachment { file, mime -> shareFile(context, title, file, mime) } }
-            if (email == null) {
-                Button(enabled = !busy, onClick = share, modifier = Modifier.weight(1.4f)) {
-                    Text(if (busy) "Preparing…" else "Share PDF", maxLines = 1)
-                }
-            } else {
+            run {
                 OutlinedButton(enabled = !busy, onClick = share, modifier = Modifier.weight(1f)) { Text("Share", maxLines = 1) }
             }
             OutlinedButton(
@@ -172,17 +169,21 @@ fun ReportScreen(
 private fun uriFor(context: Context, file: File): Uri =
     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
-/** Opens the mail app with everything filled in. Nothing is sent until you press send there. */
-private fun sendEmail(context: Context, email: EmailDraft, file: File, mime: String) {
+/**
+ * Opens the mail app with everything filled in: addressed to your work inbox,
+ * with one attachment or several. Nothing is sent until you press send there.
+ */
+fun sendEmail(context: Context, email: EmailDraft, files: List<File>, mime: String) {
     try {
-        val uri = uriFor(context, file)
-        val send = Intent(Intent.ACTION_SEND).apply {
+        val uris = ArrayList(files.map { uriFor(context, it) })
+        val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
             type = mime
             if (email.to.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(email.to))
             putExtra(Intent.EXTRA_SUBJECT, email.subject)
             putExtra(Intent.EXTRA_TEXT, email.body)
-            putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newRawUri(file.name, uri)
+            if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0]) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            // Every attachment rides in the clip so the mail app is granted each one.
+            clipData = ClipData.newRawUri(files[0].name, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {

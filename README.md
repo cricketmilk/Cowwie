@@ -61,17 +61,29 @@ Dashboard → **📋 Check-ins**.
   boxes; tap one when its form comes in (tap again to undo). Red is past due,
   gold is due within 14 days, green is in. The two counters at the top filter
   to who needs attention, and the dashboard shows the same counts.
+- **Mail goes through your work inbox.** Nothing can be sent to a manager
+  from this phone, so every draft is addressed to your own work email (set it
+  under *Your details*) and written to be forwarded from there. Its first line
+  is `FORWARD TO: Sam Lee <address>`. When you forward, your mail program
+  quotes a From/To block above it that shows the personal address the draft
+  came from; delete that line and everything above it in one go and the
+  manager sees neither. The subject is already the one they should see, and
+  nothing in the body or the PDF names your personal address.
 - **For a manager.** Group by manager → *Send tracker*. You see the tracker
-  they will get (their hires, every milestone, what is past due), and *Draft
-  email* opens your mail app with the address, subject, body and the tracker
-  as a PDF already in place. The email is written for where their team
-  stands: a nudge listing what is past due, a heads-up for what is coming due,
-  or a thank-you when everything is in. Nothing is sent until you press send.
+  they will get (their hires, every milestone, what is past due), and *Email
+  to work* opens your mail app with your work address, the subject, the body
+  and the tracker as a PDF already in place. The email is written for where
+  their team stands: a nudge listing what is past due, a heads-up for what is
+  coming due, or a thank-you when everything is in.
+- **Every manager at once.** *Send every manager's tracker to my work email*
+  drafts one message carrying every tracker PDF and every manager's email,
+  each block headed with who it goes to, its subject and which file to attach.
 - **For leadership.** *Leadership report*: completion of items due to date,
   past due and coming due, broken down by department, manager and milestone,
-  with the past-due and next-30-days lists. Share it as a PDF or print it.
-- *Your details* holds the name and organization that sign the emails and
-  head the reports.
+  with the past-due and next-30-days lists. Email it to work with a cover
+  note, share it as a PDF, or print it.
+- *Your details* holds your work email, and the name and organization that
+  sign the emails and head the reports.
 
 Due dates: 30, 60 and 90 days, 6 calendar months and 1 year after the start
 date; the 90-day evaluation falls with the 90-day check-in. The roster lives
