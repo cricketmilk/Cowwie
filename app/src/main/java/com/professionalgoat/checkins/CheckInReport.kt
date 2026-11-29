@@ -70,6 +70,55 @@ object CheckInReport {
         return EmailDraft(hires.firstOrNull { it.managerEmail.isNotBlank() }?.managerEmail.orEmpty(), subject, b.toString())
     }
 
+    /** The line that heads a draft on its way through the work inbox. Deleted before forwarding. */
+    const val FORWARD_PREFIX = "FORWARD TO: "
+
+    /**
+     * The same email, routed the way it really travels: drafted to your own
+     * work address, then forwarded from there to whoever it is for. The first
+     * line says who that is and is the only thing to delete; the subject is
+     * already the one the recipient should see.
+     */
+    fun viaWorkInbox(draft: EmailDraft, recipientName: String, workEmail: String): EmailDraft {
+        val who = when {
+            recipientName.isBlank() || recipientName.startsWith("No manager") -> draft.to
+            draft.to.isBlank() -> recipientName
+            else -> "$recipientName <${draft.to}>"
+        }.ifBlank { "(recipient)" }
+        return EmailDraft(workEmail, draft.subject, "$FORWARD_PREFIX$who  (delete this line before forwarding)\n\n${draft.body}")
+    }
+
+    /** The cover note for the leadership report, on its way through the work inbox. */
+    fun leadershipEmail(hires: List<Hire>, today: LocalDate, sender: Sender, workEmail: String): EmailDraft {
+        val tally = Tally.of(hires, today)
+        val byDept = CheckIns.group(hires, byManager = false).map { it.first to Tally.of(it.second, today) }
+        val body = "Hello,\n\nAttached is the new hire check-in and evaluation report as of ${today.format(long)}.\n\n" +
+            summaryLine(hires, tally, byDept, today) + "\n\nThank you,\n" +
+            listOf(sender.name, sender.organization).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Human Resources" } + "\n"
+        return viaWorkInbox(EmailDraft("", "New hire check-in report: ${today.format(medium)}", body), "", workEmail)
+    }
+
+    /**
+     * Every manager's email in one message to the work inbox, with every
+     * tracker attached: one trip through the personal mail app instead of one
+     * per manager. Each block is copied into a new email at work with its PDF.
+     * [teams] pairs a manager with their hires; [attachmentNames] are the
+     * files in the same order.
+     */
+    fun batchEmail(teams: List<Pair<String, List<Hire>>>, attachmentNames: List<String>, today: LocalDate, sender: Sender, workEmail: String): EmailDraft {
+        val b = StringBuilder()
+        b.append("${plural(teams.size, "tracker")} attached, one per manager. Each message below is ready to copy into a new email with its attachment.\n")
+        teams.forEachIndexed { i, (manager, hires) ->
+            val d = managerEmail(manager, hires, today, sender)
+            b.append("\n━━━━━━━━━━ ${i + 1} of ${teams.size} ━━━━━━━━━━\n")
+            b.append("To: ${if (d.to.isBlank()) manager else "$manager <${d.to}>"}\n")
+            b.append("Subject: ${d.subject}\n")
+            b.append("Attach: ${attachmentNames.getOrElse(i) { "" }}\n\n")
+            b.append(d.body)
+        }
+        return EmailDraft(workEmail, "New hire check-in trackers to send: ${today.format(medium)} (${plural(teams.size, "manager")})", b.toString())
+    }
+
     /** "Okafor, Dana" and "Dr. Dana Okafor" are both Dana. */
     internal fun firstName(manager: String): String {
         val n = HireImport.personName(manager).trim()

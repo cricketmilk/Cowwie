@@ -62,6 +62,7 @@ import com.professionalgoat.checkins.HireImport
 import com.professionalgoat.checkins.ListSource
 import com.professionalgoat.checkins.Milestone
 import com.professionalgoat.checkins.ParsedHire
+import com.professionalgoat.checkins.ReportPdf
 import com.professionalgoat.checkins.Sender
 import com.professionalgoat.checkins.Status
 import com.professionalgoat.checkins.Tally
@@ -87,9 +88,10 @@ private val listMimeTypes = arrayOf(
 
 /**
  * New hires, grouped by department or by manager, each with the six things
- * owed for them. Tap a box when its form comes in. A manager's heading sends
- * them their tracker with the email already written; the bar at the bottom
- * makes the report leadership asks for.
+ * owed for them. Tap a box when its form comes in. A manager's heading drafts
+ * their tracker and its email to your own work inbox, to forward from there
+ * (mail cannot go to managers from this phone); the bar at the bottom makes
+ * the report leadership asks for.
  */
 @Composable
 fun CheckInsScreen(
@@ -111,6 +113,7 @@ fun CheckInsScreen(
     var editing by remember { mutableStateOf<Hire?>(null) }
     var askEmailFor by remember { mutableStateOf<String?>(null) }
     var showDetails by remember { mutableStateOf(false) }
+    var sendingAll by remember { mutableStateOf(false) }
 
     fun refresh() { hires = repo.load() }
     fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_LONG).show()
@@ -137,8 +140,45 @@ fun CheckInsScreen(
             title = "Tracker · $manager",
             fileBase = "New Hire Check-in Tracker - $manager - $today",
             html = CheckInReport.managerHtml(manager, team, today, sender()),
-            email = CheckInReport.managerEmail(manager, team, today, sender()),
+            email = CheckInReport.viaWorkInbox(CheckInReport.managerEmail(manager, team, today, sender()), manager, settings.workEmail),
         )
+    }
+
+    /** True when there is a work inbox to draft to; otherwise asks for it. */
+    fun haveWorkEmail(): Boolean {
+        if (settings.workEmail.isNotBlank()) return true
+        toast("Add your work email first: these are drafted to it, for you to forward.")
+        showDetails = true
+        return false
+    }
+
+    /**
+     * Every manager's tracker as a PDF and every email, in one message to the
+     * work inbox. The PDFs are made one after another, then the mail app opens.
+     */
+    fun sendAll() {
+        if (sendingAll || !haveWorkEmail()) return
+        val teams = CheckIns.group(repo.load(), byManager = true).filter { it.second.first().manager.isNotBlank() }
+        if (teams.isEmpty()) { toast("No hire has a manager listed yet."); return }
+        sendingAll = true
+        val files = mutableListOf<java.io.File>()
+        fun step(i: Int) {
+            if (i == teams.size) {
+                sendingAll = false
+                val draft = CheckInReport.batchEmail(teams, files.map { it.name }, today, sender(), settings.workEmail)
+                sendEmail(context, draft, files, if (files.all { it.extension == "pdf" }) "application/pdf" else "*/*")
+                return
+            }
+            val (manager, team) = teams[i]
+            val html = CheckInReport.managerHtml(manager, team, today, sender())
+            val base = "New Hire Check-in Tracker - $manager - $today"
+            ReportPdf.render(context, html, ReportActivity.reportFile(context, base, "pdf")) { pdf ->
+                // No PDF: the page itself, so this manager is not left out.
+                files += pdf?.takeIf { it.length() > 0 } ?: ReportActivity.reportFile(context, base, "html").also { it.writeText(html) }
+                step(i + 1)
+            }
+        }
+        step(0)
     }
 
     val tally = Tally.of(hires, today)
@@ -233,6 +273,15 @@ fun CheckInsScreen(
                         )
                     }
                 }
+                if (byManager && groups.isNotEmpty()) {
+                    item(key = "send-all") {
+                        OutlinedButton(
+                            enabled = !sendingAll,
+                            onClick = { sendAll() },
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        ) { Text(if (sendingAll) "Preparing trackers…" else "✉ Send every manager's tracker to my work email") }
+                    }
+                }
                 groups.forEach { (heading, list) ->
                     item(key = "g-$byManager-$heading") {
                         // A manager's tracker is about their whole team, not only the rows the filter left.
@@ -243,7 +292,8 @@ fun CheckInsScreen(
                             onSend = if (byManager) {
                                 {
                                     val needsEmail = whole.none { it.managerEmail.isNotBlank() } && whole.first().manager.isNotBlank()
-                                    if (needsEmail) askEmailFor = heading else openTracker(heading)
+                                    if (!haveWorkEmail()) Unit
+                                    else if (needsEmail) askEmailFor = heading else openTracker(heading)
                                 }
                             } else null,
                         )
@@ -276,6 +326,7 @@ fun CheckInsScreen(
                             title = "Leadership report",
                             fileBase = "New Hire Check-in Report - $today",
                             html = CheckInReport.leadershipHtml(hires, today, sender()),
+                            email = CheckInReport.leadershipEmail(hires, today, sender(), settings.workEmail),
                         )
                     },
                     modifier = Modifier.weight(1f),
@@ -323,7 +374,7 @@ fun CheckInsScreen(
             title = { Text("$manager's email") },
             text = {
                 Column {
-                    Text("Saved once, used every time you send their tracker.", fontSize = 14.sp)
+                    Text("Saved once. It heads the draft that lands in your work inbox, so you know where to forward it.", fontSize = 14.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = address,
@@ -349,13 +400,25 @@ fun CheckInsScreen(
     if (showDetails) {
         var name by remember { mutableStateOf(settings.senderName) }
         var org by remember { mutableStateOf(settings.senderOrg) }
+        var work by remember { mutableStateOf(settings.workEmail) }
         val finished = hires.count { it.isComplete }
         AlertDialog(
             onDismissRequest = { showDetails = false },
             title = { Text("Your details") },
             text = {
-                Column {
-                    Text("Signs the emails and goes on the reports.", fontSize = 14.sp)
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "Trackers and reports are drafted to your work email, written so you only have to forward them. " +
+                            "Your name and organization sign the emails and head the reports.",
+                        fontSize = 14.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = work, onValueChange = { work = it }, singleLine = true,
+                        label = { Text("Your work email") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = name, onValueChange = { name = it }, singleLine = true,
@@ -382,7 +445,7 @@ fun CheckInsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { settings.senderName = name; settings.senderOrg = org; showDetails = false }) { Text("Save") }
+                TextButton(onClick = { settings.senderName = name; settings.senderOrg = org; settings.workEmail = work; showDetails = false }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { showDetails = false }) { Text("Cancel") } },
         )

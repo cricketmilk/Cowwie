@@ -37,6 +37,15 @@ class ReportActivity : ComponentActivity() {
     }
 
     companion object {
+        /** A file in the reports cache, named so it reads well as an attachment. */
+        fun reportFile(context: Context, fileBase: String, extension: String): File {
+            val dir = File(context.cacheDir, "reports").apply { mkdirs() }
+            // Yesterday's reports are stale personnel data: do not keep them.
+            dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 86_400_000L) it.delete() }
+            val safe = fileBase.replace(Regex("[^A-Za-z0-9 ._-]"), "").replace(Regex("\\s+"), " ").trim().ifBlank { "Report" }
+            return File(dir, "$safe.$extension")
+        }
+
         private const val EXTRA_FILE = "file"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_TO = "to"
@@ -48,11 +57,7 @@ class ReportActivity : ComponentActivity() {
          * read it from) and opens it. [fileBase] becomes the attachment's name.
          */
         fun open(context: Context, title: String, fileBase: String, html: String, email: EmailDraft? = null) {
-            val dir = File(context.cacheDir, "reports").apply { mkdirs() }
-            // Yesterday's reports are stale personnel data: do not keep them.
-            dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 86_400_000L) it.delete() }
-            val safe = fileBase.replace(Regex("[^A-Za-z0-9 ._-]"), "").replace(Regex("\\s+"), " ").trim().ifBlank { "Report" }
-            val file = File(dir, "$safe.html")
+            val file = reportFile(context, fileBase, "html")
             file.writeText(html)
             context.startActivity(
                 Intent(context, ReportActivity::class.java)

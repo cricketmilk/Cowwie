@@ -177,6 +177,30 @@ class CheckInsTest {
     }
 
     @Test
+    fun `drafts travel through the work inbox`() {
+        val sender = Sender("Alex Rivera", "Mercy General HR")
+        val direct = CheckInReport.managerEmail("Sam Lee", team, today, sender)
+        val via = CheckInReport.viaWorkInbox(direct, "Sam Lee", "alex@mercygeneral.org")
+        assertEquals("alex@mercygeneral.org", via.to)
+        assertEquals(direct.subject, via.subject) // forwarding must not need a new subject
+        assertTrue(via.body.startsWith("FORWARD TO: Sam Lee <sam.lee@hospital.org>  (delete this line before forwarding)\n\nHi Sam,\n"))
+        // No address on file: the name alone still says who it is for.
+        assertTrue(CheckInReport.viaWorkInbox(direct.copy(to = ""), "Sam Lee", "").body.startsWith("FORWARD TO: Sam Lee  ("))
+
+        val lead = CheckInReport.leadershipEmail(team, today, sender, "alex@mercygeneral.org")
+        assertEquals("alex@mercygeneral.org", lead.to)
+        assertEquals("New hire check-in report: Nov 29, 2026", lead.subject)
+        assertTrue(lead.body.contains("50% of items due to date have been received; 3 items are past due."))
+
+        val batch = CheckInReport.batchEmail(listOf("Sam Lee" to team, "Kim Park" to listOf(hire("New Person", "2026-11-25", mgr = "Kim Park"))),
+            listOf("sam.pdf", "kim.pdf"), today, sender, "alex@mercygeneral.org")
+        assertEquals("alex@mercygeneral.org", batch.to)
+        assertEquals("New hire check-in trackers to send: Nov 29, 2026 (2 managers)", batch.subject)
+        assertTrue(batch.body.contains("1 of 2 ━━━━━━━━━━\nTo: Sam Lee <sam.lee@hospital.org>\nSubject: Action needed: 3 new hire check-ins past due\nAttach: sam.pdf\n\nHi Sam,"))
+        assertTrue(batch.body.contains("2 of 2 ━━━━━━━━━━\nTo: Kim Park\nSubject: New hire check-ins: your team is current\nAttach: kim.pdf\n\nHi Kim,"))
+    }
+
+    @Test
     fun `first names`() {
         assertEquals("Sam", CheckInReport.firstName("Lee, Sam"))
         assertEquals("Dana", CheckInReport.firstName("Dr. Dana Okafor"))

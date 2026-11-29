@@ -34,6 +34,14 @@ class Settings(context: Context) {
         get() = prefs.getString(KEY_SENDER_ORG, "") ?: ""
         set(value) = prefs.edit().putString(KEY_SENDER_ORG, value.trim()).apply()
 
+    /**
+     * Where check-in emails are drafted to. Mail from this phone cannot go to
+     * managers directly: it goes to the work inbox and is forwarded from there.
+     */
+    var workEmail: String
+        get() = prefs.getString(KEY_WORK_EMAIL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_WORK_EMAIL, value.trim()).apply()
+
     // ---------------------------------------------------------------- desk link
 
     /** Base URL that answered last, e.g. `http://192.168.0.12:8793`. */
@@ -113,6 +121,7 @@ class Settings(context: Context) {
         private const val KEY_API_KEY = "api_key"
         private const val KEY_MODEL = "model"
         private const val KEY_SENDER_NAME = "sender_name"
+        private const val KEY_WORK_EMAIL = "work_email"
         private const val KEY_SENDER_ORG = "sender_org"
         private const val KEY_DESK_API = "desk_api"
         private const val KEY_DESK_ALTS = "desk_alts"
