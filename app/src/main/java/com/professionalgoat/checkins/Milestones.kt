@@ -25,7 +25,8 @@ enum class Milestone(val key: String, val label: String, val short: String) {
     }
 }
 
-enum class Status { DONE, OVERDUE, DUE_SOON, UPCOMING }
+/** CLOSED: not received and no longer owed, because the person has left. */
+enum class Status { DONE, OVERDUE, DUE_SOON, UPCOMING, CLOSED }
 
 /** "Due soon" opens this many days before the due day. */
 const val DUE_SOON_DAYS = 14L
@@ -40,8 +41,15 @@ data class Hire(
     val department: String,
     val manager: String,
     val managerEmail: String,
+    /** The date the check-ins count from. For a rehire this is the new hire date. */
     val startEpochDay: Long,
     val done: Map<String, Long> = emptyMap(),
+    /** Came back: the sheet carried a New Hire Date, and that is what [startEpochDay] holds. */
+    val rehire: Boolean = false,
+    /** A rehire's original hire date, kept for the record. */
+    val firstHireEpochDay: Long? = null,
+    /** The day they left, when they have. Nothing further is owed for them. */
+    val terminatedEpochDay: Long? = null,
 ) {
     val start: LocalDate get() = LocalDate.ofEpochDay(startEpochDay)
 
@@ -49,8 +57,13 @@ data class Hire(
 
     fun doneOn(m: Milestone): LocalDate? = done[m.key]?.let { LocalDate.ofEpochDay(it) }
 
+    val firstHire: LocalDate? get() = firstHireEpochDay?.let { LocalDate.ofEpochDay(it) }
+    val terminatedOn: LocalDate? get() = terminatedEpochDay?.let { LocalDate.ofEpochDay(it) }
+    val isTerminated: Boolean get() = terminatedEpochDay != null
+
     fun status(m: Milestone, today: LocalDate): Status {
         if (done.containsKey(m.key)) return Status.DONE
+        if (isTerminated) return Status.CLOSED
         val due = due(m)
         return when {
             due.isBefore(today) -> Status.OVERDUE
@@ -76,7 +89,10 @@ data class Item(val hire: Hire, val milestone: Milestone) {
 }
 
 /** Counts across any set of hires. */
-data class Tally(val hires: Int, val done: Int, val overdue: Int, val dueSoon: Int, val upcoming: Int) {
+data class Tally(val hires: Int, val done: Int, val overdue: Int, val dueSoon: Int, val upcoming: Int, val terminated: Int = 0) {
+    /** Still employed. */
+    val active: Int get() = hires - terminated
+
     /** Of everything that has come due (or was turned in early), how much is in. Null when nothing has come due. */
     val completionPercent: Int?
         get() = (done + overdue).takeIf { it > 0 }?.let { Math.round(done * 100f / it) }
@@ -91,9 +107,10 @@ data class Tally(val hires: Int, val done: Int, val overdue: Int, val dueSoon: I
                     Status.OVERDUE -> overdue++
                     Status.DUE_SOON -> soon++
                     Status.UPCOMING -> upcoming++
+                    Status.CLOSED -> {}
                 }
             }
-            return Tally(hires.size, done, overdue, soon, upcoming)
+            return Tally(hires.size, done, overdue, soon, upcoming, hires.count { it.isTerminated })
         }
     }
 }
@@ -107,12 +124,12 @@ object CheckIns {
     /** Open items due from today through [days] days out, soonest first. */
     fun comingDue(hires: Collection<Hire>, today: LocalDate, days: Long): List<Item> =
         hires.flatMap { h -> Milestone.entries.map { Item(h, it) } }
-            .filter { !it.hire.done.containsKey(it.milestone.key) && !it.due.isBefore(today) && !it.due.isAfter(today.plusDays(days)) }
+            .filter { !it.hire.isTerminated && !it.hire.done.containsKey(it.milestone.key) && !it.due.isBefore(today) && !it.due.isAfter(today.plusDays(days)) }
             .sortedWith(compareBy({ it.due }, { it.hire.name.lowercase() }))
 
-    /** Hires grouped under a heading, headings A to Z with the blank one last, hires by start date. */
+    /** Hires grouped under a heading, headings A to Z with the blank one last; within one, those still employed first, by start date. */
     fun group(hires: Collection<Hire>, byManager: Boolean): List<Pair<String, List<Hire>>> =
         hires.groupBy { if (byManager) it.managerOrNone else it.departmentOrNone }
-            .map { (k, v) -> k to v.sortedWith(compareBy({ it.startEpochDay }, { it.name.lowercase() })) }
+            .map { (k, v) -> k to v.sortedWith(compareBy({ it.isTerminated }, { it.startEpochDay }, { it.name.lowercase() })) }
             .sortedWith(compareBy({ it.first.startsWith("No ") }, { it.first.lowercase() }))
 }

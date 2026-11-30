@@ -81,6 +81,78 @@ class CheckInsTest {
         assertTrue(r.skipped[0].contains("no start date"))
     }
 
+    /** The payroll export this is used with, header for header. */
+    private val payroll = "Name - Last\tName - First\tDepartment Desc\tHire Date\tNew Hire Date\tTermination Date\n" +
+        "Okafor\tDana\tICU\t11/3/2026\t\t\n" +                    // an ordinary new hire
+        "Shah\tPriya\tICU\t3/14/2019\t10/5/2026\t6/30/2022\n" +    // left in 2022, came back in October
+        "Bell\tMarcus\tPharmacy\t9/8/2026\t\t11/20/2026\n" +       // hired, then terminated
+        "Liu\tGrace\tPharmacy\t8/1/2020\t9/21/2026\t11/12/2026\n" + // came back, then left again
+        "Nguyen\tTom\tEmergency\t10/12/2026\t10/12/2026\t\n"         // New Hire Date only repeats the Hire Date
+
+    @Test
+    fun `the payroll export - names, rehires and terminations`() {
+        val r = HireImport.parse(payroll, today)
+        assertEquals(emptyList<String>(), r.skipped)
+        assertEquals(
+            listOf(
+                ParsedHire("Dana Okafor", "ICU", "", "", d("2026-11-03")),
+                // New Hire Date is the date that counts; the 2022 termination was the end of the first stint.
+                ParsedHire("Priya Shah", "ICU", "", "", d("2026-10-05"), rehire = true, originalHire = d("2019-03-14")),
+                ParsedHire("Marcus Bell", "Pharmacy", "", "", d("2026-09-08"), terminated = d("2026-11-20")),
+                ParsedHire("Grace Liu", "Pharmacy", "", "", d("2026-09-21"), rehire = true, originalHire = d("2020-08-01"), terminated = d("2026-11-12")),
+                ParsedHire("Tom Nguyen", "Emergency", "", "", d("2026-10-12")),
+            ),
+            r.hires,
+        )
+    }
+
+    @Test
+    fun `nothing is owed for someone who has left`() {
+        val gone = hire("Marcus Bell", "2026-09-08", dept = "Pharmacy", done = arrayOf(Milestone.D30)).copy(terminatedEpochDay = d("2026-11-20").toEpochDay())
+        assertEquals(Status.DONE, gone.status(Milestone.D30, today))
+        assertEquals(Status.CLOSED, gone.status(Milestone.D60, today)) // was due Nov 7: would be overdue
+        assertEquals(Status.CLOSED, gone.status(Milestone.Y1, today))
+        val t = Tally.of(listOf(gone, hire("Dana Okafor", "2026-11-03")), today)
+        assertEquals(Tally(hires = 2, done = 1, overdue = 0, dueSoon = 1, upcoming = 5, terminated = 1), t)
+        assertEquals(1, t.active)
+        assertTrue(CheckIns.overdue(listOf(gone), today).isEmpty())
+        assertTrue(CheckIns.comingDue(listOf(gone), today, 400).isEmpty())
+        // Still on the list, after those who are employed.
+        assertEquals(listOf("Zed Young", "Marcus Bell"), CheckIns.group(listOf(gone, hire("Zed Young", "2026-11-10", dept = "Pharmacy")), false)[0].second.map { it.name })
+    }
+
+    @Test
+    fun `emails and trackers mark rehires and the terminated`() {
+        val rehire = hire("Priya Shah", "2026-10-05").copy(rehire = true, firstHireEpochDay = d("2019-03-14").toEpochDay())
+        val gone = hire("Marcus Bell", "2026-09-08").copy(terminatedEpochDay = d("2026-11-20").toEpochDay())
+        val list = listOf(rehire, gone, hire("Dana Okafor", "2026-11-03"))
+        val team = CheckInReport.Team("ICU", "Sam Lee", "sam.lee@hospital.org", list)
+
+        val e = CheckInReport.teamEmail(team, today, Sender("Alex Rivera", ""), "alex@work.org")
+        assertEquals("alex@work.org", e.to)
+        assertTrue(e.body.startsWith("FORWARD TO: Sam Lee <sam.lee@hospital.org>"))
+        assertTrue(e.body, e.body.contains("• Priya Shah (rehire): 30-day check-in, was due Nov 4"))
+        assertTrue(e.body.contains("No longer with us, so nothing further is needed for this person:\n\n  • Marcus Bell: terminated Nov 20"))
+        assertFalse("nothing is chased for someone who left", e.body.contains("Marcus Bell: 60-day"))
+
+        // No name on file for the department: the group stands in for it, and the email opens plainly.
+        val anon = CheckInReport.teamEmail(CheckInReport.Team("ICU", "", "", list), today, Sender(), "alex@work.org")
+        assertTrue(anon.body.startsWith("FORWARD TO: ICU  (delete"))
+        assertTrue(anon.body.contains("\n\nHello,\n"))
+
+        val html = CheckInReport.teamHtml(team, today, Sender())
+        assertTrue(html.contains("Priya Shah<span class=\"tag re\">Rehire</span>"))
+        assertTrue(html.contains("first hired Mar 14, 2019"))
+        assertTrue(html.contains("Marcus Bell<span class=\"tag gone\">Terminated Nov 20</span>"))
+        assertTrue(html.contains("<tr class=\"left\">"))
+        assertTrue(html.contains("2 new hires · 1 terminated"))
+
+        // As the payroll export gives them: nobody has a manager.
+        val lead = CheckInReport.leadershipHtml(list.map { it.copy(manager = "") }, today)
+        assertTrue(lead.contains("Terminated during tracking"))
+        assertFalse("no manager column in the sheet, none in the report", lead.contains("<th>Manager</th>") || lead.contains("By manager"))
+    }
+
     @Test
     fun `first and last name columns and a quoted csv`() {
         val r = HireImport.parse(
@@ -192,10 +264,14 @@ class CheckInsTest {
         assertEquals("New hire check-in report: Nov 29, 2026", lead.subject)
         assertTrue(lead.body.contains("50% of items due to date have been received; 3 items are past due."))
 
-        val batch = CheckInReport.batchEmail(listOf("Sam Lee" to team, "Kim Park" to listOf(hire("New Person", "2026-11-25", mgr = "Kim Park"))),
+        val batch = CheckInReport.batchEmail(
+            listOf(
+                CheckInReport.Team("ICU", "Sam Lee", "sam.lee@hospital.org", team),
+                CheckInReport.Team("Emergency", "Kim Park", "", listOf(hire("New Person", "2026-11-25", mgr = "Kim Park"))),
+            ),
             listOf("sam.pdf", "kim.pdf"), today, sender, "alex@mercygeneral.org")
         assertEquals("alex@mercygeneral.org", batch.to)
-        assertEquals("New hire check-in trackers to send: Nov 29, 2026 (2 managers)", batch.subject)
+        assertEquals("New hire check-in trackers to send: Nov 29, 2026 (2 lists)", batch.subject)
         assertTrue(batch.body.contains("1 of 2 ━━━━━━━━━━\nTo: Sam Lee <sam.lee@hospital.org>\nSubject: Action needed: 3 new hire check-ins past due\nAttach: sam.pdf\n\nHi Sam,"))
         assertTrue(batch.body.contains("2 of 2 ━━━━━━━━━━\nTo: Kim Park\nSubject: New hire check-ins: your team is current\nAttach: kim.pdf\n\nHi Kim,"))
     }
@@ -219,6 +295,25 @@ class CheckInsTest {
         assertTrue("another key", fails { Drop.decrypt(Drop.newToken(Drop.KEY_BYTES), channel, iv, ct) })
         assertTrue("another channel", fails { Drop.decrypt(key, Drop.newToken(Drop.CHANNEL_BYTES), iv, ct) })
         assertTrue("one character changed", fails { Drop.decrypt(key, channel, iv, ct.replaceFirst('7', '8')) })
+    }
+
+    @Test
+    fun `a passphrase derives the same key and channel as the page`() {
+        // Expected values from Node's crypto.pbkdf2Sync (the same PBKDF2 the browser's WebCrypto runs):
+        // pbkdf2Sync("velvet orbit canyon lantern maple thunder", "goat-drop/v1/k7m2p9", 600000, 48, "sha256")
+        val d = Drop.derive("  Velvet  orbit-canyon LANTERN maple thunder ", "k7m2p9")
+        assertEquals(Drop.Derived("SEyRkuoEhmHM9J9CiayEJw-rfzpv4BkLunRhnc3n8Y8", "i7vuVx-UnWxBaghyJ7oBLg"), d)
+        assertFalse(d == Drop.derive("velvet orbit canyon lantern maple thunder", "another"))
+
+        val words = File("src/main/assets/drop-words.txt").readLines().filter { it.isNotBlank() }
+        assertEquals(2048, words.size)
+        assertEquals(2048, words.toSet().size)
+        assertTrue(words.all { w -> w.all { it in 'a'..'z' } })
+        val p = Drop.newPassphrase(words)
+        assertEquals(Drop.PASSPHRASE_WORDS, p.split(" ").size)
+        assertTrue(p.split(" ").all { it in words })
+        assertFalse(p == Drop.newPassphrase(words))
+        assertEquals("llluminarium.com/?d=k7m2p9", Drop.doorAddress("https://llluminarium.com", "k7m2p9"))
     }
 
     @Test
@@ -283,6 +378,8 @@ class CheckInsTest {
             today,
         ).hires.mapIndexed { i, p ->
             val h = Hire("h$i", p.name, p.department, p.manager, p.managerEmail, p.start.toEpochDay())
+                .let { if (p.name == "Marcus Bell") it.copy(rehire = true, firstHireEpochDay = d("2021-02-01").toEpochDay()) else it }
+                .let { if (p.name == "Jordan Wells") it.copy(terminatedEpochDay = d("2026-11-18").toEpochDay()) else it }
             // Most of what has come due is in; a few are not.
             val late = setOf("Priya Shah" to Milestone.D90, "Priya Shah" to Milestone.EVAL90, "Tom Nguyen" to Milestone.M6, "Aisha Rahman" to Milestone.D60, "Sofia Rossi" to Milestone.D90, "Sofia Rossi" to Milestone.EVAL90)
             h.copy(done = Milestone.entries.filter { it.dueOn(p.start).isBefore(today) && (p.name to it) !in late }
