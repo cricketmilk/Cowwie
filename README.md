@@ -73,7 +73,22 @@ Dashboard → **📋 Check-ins**.
   from computer*; the app then shows a short address on your site and a
   six-word passphrase to type there (or a link to bookmark instead).
 - **Open with.** A spreadsheet tapped in mail or Files offers Professional Goat.
-- **Tracking.** Hires are grouped by department or by manager. Each has six
+- **The payroll export.** The sheet this is built around has the columns
+  `Name - Last`, `Name - First`, `Department Desc`, `Hire Date`,
+  `New Hire Date`, `Termination Date`. A **New Hire Date** means a rehire: it
+  replaces the Hire Date as the date everything counts from, and the person is
+  tagged REHIRE in the app, the trackers and the emails. A **Termination
+  Date** tags them TERMINATED: they stay on the list, greyed, with nothing
+  further owed or chased (a termination earlier than the rehire date belonged
+  to their first time here and is ignored). Paste the same export every week:
+  nobody is doubled, a new termination or department is picked up, and someone
+  who left and has come back starts their check-ins over. Anyone can also be
+  marked terminated (or not) from their Edit sheet.
+- **Who gets each list.** The department decides. The first time you send a
+  department's tracker the app asks who it goes to (name and email) and
+  remembers; the heading shows it and tapping it changes it.
+- **Tracking.** Hires are grouped by department (or by manager, when the list
+  has managers). Each has six
   boxes; tap one when its form comes in (tap again to undo). Red is past due,
   gold is due within 14 days, green is in. The two counters at the top filter
   to who needs attention, and the dashboard shows the same counts.
@@ -85,13 +100,13 @@ Dashboard → **📋 Check-ins**.
   came from; delete that line and everything above it in one go and the
   manager sees neither. The subject is already the one they should see, and
   nothing in the body or the PDF names your personal address.
-- **For a manager.** Group by manager → *Send tracker*. You see the tracker
+- **For a manager.** *Send tracker* on a department's heading. You see the tracker
   they will get (their hires, every milestone, what is past due), and *Email
   to work* opens your mail app with your work address, the subject, the body
   and the tracker as a PDF already in place. The email is written for where
   their team stands: a nudge listing what is past due, a heads-up for what is
   coming due, or a thank-you when everything is in.
-- **Every manager at once.** *Send every manager's tracker to my work email*
+- **Every department at once.** *Send every department's tracker to my work email*
   drafts one message carrying every tracker PDF and every manager's email,
   each block headed with who it goes to, its subject and which file to attach.
 - **For leadership.** *Leadership report*: completion of items due to date,
@@ -147,7 +162,7 @@ app/src/main/java/com/professionalgoat/
 │   ├── CalendarRepository.kt    # today's events via CalendarContract.Instances
 │   ├── PersonRepository.kt      # photo + name + role/dept/note, JSON index
 │   ├── TaskRepository.kt        # follow-ups, JSON file
-│   ├── HireRepository.kt        # new hires and what has been turned in, JSON file
+│   ├── HireRepository.kt        # new hires, what has been turned in, and who gets each department's list
 │   └── Settings.kt              # API key, model, desk pairing, bridge flags
 ├── desk/
 │   ├── DeskLink.kt              # parses every pairing-link shape (unit-tested)

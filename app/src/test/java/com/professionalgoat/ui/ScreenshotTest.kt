@@ -47,19 +47,22 @@ class ScreenshotTest {
     private fun seedHires() {
         val today = LocalDate.now()
         fun ago(days: Long) = today.minusDays(days).toString()
+        // The payroll export's own columns: no manager, a rehire, and someone who has left.
         val parsed = HireImport.parse(
-            "Name\tDepartment\tManager\tManager Email\tStart Date\n" +
-                "Dana Okafor\tICU\tSam Lee\tsam.lee@mercygeneral.org\t${ago(363)}\n" +
-                "Priya Shah\tICU\tSam Lee\t\t${ago(174)}\n" +
-                "Marcus Bell\tICU\tSam Lee\t\t${ago(97)}\n" +
-                "Elena Vasquez\tICU\tSam Lee\t\t${ago(27)}\n" +
-                "Tom Nguyen\tEmergency\tKim Park\t\t${ago(195)}\n" +
-                "Aisha Rahman\tEmergency\tKim Park\t\t${ago(76)}\n" +
-                "Grace Liu\tMed-Surg 4 West\tRenee Carter\t\t${ago(139)}\n" +
-                "Ben Adeyemi\tPharmacy\tLuis Ortega\t\t${ago(13)}\n",
+            "Name - Last\tName - First\tDepartment Desc\tHire Date\tNew Hire Date\tTermination Date\n" +
+                "Nguyen\tTom\tEmergency\t${ago(195)}\t\t\n" +
+                "Rahman\tAisha\tEmergency\t${ago(1500)}\t${ago(76)}\t${ago(900)}\n" +
+                "Wells\tJordan\tEmergency\t${ago(50)}\t\t${ago(9)}\n" +
+                "Okafor\tDana\tICU\t${ago(363)}\t\t\n" +
+                "Shah\tPriya\tICU\t${ago(174)}\t\t\n" +
+                "Bell\tMarcus\tICU\t${ago(97)}\t\t\n" +
+                "Vasquez\tElena\tICU\t${ago(27)}\t\t\n" +
+                "Liu\tGrace\tMed-Surg 4 West\t${ago(139)}\t\t\n" +
+                "Adeyemi\tBen\tPharmacy\t${ago(13)}\t\t\n",
             today,
         ).hires
         val repo = HireRepository(ApplicationProvider.getApplicationContext())
+        repo.setContact("Emergency", "Kim Park", "kim.park@mercygeneral.org")
         repo.addAll(parsed, markPastAsDone = true, today = today)
         // Leave a few things outstanding so the screen has something to say.
         val all = repo.load()

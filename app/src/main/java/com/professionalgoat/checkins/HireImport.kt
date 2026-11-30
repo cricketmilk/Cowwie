@@ -12,7 +12,14 @@ data class ParsedHire(
     val department: String,
     val manager: String,
     val managerEmail: String,
+    /** The date check-ins count from: the New Hire Date when the sheet gives one, else the Hire Date. */
     val start: LocalDate,
+    /** The sheet gave a New Hire Date: this person came back, and [start] is that date. */
+    val rehire: Boolean = false,
+    /** A rehire's original Hire Date. */
+    val originalHire: LocalDate? = null,
+    /** Termination Date, when it applies to this stint (on or after [start]). */
+    val terminated: LocalDate? = null,
 )
 
 data class ImportResult(val hires: List<ParsedHire>, val skipped: List<String>)
@@ -23,6 +30,12 @@ data class ImportResult(val hires: List<ParsedHire>, val skipped: List<String>)
  * A header row is used when there is one; without it the columns are worked
  * out from what is in them (the date is the start date, an address is the
  * manager's email, the rest are name, department, manager in that order).
+ *
+ * The payroll export this was built around has the columns
+ * `Name - Last`, `Name - First`, `Department Desc`, `Hire Date`,
+ * `New Hire Date`, `Termination Date`. A New Hire Date means a rehire and
+ * replaces the Hire Date as the date everything counts from. A Termination
+ * Date earlier than that belongs to their first time here and is ignored.
  */
 object HireImport {
 
@@ -87,7 +100,7 @@ object HireImport {
 
     // --------------------------------------------------------------- headers
 
-    private enum class Col { NAME, FIRST, LAST, DEPARTMENT, MANAGER, MANAGER_EMAIL, START }
+    private enum class Col { NAME, FIRST, LAST, DEPARTMENT, MANAGER, MANAGER_EMAIL, START, REHIRE, TERMINATED }
 
     private fun column(cell: String): Col? {
         val h = cell.lowercase().filter { it.isLetterOrDigit() }
@@ -96,8 +109,12 @@ object HireImport {
             h.isEmpty() -> null
             "mail" in h -> if (aboutManager) Col.MANAGER_EMAIL else null
             aboutManager -> Col.MANAGER
-            h in setOf("first", "firstname", "fname", "givenname", "preferredname") -> Col.FIRST
-            h in setOf("last", "lastname", "lname", "surname", "familyname") -> Col.LAST
+            // "Name - First", "First Name", "Name - Last", "Last Name".
+            h in setOf("first", "firstname", "namefirst", "fname", "givenname", "preferredname") -> Col.FIRST
+            h in setOf("last", "lastname", "namelast", "lname", "surname", "familyname") -> Col.LAST
+            // Before the hire-date test: "Termination Date" and "New Hire Date" are dates of their own kind.
+            listOf("terminat", "termdate", "separat", "lastday", "enddate").any { it in h } || h == "term" -> Col.TERMINATED
+            listOf("newhiredate", "rehire", "newstart", "returndate").any { it in h } -> Col.REHIRE
             listOf("start", "hiredate", "dateofhire", "doh", "hired", "orientation").any { it in h } || h == "date" -> Col.START
             listOf("dept", "department", "unit", "costcenter", "division", "area", "team").any { it in h } &&
                 "member" !in h -> Col.DEPARTMENT
@@ -119,9 +136,22 @@ object HireImport {
 
     private fun fromHeader(cells: List<String>, cols: Map<Col, Int>, today: LocalDate): ParsedHire? {
         fun at(c: Col) = cols[c]?.let { cells.getOrNull(it) }.orEmpty()
-        val start = parseDate(at(Col.START), today) ?: cells.firstNotNullOfOrNull { parseDate(it, today) } ?: return null
+        val hired = parseDate(at(Col.START), today)
+        val rehired = parseDate(at(Col.REHIRE), today)
+        // With no date column named at all, the first date in the row is the start date.
+        val start = rehired ?: hired
+            ?: (if (Col.START !in cols && Col.REHIRE !in cols) cells.firstNotNullOfOrNull { parseDate(it, today) } else null)
+            ?: return null
         val name = at(Col.NAME).ifBlank { listOf(at(Col.FIRST), at(Col.LAST)).filter { it.isNotBlank() }.joinToString(" ") }
-        return ParsedHire(personName(name), at(Col.DEPARTMENT), personName(at(Col.MANAGER)), at(Col.MANAGER_EMAIL), start)
+        // A termination before the date they (re)started was the end of an earlier stint.
+        val terminated = parseDate(at(Col.TERMINATED), today)?.takeIf { !it.isBefore(start) }
+        return ParsedHire(
+            personName(name), at(Col.DEPARTMENT), personName(at(Col.MANAGER)), at(Col.MANAGER_EMAIL), start,
+            // A New Hire Date that only repeats the Hire Date is not a return.
+            rehire = rehired != null && rehired != hired,
+            originalHire = hired.takeIf { rehired != null && it != rehired },
+            terminated = terminated,
+        )
     }
 
     // ------------------------------------------------------------- no header

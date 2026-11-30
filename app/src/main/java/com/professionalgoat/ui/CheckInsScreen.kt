@@ -123,6 +123,9 @@ fun CheckInsScreen(
     var importText by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Hire?>(null) }
     var askEmailFor by remember { mutableStateOf<String?>(null) }
+    // A department whose recipient is being set, and whether its tracker opens once that is saved.
+    var askContactFor by remember { mutableStateOf<String?>(null) }
+    var sendAfterContact by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     var sendingAll by remember { mutableStateOf(false) }
     // The paste page: what it sent that has not been looked at yet, and its setup sheet.
@@ -159,15 +162,29 @@ fun CheckInsScreen(
         }
     }
 
-    fun openTracker(manager: String) {
-        val team = repo.load().filter { it.managerOrNone == manager }
-        if (team.isEmpty()) return
+    /**
+     * The list under one heading and who it goes to. By department (the usual
+     * way: the department decides who gets the list) the recipient is that
+     * department's saved contact; by manager it is the manager on the hires.
+     */
+    fun teamFor(heading: String, all: List<Hire> = repo.load()): CheckInReport.Team =
+        if (byManager) {
+            val list = all.filter { it.managerOrNone == heading }
+            CheckInReport.Team(heading, list.firstOrNull()?.manager.orEmpty(), list.firstOrNull { it.managerEmail.isNotBlank() }?.managerEmail.orEmpty(), list)
+        } else {
+            val c = repo.contact(heading)
+            CheckInReport.Team(heading, c?.name.orEmpty(), c?.email.orEmpty(), all.filter { it.departmentOrNone == heading })
+        }
+
+    fun openTracker(heading: String) {
+        val team = teamFor(heading)
+        if (team.hires.isEmpty()) return
         ReportActivity.open(
             context,
-            title = "Tracker · $manager",
-            fileBase = "New Hire Check-in Tracker - $manager - $today",
-            html = CheckInReport.managerHtml(manager, team, today, sender()),
-            email = CheckInReport.viaWorkInbox(CheckInReport.managerEmail(manager, team, today, sender()), manager, settings.workEmail),
+            title = "Tracker · $heading",
+            fileBase = "New Hire Check-in Tracker - $heading - $today",
+            html = CheckInReport.teamHtml(team, today, sender()),
+            email = CheckInReport.teamEmail(team, today, sender(), settings.workEmail),
         )
     }
 
@@ -185,7 +202,10 @@ fun CheckInsScreen(
      */
     fun sendAll() {
         if (sendingAll || !haveWorkEmail()) return
-        val teams = CheckIns.group(repo.load(), byManager = true).filter { it.second.first().manager.isNotBlank() }
+        val all = repo.load()
+        val teams = CheckIns.group(all, byManager)
+            .filter { (_, list) -> if (byManager) list.first().manager.isNotBlank() else true }
+            .map { teamFor(it.first, all) }
         if (teams.isEmpty()) { toast("No hire has a manager listed yet."); return }
         sendingAll = true
         val files = mutableListOf<java.io.File>()
@@ -196,9 +216,9 @@ fun CheckInsScreen(
                 sendEmail(context, draft, files, if (files.all { it.extension == "pdf" }) "application/pdf" else "*/*")
                 return
             }
-            val (manager, team) = teams[i]
-            val html = CheckInReport.managerHtml(manager, team, today, sender())
-            val base = "New Hire Check-in Tracker - $manager - $today"
+            val team = teams[i]
+            val html = CheckInReport.teamHtml(team, today, sender())
+            val base = "New Hire Check-in Tracker - ${team.heading} - $today"
             ReportPdf.render(context, html, ReportActivity.reportFile(context, base, "pdf")) { pdf ->
                 // No PDF: the page itself, so this manager is not left out.
                 files += pdf?.takeIf { it.length() > 0 } ?: ReportActivity.reportFile(context, base, "html").also { it.writeText(html) }
@@ -301,12 +321,15 @@ fun CheckInsScreen(
                 StatBox(tally.dueSoon.toString(), "due in 14 days", MaterialTheme.colorScheme.primary, show == Show.SOON, Modifier.weight(1f)) {
                     show = if (show == Show.SOON) Show.ALL else Show.SOON
                 }
-                StatBox(hires.size.toString(), if (hires.size == 1) "new hire" else "new hires", MaterialTheme.colorScheme.onSurfaceVariant, show == Show.ALL, Modifier.weight(1f)) {
+                StatBox(tally.active.toString(), if (tally.active == 1) "new hire" else "new hires", MaterialTheme.colorScheme.onSurfaceVariant, show == Show.ALL, Modifier.weight(1f)) {
                     show = Show.ALL
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // A sheet with no manager column has only one way to group: by department.
+            val anyManager = hires.any { it.manager.isNotBlank() }
+            if (!anyManager && byManager) byManager = false
+            if (anyManager) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Group by", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
                 Choice("Department", !byManager) { byManager = false }
                 Choice("Manager", byManager) { byManager = true }
@@ -331,29 +354,33 @@ fun CheckInsScreen(
                         )
                     }
                 }
-                if (byManager && groups.isNotEmpty()) {
+                if (groups.isNotEmpty() && show == Show.ALL) {
                     item(key = "send-all") {
                         OutlinedButton(
                             enabled = !sendingAll,
                             onClick = { sendAll() },
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        ) { Text(if (sendingAll) "Preparing trackers…" else "✉ Send every manager's tracker to my work email") }
+                        ) { Text(if (sendingAll) "Preparing trackers…" else if (byManager) "✉ Send every manager's tracker to my work email" else "✉ Send every department's tracker to my work email") }
                     }
                 }
                 groups.forEach { (heading, list) ->
                     item(key = "g-$byManager-$heading") {
-                        // A manager's tracker is about their whole team, not only the rows the filter left.
-                        val whole = if (byManager) hires.filter { it.managerOrNone == heading } else list
+                        // A tracker is about the whole list, not only the rows the filter left.
+                        val team = teamFor(heading, hires)
                         GroupHeader(
                             heading = heading,
-                            tally = Tally.of(whole, today),
-                            onSend = if (byManager) {
-                                {
-                                    val needsEmail = whole.none { it.managerEmail.isNotBlank() } && whole.first().manager.isNotBlank()
-                                    if (!haveWorkEmail()) Unit
-                                    else if (needsEmail) askEmailFor = heading else openTracker(heading)
-                                }
-                            } else null,
+                            tally = Tally.of(team.hires, today),
+                            // By department, who gets the list is shown and can be changed in place.
+                            goesTo = if (byManager) null else listOf(team.contact, team.email).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "set who gets this list" },
+                            onGoesTo = { askContactFor = heading },
+                            onSend = {
+                                if (!haveWorkEmail()) Unit
+                                else if (byManager) {
+                                    if (team.email.isBlank() && team.contact.isNotBlank()) askEmailFor = heading else openTracker(heading)
+                                } else if (repo.contact(heading) == null) {
+                                    sendAfterContact = true; askContactFor = heading
+                                } else openTracker(heading)
+                            },
                         )
                     }
                     items(list, key = { "h-${it.id}" }) { h ->
@@ -421,12 +448,49 @@ fun CheckInsScreen(
             onDismiss = { editing = null },
             onSave = { saved ->
                 if (hire.id.isBlank()) {
-                    repo.addAll(listOf(ParsedHire(saved.name, saved.department, saved.manager, saved.managerEmail, saved.start)), false, today)
+                    repo.addAll(listOf(ParsedHire(saved.name, saved.department, saved.manager, saved.managerEmail, saved.start, saved.rehire, null, saved.terminatedOn)), false, today)
                 } else repo.update(saved)
                 refresh()
                 editing = null
             },
             onDelete = { repo.delete(hire.id); refresh(); editing = null },
+        )
+    }
+
+    askContactFor?.let { department ->
+        val existing = remember(department) { repo.contact(department) }
+        var who by remember(department) { mutableStateOf(existing?.name.orEmpty()) }
+        var address by remember(department) { mutableStateOf(existing?.email.orEmpty()) }
+        fun close(open: Boolean) {
+            val go = open && sendAfterContact
+            askContactFor = null; sendAfterContact = false
+            hires = repo.load() // redraws the heading with the new recipient
+            if (go) openTracker(department)
+        }
+        AlertDialog(
+            onDismissRequest = { close(false) },
+            title = { Text("Who gets $department's list?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Saved once for this department. Their name opens the email; their address heads the draft so you know where to forward it.", fontSize = 14.sp)
+                    OutlinedTextField(
+                        value = who, onValueChange = { who = it }, singleLine = true, label = { Text("Manager's name") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = address, onValueChange = { address = it }, singleLine = true, label = { Text("Their email") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    // Saved even when blank, so "skip" is remembered and the question is not asked on every send.
+                    repo.setContact(department, who, address)
+                    close(true)
+                }) { Text(if (who.isBlank() && address.isBlank()) "Skip" else if (sendAfterContact) "Save and continue" else "Save") }
+            },
+            dismissButton = { TextButton(onClick = { close(false) }) { Text("Cancel") } },
         )
     }
 
@@ -547,7 +611,7 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GroupHeader(heading: String, tally: Tally, onSend: (() -> Unit)?) {
+private fun GroupHeader(heading: String, tally: Tally, goesTo: String?, onGoesTo: () -> Unit, onSend: (() -> Unit)?) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -562,16 +626,27 @@ private fun GroupHeader(heading: String, tally: Tally, onSend: (() -> Unit)?) {
                 overflow = TextOverflow.Ellipsis,
             )
             val parts = listOfNotNull(
-                "${tally.hires} ${if (tally.hires == 1) "hire" else "hires"}",
+                "${tally.active} ${if (tally.active == 1) "hire" else "hires"}",
                 "${tally.overdue} past due".takeIf { tally.overdue > 0 },
                 "${tally.dueSoon} due soon".takeIf { tally.dueSoon > 0 },
-                "all current".takeIf { tally.overdue == 0 && tally.dueSoon == 0 },
+                "all current".takeIf { tally.overdue == 0 && tally.dueSoon == 0 && tally.active > 0 },
+                "${tally.terminated} terminated".takeIf { tally.terminated > 0 },
             )
             Text(
                 text = parts.joinToString(" · "),
                 fontSize = 12.sp,
                 color = if (tally.overdue > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
             )
+            if (goesTo != null) {
+                Text(
+                    text = "→ $goesTo",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onGoesTo).padding(vertical = 2.dp),
+                )
+            }
         }
         if (onSend != null) OutlinedButton(onClick = onSend) { Text("✉ Send tracker") }
     }
@@ -591,11 +666,22 @@ private fun HireCard(hire: Hire, today: LocalDate, byManager: Boolean, onToggle:
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(hire.name, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        hire.name, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (hire.isTerminated) 0.55f else 1f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (hire.rehire) NameTag("REHIRE", Color(0xFF8AB4F8))
+                    if (hire.isTerminated) NameTag("TERMINATED", MaterialTheme.colorScheme.error)
+                }
                 val other = if (byManager) hire.department else hire.manager
                 Text(
-                    text = listOfNotNull(other.takeIf { it.isNotBlank() }, "started ${hire.start.format(shortDate)}").joinToString(" · "),
+                    text = listOfNotNull(
+                        other.takeIf { it.isNotBlank() },
+                        (if (hire.rehire) "rehired " else "started ") + hire.start.format(shortDate),
+                        hire.terminatedOn?.let { "left ${it.format(shortDate)}" },
+                    ).joinToString(" · "),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.secondary,
                     maxLines = 1,
@@ -613,7 +699,21 @@ private fun HireCard(hire: Hire, today: LocalDate, byManager: Boolean, onToggle:
     }
 }
 
-/** One check-in: its name over its date. Filled green once it is in; tap to flip. */
+/** A mark after a name: came back, or has left. */
+@Composable
+private fun NameTag(text: String, color: Color) {
+    Text(
+        text = text,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier.border(1.dp, color, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
+
+/** One check-in: its name over its date. Filled green once it is in; tap to flip. Blank once the person has left. */
 @Composable
 private fun MilestoneBox(hire: Hire, m: Milestone, today: LocalDate, modifier: Modifier, onClick: () -> Unit) {
     val status = hire.status(m, today)
@@ -622,21 +722,24 @@ private fun MilestoneBox(hire: Hire, m: Milestone, today: LocalDate, modifier: M
         Status.OVERDUE -> MaterialTheme.colorScheme.error
         Status.DUE_SOON -> MaterialTheme.colorScheme.primary
         Status.UPCOMING -> MaterialTheme.colorScheme.secondary
+        Status.CLOSED -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
     }
     val done = status == Status.DONE
+    val closed = status == Status.CLOSED
     val text = if (done) Color(0xFF05240F) else color
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(if (done) color else Color.Transparent)
-            .border(1.dp, if (status == Status.UPCOMING) color.copy(alpha = 0.45f) else color, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .border(1.dp, if (status == Status.UPCOMING || closed) color.copy(alpha = 0.45f) else color, RoundedCornerShape(10.dp))
+            // Nothing is owed for someone who has left, so there is nothing to tick.
+            .clickable(enabled = !closed, onClick = onClick)
             .padding(vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(if (done) "✓ ${m.short}" else m.short, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = text, maxLines = 1)
         Text(
-            text = (hire.doneOn(m) ?: hire.due(m)).format(shortDate),
+            text = if (closed) "–" else (hire.doneOn(m) ?: hire.due(m)).format(shortDate),
             fontSize = 10.sp,
             color = text.copy(alpha = if (done) 0.8f else 0.9f),
             maxLines = 1,
@@ -714,7 +817,12 @@ private fun ImportDialog(
                     )
                     list.forEach { p ->
                         Text(
-                            text = listOfNotNull(p.name, p.manager.takeIf { it.isNotBlank() }, "starts ${p.start.format(typedDate)}").joinToString(" · "),
+                            text = listOfNotNull(
+                                p.name,
+                                p.manager.takeIf { it.isNotBlank() },
+                                (if (p.rehire) "rehire, starts " else "starts ") + p.start.format(typedDate),
+                                p.terminated?.let { "terminated ${it.format(typedDate)}" },
+                            ).joinToString(" · "),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -767,6 +875,10 @@ private fun HireDialog(hire: Hire, today: LocalDate, onDismiss: () -> Unit, onSa
     var manager by remember { mutableStateOf(hire.manager) }
     var email by remember { mutableStateOf(hire.managerEmail) }
     var startText by remember { mutableStateOf(hire.start.format(typedDate)) }
+    var rehire by remember { mutableStateOf(hire.rehire) }
+    var leftText by remember { mutableStateOf(hire.terminatedOn?.format(typedDate).orEmpty()) }
+    val left = leftText.takeIf { it.isNotBlank() }?.let { HireImport.parseDate(it, today) }
+    val leftOk = leftText.isBlank() || left != null
     var confirmDelete by remember { mutableStateOf(false) }
     val start = HireImport.parseDate(startText, today)
     val words = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
@@ -784,11 +896,32 @@ private fun HireDialog(hire: Hire, today: LocalDate, onDismiss: () -> Unit, onSa
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    startText, { startText = it }, singleLine = true, label = { Text("Start date") },
+                    startText, { startText = it }, singleLine = true, label = { Text(if (rehire) "Rehire date" else "Start date") },
                     isError = start == null,
                     supportingText = { Text(start?.format(longDate) ?: "Try 11/3/2026 or Nov 3") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { rehire = !rehire }) {
+                    Checkbox(checked = rehire, onCheckedChange = { rehire = it })
+                    Text("Rehire (check-ins count from this date)", fontSize = 14.sp)
+                }
+                OutlinedTextField(
+                    leftText, { leftText = it }, singleLine = true, label = { Text("Termination date") },
+                    isError = !leftOk,
+                    supportingText = {
+                        Text(when {
+                            leftText.isBlank() -> "Blank while they are employed"
+                            left == null -> "Try 11/3/2026 or Nov 3"
+                            else -> "Terminated ${left.format(longDate)}. Nothing further is tracked."
+                        })
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (leftText.isBlank()) {
+                    TextButton(onClick = { leftText = today.format(typedDate) }) { Text("Mark terminated today", color = MaterialTheme.colorScheme.error) }
+                } else {
+                    TextButton(onClick = { leftText = "" }) { Text("Not terminated") }
+                }
                 if (!isNew) {
                     TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) {
                         Text(if (confirmDelete) "Tap again to remove ${hire.name}" else "Remove from check-ins", color = MaterialTheme.colorScheme.error)
@@ -798,11 +931,12 @@ private fun HireDialog(hire: Hire, today: LocalDate, onDismiss: () -> Unit, onSa
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && start != null,
+                enabled = name.isNotBlank() && start != null && leftOk,
                 onClick = {
                     onSave(hire.copy(
                         name = name.trim(), department = department.trim(), manager = manager.trim(),
                         managerEmail = email.trim(), startEpochDay = start!!.toEpochDay(),
+                        rehire = rehire, terminatedEpochDay = left?.toEpochDay(),
                     ))
                 },
             ) { Text("Save") }

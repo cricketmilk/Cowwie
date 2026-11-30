@@ -30,7 +30,9 @@ object CheckInReport {
      * something is overdue, a heads-up when something is coming due, a short
      * thank-you when everything is in.
      */
-    fun managerEmail(manager: String, hires: List<Hire>, today: LocalDate, sender: Sender = Sender()): EmailDraft {
+    fun managerEmail(manager: String, hires: List<Hire>, today: LocalDate, sender: Sender = Sender(), to: String? = null): EmailDraft {
+        // In the lists a rehire is marked, so "new hire" is not read as "first time here".
+        fun who(h: Hire) = if (h.rehire) "${h.name} (rehire)" else h.name
         val overdue = CheckIns.overdue(hires, today)
         val soon = CheckIns.comingDue(hires, today, DUE_SOON_DAYS)
         val first = firstName(manager)
@@ -43,16 +45,16 @@ object CheckInReport {
                 subject = "Action needed: ${plural(overdue.size, "new hire check-in")} past due"
                 b.append("A quick reminder that the following new hire ${if (overdue.size == 1) "check-in is" else "check-ins are"} past due. ")
                 b.append("Please complete and return ${if (overdue.size == 1) "it" else "them"} to HR as soon as you can:\n\n")
-                overdue.forEach { b.append("  • ${it.hire.name}: ${it.milestone.label}, was due ${it.due.format(short)} (${plural(it.daysOverdue(today).toInt(), "day")} ago)\n") }
+                overdue.forEach { b.append("  • ${who(it.hire)}: ${it.milestone.label}, was due ${it.due.format(short)} (${plural(it.daysOverdue(today).toInt(), "day")} ago)\n") }
                 if (soon.isNotEmpty()) {
                     b.append("\nAlso coming due in the next two weeks:\n\n")
-                    soon.forEach { b.append("  • ${it.hire.name}: ${it.milestone.label}, due ${it.due.format(short)}\n") }
+                    soon.forEach { b.append("  • ${who(it.hire)}: ${it.milestone.label}, due ${it.due.format(short)}\n") }
                 }
             }
             soon.isNotEmpty() -> {
                 subject = "Upcoming: ${plural(soon.size, "new hire check-in")} due soon"
                 b.append("A heads-up that the following new hire ${if (soon.size == 1) "check-in is" else "check-ins are"} coming due in the next two weeks:\n\n")
-                soon.forEach { b.append("  • ${it.hire.name}: ${it.milestone.label}, due ${it.due.format(short)}\n") }
+                soon.forEach { b.append("  • ${who(it.hire)}: ${it.milestone.label}, due ${it.due.format(short)}\n") }
                 b.append("\nPlease return ${if (soon.size == 1) "it" else "each one"} to HR once it is complete.\n")
             }
             else -> {
@@ -63,11 +65,16 @@ object CheckInReport {
                 }
             }
         }
+        val left = hires.filter { it.isTerminated }.sortedBy { it.name.lowercase() }
+        if (left.isNotEmpty()) {
+            b.append("\nNo longer with us, so nothing further is needed for ${if (left.size == 1) "this person" else "these"}:\n\n")
+            left.forEach { b.append("  • ${it.name}: terminated ${it.terminatedOn!!.format(short)}\n") }
+        }
         b.append("\nThe attached tracker shows every milestone for your new ${if (hires.size == 1) "hire" else "hires"}, so you can see what is ahead.\n")
         b.append("\nThank you,\n")
         b.append(listOf(sender.name, sender.organization).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Human Resources" })
         b.append("\n")
-        return EmailDraft(hires.firstOrNull { it.managerEmail.isNotBlank() }?.managerEmail.orEmpty(), subject, b.toString())
+        return EmailDraft(to ?: hires.firstOrNull { it.managerEmail.isNotBlank() }?.managerEmail.orEmpty(), subject, b.toString())
     }
 
     /** The line that heads a draft on its way through the work inbox. Deleted before forwarding. */
@@ -102,24 +109,40 @@ object CheckInReport {
     }
 
     /**
-     * Every manager's email in one message to the work inbox, with every
-     * tracker attached: one trip through the personal mail app instead of one
-     * per manager. Each block is copied into a new email at work with its PDF.
-     * [teams] pairs a manager with their hires; [attachmentNames] are the
-     * files in the same order.
+     * One list and who it goes to. [heading] is what the hires are grouped
+     * under (a department, or a manager); [contact] is the person's name when
+     * that is known, [email] their address.
      */
-    fun batchEmail(teams: List<Pair<String, List<Hire>>>, attachmentNames: List<String>, today: LocalDate, sender: Sender, workEmail: String): EmailDraft {
+    data class Team(val heading: String, val contact: String, val email: String, val hires: List<Hire>) {
+        /** How the recipient is named on a forward line: the person if known, else the group. */
+        val recipient: String get() = contact.ifBlank { heading }
+    }
+
+    /** The email for one team, on its way through the work inbox. */
+    fun teamEmail(team: Team, today: LocalDate, sender: Sender, workEmail: String): EmailDraft =
+        viaWorkInbox(managerEmail(team.contact, team.hires, today, sender, to = team.email), team.recipient, workEmail)
+
+    /** The tracker for one team. Headed by the person when known, and always by what the list is of. */
+    fun teamHtml(team: Team, today: LocalDate, sender: Sender): String = managerHtml(team.recipient, team.hires, today, sender)
+
+    /**
+     * Every team's email in one message to the work inbox, with every tracker
+     * attached: one trip through the personal mail app instead of one per
+     * department. Each block is copied into a new email at work with its PDF.
+     * [attachmentNames] are the files in the same order as [teams].
+     */
+    fun batchEmail(teams: List<Team>, attachmentNames: List<String>, today: LocalDate, sender: Sender, workEmail: String): EmailDraft {
         val b = StringBuilder()
-        b.append("${plural(teams.size, "tracker")} attached, one per manager. Each message below is ready to copy into a new email with its attachment.\n")
-        teams.forEachIndexed { i, (manager, hires) ->
-            val d = managerEmail(manager, hires, today, sender)
+        b.append("${plural(teams.size, "tracker")} attached, one per list. Each message below is ready to copy into a new email with its attachment.\n")
+        teams.forEachIndexed { i, team ->
+            val d = managerEmail(team.contact, team.hires, today, sender, to = team.email)
             b.append("\n━━━━━━━━━━ ${i + 1} of ${teams.size} ━━━━━━━━━━\n")
-            b.append("To: ${if (d.to.isBlank()) manager else "$manager <${d.to}>"}\n")
+            b.append("To: ${if (d.to.isBlank()) team.recipient else "${team.recipient} <${d.to}>"}\n")
             b.append("Subject: ${d.subject}\n")
             b.append("Attach: ${attachmentNames.getOrElse(i) { "" }}\n\n")
             b.append(d.body)
         }
-        return EmailDraft(workEmail, "New hire check-in trackers to send: ${today.format(medium)} (${plural(teams.size, "manager")})", b.toString())
+        return EmailDraft(workEmail, "New hire check-in trackers to send: ${today.format(medium)} (${plural(teams.size, "list")})", b.toString())
     }
 
     /** "Okafor, Dana" and "Dr. Dana Okafor" are both Dana. */
@@ -136,15 +159,18 @@ object CheckInReport {
 
     fun managerHtml(manager: String, hires: List<Hire>, today: LocalDate, sender: Sender = Sender()): String {
         val tally = Tally.of(hires, today)
-        val rows = hires.sortedWith(compareBy({ it.startEpochDay }, { it.name.lowercase() })).joinToString("") { h ->
+        // Those still employed first, in start order; those who have left after them, greyed.
+        val rows = hires.sortedWith(compareBy({ it.isTerminated }, { it.startEpochDay }, { it.name.lowercase() })).joinToString("") { h ->
             val dept = if (hires.map { it.department }.distinct().size > 1 && h.department.isNotBlank()) "<small>${esc(h.department)}</small>" else ""
-            "<tr><th scope=\"row\">${esc(h.name)}$dept</th><td class=\"num\">${h.start.format(medium)}</td>" +
+            "<tr${if (h.isTerminated) " class=\"left\"" else ""}><th scope=\"row\">${esc(h.name)}${tags(h)}$dept</th>" +
+                "<td class=\"num\">${h.start.format(medium)}${h.firstHire?.let { "<small>first hired ${it.format(medium)}</small>" }.orEmpty()}</td>" +
                 Milestone.entries.joinToString("") { cell(h, it, today) } + "</tr>"
         }
         val depts = hires.map { it.department }.filter { it.isNotBlank() }.distinct()
         val sub = listOfNotNull(
-            depts.singleOrNull(),
-            plural(hires.size, "new hire"),
+            depts.singleOrNull()?.takeIf { !it.equals(manager, ignoreCase = true) },
+            plural(tally.active, "new hire"),
+            "${tally.terminated} terminated".takeIf { tally.terminated > 0 },
         ).joinToString(" · ")
         return page(
             title = "New Hire Check-in Tracker",
@@ -165,7 +191,7 @@ object CheckInReport {
     <thead><tr><th>Team member</th><th>Start date</th>${Milestone.entries.joinToString("") { "<th>${esc(headerLabel(it))}</th>" }}</tr></thead>
     <tbody>$rows</tbody>
   </table></div>
-  <p class="legend"><span class="pill done">Received</span><span class="pill bad">Past due</span><span class="pill warn">Due soon</span><span class="muted">A plain date is the upcoming due date.</span></p>
+  <p class="legend"><span class="pill done">Received</span><span class="pill bad">Past due</span><span class="pill warn">Due soon</span><span class="muted">A plain date is the upcoming due date.</span>${if (hires.any { it.rehire }) "<span class=\"tag re\">Rehire</span><span class=\"muted\">Dates count from the rehire date.</span>" else ""}${if (tally.terminated > 0) "<span class=\"tag gone\">Terminated</span><span class=\"muted\">Nothing further is needed.</span>" else ""}</p>
 </section>
 <section class="note">
   <h2>What to do</h2>
@@ -190,7 +216,15 @@ object CheckInReport {
             Status.OVERDUE -> "<td><span class=\"pill bad\">Past due</span><small>Due $due</small></td>"
             Status.DUE_SOON -> "<td><span class=\"pill warn\">Due soon</span><small>$due</small></td>"
             Status.UPCOMING -> "<td class=\"muted num\">$due</td>"
+            Status.CLOSED -> "<td class=\"muted\">–</td>"
         }
+    }
+
+    /** The marks that follow a name: came back, has left. */
+    private fun tags(h: Hire): String {
+        val re = if (h.rehire) "<span class=\"tag re\">Rehire</span>" else ""
+        val gone = h.terminatedOn?.let { "<span class=\"tag gone\">Terminated ${it.format(short)}</span>" }.orEmpty()
+        return re + gone
     }
 
     // ------------------------------------------------- the leadership report
@@ -216,12 +250,24 @@ object CheckInReport {
         val byManager = CheckIns.group(hires, byManager = true).map { it.first to Tally.of(it.second, today) }
         val byMilestone = Milestone.entries.map { it.label.replaceFirstChar { c -> c.uppercase() } to Tally.of(hires, today, it) }
 
+        // A sheet with no manager column should not print a column of "No manager listed".
+        val managers = hires.any { it.manager.isNotBlank() }
+        val mgrOpen = if (managers) "<td>" else "<!--"
+        val mgrClose = if (managers) "</td>" else "-->"
+        val mgrHead = if (managers) "<th>Manager</th>" else ""
+        val left = hires.filter { it.isTerminated }.sortedWith(compareBy({ it.departmentOrNone.lowercase() }, { it.name.lowercase() }))
+        val leftRows = left.joinToString("") { h ->
+            "<tr><th scope=\"row\">${esc(h.name)}${if (h.rehire) "<span class=\"tag re\">Rehire</span>" else ""}</th><td>${esc(h.departmentOrNone)}</td>" +
+                "<td class=\"num\">${h.start.format(medium)}</td><td class=\"num\">${h.terminatedOn!!.format(medium)}</td>" +
+                "<td class=\"r num\">${h.done.size} of ${Milestone.entries.size}</td></tr>"
+        }
+
         val overdueRows = overdue.joinToString("") {
-            "<tr><th scope=\"row\">${esc(it.hire.name)}</th><td>${esc(it.hire.departmentOrNone)}</td><td>${esc(it.hire.managerOrNone)}</td>" +
+            "<tr><th scope=\"row\">${esc(it.hire.name)}${tags(it.hire)}</th><td>${esc(it.hire.departmentOrNone)}</td>$mgrOpen${esc(it.hire.managerOrNone)}$mgrClose" +
                 "<td>${esc(it.milestone.label)}</td><td class=\"num\">${it.due.format(medium)}</td><td class=\"r num badtext\">${it.daysOverdue(today)}</td></tr>"
         }
         val comingRows = coming.joinToString("") {
-            "<tr><th scope=\"row\">${esc(it.hire.name)}</th><td>${esc(it.hire.departmentOrNone)}</td><td>${esc(it.hire.managerOrNone)}</td>" +
+            "<tr><th scope=\"row\">${esc(it.hire.name)}${tags(it.hire)}</th><td>${esc(it.hire.departmentOrNone)}</td>$mgrOpen${esc(it.hire.managerOrNone)}$mgrClose" +
                 "<td>${esc(it.milestone.label)}</td><td class=\"num\">${it.due.format(medium)}</td><td class=\"r num\">${it.daysUntil(today)}</td></tr>"
         }
 
@@ -234,30 +280,37 @@ object CheckInReport {
             sender = sender,
             body = """
 <section class="tiles four">
-  ${tile(hires.size.toString(), "New hires tracked", "")}
+  ${tile(tally.active.toString(), if (tally.terminated > 0) "New hires tracked (${tally.terminated} more terminated)" else "New hires tracked", "")}
   ${tile(tally.completionPercent?.let { "$it%" } ?: "–", "Completion of items due to date", "")}
   ${tile(tally.overdue.toString(), "Past due", if (tally.overdue > 0) "bad" else "")}
   ${tile(coming.size.toString(), "Due in the next $LOOKAHEAD_DAYS days", "")}
 </section>
 <p class="summary">${esc(summaryLine(hires, tally, byDept, today))}</p>
 ${breakdown("By department", "Department", byDept, true)}
-${breakdown("By manager", "Manager", byManager, true)}
+${if (managers) breakdown("By manager", "Manager", byManager, true) else ""}
 ${breakdown("By milestone", "Milestone", byMilestone, false)}
 <section>
   <h2>Past due</h2>
   ${if (overdue.isEmpty()) "<p class=\"empty\">Nothing is past due.</p>" else """<div class="scroll"><table>
-    <thead><tr><th>Employee</th><th>Department</th><th>Manager</th><th>Item</th><th>Due</th><th class="r">Days past due</th></tr></thead>
+    <thead><tr><th>Employee</th><th>Department</th>$mgrHead<th>Item</th><th>Due</th><th class="r">Days past due</th></tr></thead>
     <tbody>$overdueRows</tbody>
   </table></div>"""}
 </section>
 <section>
   <h2>Due in the next $LOOKAHEAD_DAYS days</h2>
   ${if (coming.isEmpty()) "<p class=\"empty\">Nothing comes due in this window.</p>" else """<div class="scroll"><table>
-    <thead><tr><th>Employee</th><th>Department</th><th>Manager</th><th>Item</th><th>Due</th><th class="r">Days out</th></tr></thead>
+    <thead><tr><th>Employee</th><th>Department</th>$mgrHead<th>Item</th><th>Due</th><th class="r">Days out</th></tr></thead>
     <tbody>$comingRows</tbody>
   </table></div>"""}
 </section>
-<p class="method">Completion is the share of items received out of all items that have reached their due date (items received early count as received). Past due means not received by the due date. Check-ins fall 30, 60 and 90 days, 6 months and 1 year after the start date; the 90-day evaluation falls with the 90-day check-in.</p>""",
+${if (left.isEmpty()) "" else """<section>
+  <h2>Terminated during tracking</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Employee</th><th>Department</th><th>Start date</th><th>Terminated</th><th class="r">Received before leaving</th></tr></thead>
+    <tbody>$leftRows</tbody>
+  </table></div>
+</section>"""}
+<p class="method">Completion is the share of items received out of all items that have reached their due date (items received early count as received). Past due means not received by the due date. Nothing is counted as due or past due for an employee who has been terminated. For a rehire, dates count from the rehire date. Check-ins fall 30, 60 and 90 days, 6 months and 1 year after the start date; the 90-day evaluation falls with the 90-day check-in.</p>""",
         )
     }
 
@@ -334,6 +387,12 @@ tbody th small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 .pill.done{color:var(--done);background:var(--done-bg)}
 .pill.bad{color:var(--bad);background:var(--bad-bg)}
 .pill.warn{color:var(--warn);background:var(--warn-bg)}
+.tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:4px;margin-left:8px;vertical-align:1px;white-space:nowrap}
+.tag.re{color:#1d4ed8;background:#dbeafe}
+.tag.gone{color:#fff;background:#4b5563}
+.legend .tag{margin-left:8px}
+tr.left th,tr.left td{background:#f6f7f9;color:var(--muted)}
+tr.left th{font-weight:500}
 .legend{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;margin:10px 0 0}
 .wide{min-width:170px}
 .meter{display:flex;align-items:center;gap:10px}

@@ -30,6 +30,9 @@ class HireRepository(context: Context) {
                     managerEmail = o.optString("managerEmail"),
                     startEpochDay = o.getLong("start"),
                     done = doneObj.keys().asSequence().associateWith { doneObj.getLong(it) },
+                    rehire = o.optBoolean("rehire", false),
+                    firstHireEpochDay = if (o.isNull("firstHire")) null else o.getLong("firstHire"),
+                    terminatedEpochDay = if (o.isNull("terminated")) null else o.getLong("terminated"),
                 )
             }
         } catch (_: Exception) {
@@ -38,28 +41,58 @@ class HireRepository(context: Context) {
     }
 
     /**
-     * Adds a parsed list. Someone already tracked (same name, same start day)
-     * is not added twice; they only pick up a department, manager or address
-     * the list has and they lacked. Returns how many were new.
+     * Adds a parsed list, and brings people already tracked up to date with
+     * it, so the same export can be pasted every week. Returns how many were
+     * new.
+     *
+     * - Same name and same start day: not added twice. They take the sheet's
+     *   department (it decides who gets their list) and its termination date,
+     *   and pick up a manager or address they lacked.
+     * - Same name, and the sheet now shows a New Hire Date after the start we
+     *   hold: they left and came back. Their check-ins start over from the new
+     *   date, marked as a rehire, and an old termination no longer applies.
      */
     fun addAll(parsed: List<ParsedHire>, markPastAsDone: Boolean, today: LocalDate): Int {
         val all = load().toMutableList()
         var added = 0
         for (p in parsed) {
-            val at = all.indexOfFirst { it.name.equals(p.name, ignoreCase = true) && it.startEpochDay == p.start.toEpochDay() }
-            if (at >= 0) {
-                val h = all[at]
-                all[at] = h.copy(
-                    department = h.department.ifBlank { p.department },
+            val start = p.start.toEpochDay()
+            val same = all.indexOfFirst { it.name.equals(p.name, ignoreCase = true) && it.startEpochDay == start }
+            val cameBack = if (same < 0 && p.rehire) {
+                all.indexOfFirst { it.name.equals(p.name, ignoreCase = true) && it.startEpochDay < start }
+            } else -1
+            if (same >= 0) {
+                val h = all[same]
+                all[same] = h.copy(
+                    department = p.department.ifBlank { h.department },
                     manager = h.manager.ifBlank { p.manager },
                     managerEmail = h.managerEmail.ifBlank { p.managerEmail },
+                    rehire = h.rehire || p.rehire,
+                    firstHireEpochDay = h.firstHireEpochDay ?: p.originalHire?.toEpochDay(),
+                    // The sheet is the record for who has left; a blank cell does not undo a mark made in the app.
+                    terminatedEpochDay = p.terminated?.toEpochDay() ?: h.terminatedEpochDay,
+                )
+                continue
+            }
+            if (cameBack >= 0) {
+                val h = all[cameBack]
+                all[cameBack] = h.copy(
+                    department = p.department.ifBlank { h.department },
+                    startEpochDay = start,
+                    done = emptyMap(),
+                    rehire = true,
+                    firstHireEpochDay = h.firstHireEpochDay ?: p.originalHire?.toEpochDay() ?: h.startEpochDay,
+                    terminatedEpochDay = p.terminated?.toEpochDay(),
                 )
                 continue
             }
             val done = if (markPastAsDone) {
                 Milestone.entries.filter { it.dueOn(p.start).isBefore(today) }.associate { it.key to it.dueOn(p.start).toEpochDay() }
             } else emptyMap()
-            all += Hire(UUID.randomUUID().toString(), p.name, p.department, p.manager, p.managerEmail, p.start.toEpochDay(), done)
+            all += Hire(
+                UUID.randomUUID().toString(), p.name, p.department, p.manager, p.managerEmail, start, done,
+                rehire = p.rehire, firstHireEpochDay = p.originalHire?.toEpochDay(), terminatedEpochDay = p.terminated?.toEpochDay(),
+            )
             added++
         }
         save(spreadManagerEmails(all))
@@ -76,6 +109,38 @@ class HireRepository(context: Context) {
     fun update(hire: Hire) = save(spreadManagerEmails(load().map { if (it.id == hire.id) hire else it }, prefer = hire))
 
     fun delete(id: String) = save(load().filterNot { it.id == id })
+
+    /** Marks someone as having left on [on], or as back on the books when [on] is null. */
+    fun setTerminated(id: String, on: LocalDate?) {
+        save(load().map { if (it.id == id) it.copy(terminatedEpochDay = on?.toEpochDay()) else it })
+    }
+
+    // ------------------------------------------------- who gets each department's list
+
+    /** The person a department's tracker goes to. Either part may be blank. */
+    data class Contact(val name: String, val email: String)
+
+    private val contactsFile = File(context.filesDir, "department-contacts.json")
+
+    fun contacts(): Map<String, Contact> = try {
+        val o = JSONObject(contactsFile.readText())
+        o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { Contact(it.optString("name"), it.optString("email")) } }
+    } catch (_: Exception) {
+        emptyMap()
+    }
+
+    /** Looked up without regard to case or stray spaces, as department names arrive from a spreadsheet. */
+    fun contact(department: String): Contact? = contacts()[contactKey(department)]
+
+    fun setContact(department: String, name: String, email: String) {
+        val o = JSONObject()
+        (contacts() + (contactKey(department) to Contact(name.trim(), email.trim()))).forEach { (k, c) ->
+            o.put(k, JSONObject().put("name", c.name).put("email", c.email))
+        }
+        contactsFile.writeText(o.toString())
+    }
+
+    private fun contactKey(department: String) = department.trim().lowercase().replace(Regex("\\s+"), " ")
 
     /** Sets one manager's address on every hire of theirs. */
     fun setManagerEmail(manager: String, email: String) {
@@ -112,6 +177,9 @@ class HireRepository(context: Context) {
                     .put("managerEmail", h.managerEmail)
                     .put("start", h.startEpochDay)
                     .put("done", done)
+                    .put("rehire", h.rehire)
+                    .put("firstHire", h.firstHireEpochDay ?: JSONObject.NULL)
+                    .put("terminated", h.terminatedEpochDay ?: JSONObject.NULL)
             )
         }
         // Write beside, then swap: a kill mid-write must not cost the whole list.
