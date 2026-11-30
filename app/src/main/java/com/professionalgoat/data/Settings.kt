@@ -47,6 +47,10 @@ class Settings(context: Context) {
     /** The site running the Goat Drop plugin, e.g. `https://llluminarium.com`. */
     val dropSite: String get() = prefs.getString(KEY_DROP_SITE, "") ?: ""
     val dropSlug: String get() = prefs.getString(KEY_DROP_SLUG, "") ?: ""
+    /** The short address on the site that asks for the passphrase. */
+    val dropDoor: String get() = prefs.getString(KEY_DROP_DOOR, "") ?: ""
+    /** The words to type there. The key and channel are derived from them. */
+    val dropPassphrase: String get() = prefs.getString(KEY_DROP_PASS, "") ?: ""
     val dropChannel: String get() = prefs.getString(KEY_DROP_CHANNEL, "") ?: ""
     /** The AES key. It exists here and in the bookmarked link, nowhere else. */
     val dropKey: String get() = prefs.getString(KEY_DROP_KEY, "") ?: ""
@@ -56,16 +60,18 @@ class Settings(context: Context) {
     val dropPaired: Boolean
         get() = dropSite.isNotBlank() && dropSlug.isNotBlank() && dropChannel.isNotBlank() && dropKey.isNotBlank() && dropTake.isNotBlank()
 
-    fun setDrop(site: String, slug: String, channel: String, key: String, take: String) {
+    fun setDrop(site: String, slug: String, door: String, channel: String, key: String, take: String, passphrase: String) {
         prefs.edit()
-            .putString(KEY_DROP_SITE, site).putString(KEY_DROP_SLUG, slug).putString(KEY_DROP_CHANNEL, channel)
-            .putString(KEY_DROP_KEY, key).putString(KEY_DROP_TAKE, take)
+            .putString(KEY_DROP_SITE, site).putString(KEY_DROP_SLUG, slug).putString(KEY_DROP_DOOR, door)
+            .putString(KEY_DROP_CHANNEL, channel).putString(KEY_DROP_KEY, key).putString(KEY_DROP_TAKE, take)
+            .putString(KEY_DROP_PASS, passphrase)
             .apply()
     }
 
     fun clearDrop() {
         prefs.edit()
-            .remove(KEY_DROP_SITE).remove(KEY_DROP_SLUG).remove(KEY_DROP_CHANNEL).remove(KEY_DROP_KEY).remove(KEY_DROP_TAKE)
+            .remove(KEY_DROP_SITE).remove(KEY_DROP_SLUG).remove(KEY_DROP_DOOR).remove(KEY_DROP_CHANNEL)
+            .remove(KEY_DROP_KEY).remove(KEY_DROP_TAKE).remove(KEY_DROP_PASS)
             .apply()
     }
 
@@ -155,6 +161,8 @@ class Settings(context: Context) {
         private const val KEY_SENDER_NAME = "sender_name"
         private const val KEY_DROP_SITE = "drop_site"
         private const val KEY_DROP_SLUG = "drop_slug"
+        private const val KEY_DROP_DOOR = "drop_door"
+        private const val KEY_DROP_PASS = "drop_passphrase"
         private const val KEY_DROP_CHANNEL = "drop_channel"
         private const val KEY_DROP_KEY = "drop_key"
         private const val KEY_DROP_TAKE = "drop_take"

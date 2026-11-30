@@ -70,7 +70,8 @@ Dashboard → **📋 Check-ins**.
   Review" within seconds. The rows are encrypted in that browser with a key
   only the phone has; the site holds unreadable text for at most 15 minutes and
   deletes it when the phone collects it. Set up once under Add → *Set up paste
-  from computer*.
+  from computer*; the app then shows a short address on your site and a
+  six-word passphrase to type there (or a link to bookmark instead).
 - **Open with.** A spreadsheet tapped in mail or Files offers Professional Goat.
 - **Tracking.** Hires are grouped by department or by manager. Each has six
   boxes; tap one when its form comes in (tap again to undo). Red is past due,

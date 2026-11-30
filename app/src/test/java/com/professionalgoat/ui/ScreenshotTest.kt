@@ -129,8 +129,8 @@ class ScreenshotTest {
 
     private fun pairDropForShow(pending: String) {
         val settings = com.professionalgoat.data.Settings(ApplicationProvider.getApplicationContext())
-        // An address nothing answers at: the screen must sit happily while the site is away.
-        settings.setDrop("http://127.0.0.1:9", "k7m2p9x4q8w3n6v5b2c7z4r9t3y8", "n3-KZ7bBJnOKg3jfHPdnNg", "nh6B854sDDUJqXCPDgqz9En3ZM8frpgH2kyazT9e1iU", "take")
+        // No network in the test: the screen must sit happily while the site cannot be reached.
+        settings.setDrop("https://llluminarium.com", "k7m2p9x4q8w3n6v5b2c7z4r9t3y8", "k7m2p9", "n3-KZ7bBJnOKg3jfHPdnNg", "nh6B854sDDUJqXCPDgqz9En3ZM8frpgH2kyazT9e1iU", "take", "velvet orbit canyon lantern maple thunder")
         settings.dropPending = pending
     }
 
@@ -155,7 +155,7 @@ class ScreenshotTest {
     fun dropLink() {
         pairDropForShow("")
         compose.setContent { GoatTheme { CheckInsScreen(onBack = {}) } }
-        tap("Paste from my computer (link)")
+        tap("Paste from my computer")
         screenShot("drop-link")
     }
 }

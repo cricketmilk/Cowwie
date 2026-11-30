@@ -30,12 +30,18 @@ class DropLiveTest {
         assumeTrue("no site to test against", site.isNotBlank() && code.isNotBlank())
         val settings = Settings(ApplicationProvider.getApplicationContext())
 
-        val wrong = try { DropInbox.pair(settings, site, "wrongwrongwr"); "" } catch (e: DropException) { e.message.orEmpty() }
+        val words = java.io.File("src/main/assets/drop-words.txt").readLines().filter { it.isNotBlank() }
+        val wrong = try { DropInbox.pair(settings, site, "wrongwrongwr", words); "" } catch (e: DropException) { e.message.orEmpty() }
         assertTrue(wrong, wrong.contains("setup code"))
         assertFalse(settings.dropPaired)
 
-        val link = DropInbox.pair(settings, site, code)
+        DropInbox.pair(settings, site, code, words)
+        val link = DropInbox.link(settings)
         assertTrue(settings.dropPaired)
+        // The passphrase alone leads to this phone's channel and key: that is what typing it on the page relies on.
+        assertEquals(6, settings.dropPassphrase.split(" ").size)
+        assertEquals(Drop.Derived(settings.dropKey, settings.dropChannel), Drop.derive(settings.dropPassphrase, settings.dropDoor))
+        System.getenv("GOAT_DROP_OUT")?.let { java.io.File(it).writeText("${settings.dropDoor}\n${settings.dropPassphrase}\n${settings.dropChannel}\n${settings.dropKey}\n${settings.dropTake}\n") }
         assertTrue(link, link.startsWith("$site/?goat-drop=") && link.endsWith("#${settings.dropChannel}.${settings.dropKey}"))
         assertFalse("nothing waiting yet", DropInbox.collect(settings))
 
@@ -57,8 +63,11 @@ class DropLiveTest {
 
         // Reset link: a new channel and key, no setup code needed, and the old channel is dead.
         val oldChannel = settings.dropChannel
-        val fresh = DropInbox.pair(settings, site, null)
-        assertFalse(fresh == link)
+        val oldPassphrase = settings.dropPassphrase
+        DropInbox.pair(settings, site, null, words)
+        assertFalse(DropInbox.link(settings) == link)
+        assertFalse(settings.dropPassphrase == oldPassphrase)
+        System.getenv("GOAT_DROP_OUT")?.let { java.io.File(it).writeText("${settings.dropDoor}\n${settings.dropPassphrase}\n${settings.dropChannel}\n${settings.dropKey}\n${settings.dropTake}\n") }
         val c = URL(Drop.apiUrl(settings.dropSite, "/c/$oldChannel")).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write("""{"iv":"AAAAAAAAAAAAAAAA","ct":"AAAAAAAAAAAAAAAAAAAAAAAA"}""".toByteArray()) }

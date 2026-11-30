@@ -222,6 +222,25 @@ class CheckInsTest {
     }
 
     @Test
+    fun `a passphrase derives the same key and channel as the page`() {
+        // Expected values from Node's crypto.pbkdf2Sync (the same PBKDF2 the browser's WebCrypto runs):
+        // pbkdf2Sync("velvet orbit canyon lantern maple thunder", "goat-drop/v1/k7m2p9", 600000, 48, "sha256")
+        val d = Drop.derive("  Velvet  orbit-canyon LANTERN maple thunder ", "k7m2p9")
+        assertEquals(Drop.Derived("SEyRkuoEhmHM9J9CiayEJw-rfzpv4BkLunRhnc3n8Y8", "i7vuVx-UnWxBaghyJ7oBLg"), d)
+        assertFalse(d == Drop.derive("velvet orbit canyon lantern maple thunder", "another"))
+
+        val words = File("src/main/assets/drop-words.txt").readLines().filter { it.isNotBlank() }
+        assertEquals(2048, words.size)
+        assertEquals(2048, words.toSet().size)
+        assertTrue(words.all { w -> w.all { it in 'a'..'z' } })
+        val p = Drop.newPassphrase(words)
+        assertEquals(Drop.PASSPHRASE_WORDS, p.split(" ").size)
+        assertTrue(p.split(" ").all { it in words })
+        assertFalse(p == Drop.newPassphrase(words))
+        assertEquals("llluminarium.com/?d=k7m2p9", Drop.doorAddress("https://llluminarium.com", "k7m2p9"))
+    }
+
+    @Test
     fun `tokens, links and site addresses`() {
         val key = Drop.newToken(Drop.KEY_BYTES)
         assertEquals(43, key.length) // the page accepts exactly this

@@ -53,6 +53,45 @@ object Drop {
         return "${uri.scheme}://${host.lowercase()}$port${uri.rawPath.orEmpty().trimEnd('/')}"
     }
 
+    // ------------------------------------------------------------ passphrase
+
+    const val PASSPHRASE_WORDS = 6
+    const val PBKDF2_ROUNDS = 600_000
+
+    /** The key and the channel a passphrase stands for. */
+    data class Derived(val key: String, val channel: String)
+
+    /**
+     * Six words drawn evenly from a 2,048-word list: 66 bits, which is what
+     * makes a passphrase safe to stand in for a random key. [words] is the
+     * list in `assets/drop-words.txt`.
+     */
+    fun newPassphrase(words: List<String>): String {
+        require(words.size >= 2048) { "word list too short" }
+        return (1..PASSPHRASE_WORDS).joinToString(" ") { words[random.nextInt(words.size)] }
+    }
+
+    /** As the page tidies what is typed: lower case, letters only, single spaces. */
+    fun tidyPassphrase(s: String): String = s.lowercase().replace(Regex("[^a-z]+"), " ").trim()
+
+    /**
+     * PBKDF2-HMAC-SHA256 over the passphrase, salted with the site's door, to
+     * 48 bytes: the first 32 are the AES key, the last 16 name the channel.
+     * The page runs the same derivation in the browser, which is how typing
+     * the passphrase there reaches this phone's channel with this phone's key.
+     * Slow on purpose (about a second): each guess costs an attacker the same.
+     */
+    fun derive(passphrase: String, door: String): Derived {
+        val spec = javax.crypto.spec.PBEKeySpec(
+            tidyPassphrase(passphrase).toCharArray(), "goat-drop/v1/$door".toByteArray(Charsets.UTF_8), PBKDF2_ROUNDS, 48 * 8,
+        )
+        val bytes = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return Derived(enc.encodeToString(bytes.copyOfRange(0, 32)), enc.encodeToString(bytes.copyOfRange(32, 48)))
+    }
+
+    /** The short address to type on the other computer, without the scheme: "llluminarium.com/?d=k7m2p9". */
+    fun doorAddress(site: String, door: String): String = "${site.substringAfter("://")}/?d=$door"
+
     /** The link to bookmark on the other computer. What follows # is never sent to the site. */
     fun pageLink(site: String, slug: String, channel: String, key: String): String = "$site/?goat-drop=$slug#$channel.$key"
 

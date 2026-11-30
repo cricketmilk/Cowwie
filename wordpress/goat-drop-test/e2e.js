@@ -63,7 +63,7 @@ function decrypt(key, channel, iv, ct) { const c = Buffer.from(ct, 'base64url');
 
   // --- a page with no key shows nothing
   const bare = await ctx.newPage(); await bare.goto(`${SITE}/?goat-drop=${slug}`);
-  ok('without the key the page shows Not found', await bare.isVisible('#gone') && !(await bare.isVisible('#app')));
+  ok('without the key the page only asks for a passphrase: no paste box', await bare.isVisible('#unlock') && !(await bare.isVisible('#app')));
 
   // --- what the site is holding
   const stored = execSync(`php -r 'define("WP_USE_THEMES",false); require "${process.argv[2]}/wordpress/wp-load.php"; echo json_encode(get_transient("goat_drop_q_${channel}"));'`).toString();

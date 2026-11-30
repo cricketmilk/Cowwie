@@ -18,6 +18,31 @@ without the site (or anyone else) being able to read it.
    it and shows the usual "Add new hires" preview. The site deletes it as it is
    handed over.
 
+## The passphrase door
+
+The link is long because it carries the key. If you would rather type than
+carry a link to the other computer, the plugin also answers at a short address,
+`https://your.site/?d=<six characters>`, which asks for a passphrase.
+
+- The app draws six words from a 2,048-word list (66 bits) and shows them with
+  the short address.
+- Key and channel are *derived* from the passphrase: PBKDF2-HMAC-SHA256,
+  600,000 rounds, salted with the door, 48 bytes out (32 key, 16 channel). The
+  phone does this when it pairs; the page does the same in the browser when the
+  passphrase is typed. The passphrase itself is never sent.
+- Before showing the paste box the page asks the site whether that channel is
+  paired, so a mistyped passphrase is caught at once (a few tries per ten
+  minutes).
+- *Remember on this computer* keeps the derived channel and key in that
+  browser's local storage so the next visit needs no typing; *Forget this
+  computer* removes it. Leave it unticked on a shared machine.
+- The link and the passphrase open the same pairing. *New passphrase* in the
+  app replaces both.
+
+A typed passphrase is weaker than a random 256-bit key, which is why it is six
+words and why the derivation is slow: someone who took over the site and kept
+the channel id would still need on the order of 2^66 slow guesses.
+
 What the site ever holds: a random slug, the current setup code, per-channel
 hashes, and ciphertext that expires. No key, no plaintext, no content in logs.
 
@@ -49,6 +74,9 @@ address.
 `goat-drop-test/e2e.js` drives the plugin and the page (in Chromium) against a
 real local WordPress and checks, among other things, that neither a name nor
 the key appears in any request or anywhere in the site's database.
+`goat-drop-test/e2e-passphrase.js` is the door: it types the passphrase a
+really-paired phone holds (written out by the app's `DropLiveTest`) and checks
+that what arrives decrypts with that phone's key.
 
 ```bash
 # a throwaway WordPress on SQLite, served at 127.0.0.1:8088, with this folder's
@@ -57,4 +85,5 @@ node goat-drop-test/e2e.js <dir containing wordpress/> <dir for screenshots>
 ```
 
 The phone's side of the same exchange is `DropLiveTest` in the app's unit
-tests; it runs when `GOAT_DROP_SITE` and `GOAT_DROP_CODE` are set.
+tests; it runs when `GOAT_DROP_SITE` and `GOAT_DROP_CODE` are set, and writes
+what the phone holds to `GOAT_DROP_OUT` for the passphrase test.

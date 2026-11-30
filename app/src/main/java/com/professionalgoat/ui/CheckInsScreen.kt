@@ -61,6 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.professionalgoat.ReportActivity
 import com.professionalgoat.checkins.CheckInReport
 import com.professionalgoat.checkins.CheckIns
+import com.professionalgoat.checkins.Drop
 import com.professionalgoat.checkins.DropException
 import com.professionalgoat.checkins.DropInbox
 import com.professionalgoat.checkins.Hire
@@ -230,7 +231,7 @@ fun CheckInsScreen(
                 Button(onClick = { addMenu = true }) { Text("＋ Add") }
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text(if (settings.dropPaired) "Paste from my computer (link)" else "Set up paste from computer") },
+                        text = { Text(if (settings.dropPaired) "Paste from my computer" else "Set up paste from computer") },
                         onClick = { addMenu = false; showDrop = true },
                     )
                     DropdownMenuItem(text = { Text("Paste a list") }, onClick = { addMenu = false; importText = "" })
@@ -288,7 +289,7 @@ fun CheckInsScreen(
             OutlinedButton(onClick = { pickFile.launch(listMimeTypes) }, modifier = Modifier.fillMaxWidth()) { Text("Open a spreadsheet or CSV") }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = { showDrop = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (settings.dropPaired) "Paste from my computer (link)" else "Set up paste from computer")
+                Text(if (settings.dropPaired) "Paste from my computer" else "Set up paste from computer")
             }
             Spacer(Modifier.weight(1f))
         } else {
@@ -828,12 +829,18 @@ private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
     var confirmDisconnect by remember { mutableStateOf(false) }
     // Read again after every pairing: resetting the link changes it.
     var link by remember { mutableStateOf(if (settings.dropPaired) DropInbox.link(settings) else "") }
+    var address by remember { mutableStateOf(if (settings.dropPaired) Drop.doorAddress(settings.dropSite, settings.dropDoor) else "") }
+    var passphrase by remember { mutableStateOf(settings.dropPassphrase) }
+    var showLink by remember { mutableStateOf(false) }
 
     fun run(codeOrNull: String?) {
         busy = true; error = null
         scope.launch {
             try {
-                link = withContext(Dispatchers.IO) { DropInbox.pair(settings, site.ifBlank { settings.dropSite }, codeOrNull) }
+                withContext(Dispatchers.IO) { DropInbox.pair(settings, site.ifBlank { settings.dropSite }, codeOrNull, DropInbox.words(context)) }
+                link = DropInbox.link(settings)
+                address = Drop.doorAddress(settings.dropSite, settings.dropDoor)
+                passphrase = settings.dropPassphrase
                 paired = true
                 code = ""
             } catch (e: DropException) {
@@ -873,12 +880,37 @@ private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
-                    Text(
-                        "Open this link on the computer with the spreadsheet and bookmark it. Then: copy the rows, paste, Send. " +
-                            "They show up here within seconds.",
-                        fontSize = 14.sp,
-                    )
-                    Text(
+                    val typed = passphrase.isNotBlank() && address.isNotBlank()
+                    // Paired before passphrases existed: only the link is there to show.
+                    val linkShown = showLink || !typed
+                    if (typed) {
+                        Text("On the computer with the spreadsheet, go to", fontSize = 14.sp)
+                        Text(
+                            text = address,
+                            fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text("and type this passphrase:", fontSize = 14.sp)
+                        Text(
+                            text = passphrase,
+                            fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(14.dp),
+                        )
+                        Text(
+                            "Then copy the rows in Excel, paste, and Send. They show up here within seconds. " +
+                                "Tick \"Remember on this computer\" there to skip the typing next time.",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary,
+                        )
+                        TextButton(onClick = { showLink = !showLink }) { Text(if (showLink) "Hide the link" else "Use a link instead") }
+                    } else {
+                        Text("Open this link on the computer with the spreadsheet and bookmark it. Tap New passphrase below to get words you can type instead.", fontSize = 14.sp)
+                    }
+                    if (linkShown) Text(
                         text = link,
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
@@ -889,7 +921,7 @@ private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .padding(10.dp),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (linkShown) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             try {
                                 context.startActivity(Intent.createChooser(
@@ -906,13 +938,13 @@ private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
                         }) { Text("Copy") }
                     }
                     Text(
-                        "Treat the link like a key. Anyone who has it can send a list to this phone (you would still review it first); nobody can read anything with it.",
+                        "Treat the passphrase and the link like a key. Anyone who has either can send a list to this phone (you would still review it first); nobody can read anything with them.",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary,
                     )
                     Row {
-                        TextButton(enabled = !busy, onClick = { run(null) }) { Text("Reset link") }
+                        TextButton(enabled = !busy, onClick = { run(null) }) { Text(if (busy) "Working…" else "New passphrase") }
                         TextButton(onClick = {
-                            if (confirmDisconnect) { settings.clearDrop(); paired = false; link = ""; confirmDisconnect = false }
+                            if (confirmDisconnect) { settings.clearDrop(); paired = false; link = ""; passphrase = ""; address = ""; confirmDisconnect = false }
                             else confirmDisconnect = true
                         }) { Text(if (confirmDisconnect) "Tap again to disconnect" else "Disconnect", color = MaterialTheme.colorScheme.error) }
                     }
