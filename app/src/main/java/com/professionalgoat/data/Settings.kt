@@ -42,6 +42,38 @@ class Settings(context: Context) {
         get() = prefs.getString(KEY_WORK_EMAIL, "") ?: ""
         set(value) = prefs.edit().putString(KEY_WORK_EMAIL, value.trim()).apply()
 
+    // ---------------------------------------------------------------- paste page
+
+    /** The site running the Goat Drop plugin, e.g. `https://llluminarium.com`. */
+    val dropSite: String get() = prefs.getString(KEY_DROP_SITE, "") ?: ""
+    val dropSlug: String get() = prefs.getString(KEY_DROP_SLUG, "") ?: ""
+    val dropChannel: String get() = prefs.getString(KEY_DROP_CHANNEL, "") ?: ""
+    /** The AES key. It exists here and in the bookmarked link, nowhere else. */
+    val dropKey: String get() = prefs.getString(KEY_DROP_KEY, "") ?: ""
+    /** Proves to the site that this phone may collect. */
+    val dropTake: String get() = prefs.getString(KEY_DROP_TAKE, "") ?: ""
+
+    val dropPaired: Boolean
+        get() = dropSite.isNotBlank() && dropSlug.isNotBlank() && dropChannel.isNotBlank() && dropKey.isNotBlank() && dropTake.isNotBlank()
+
+    fun setDrop(site: String, slug: String, channel: String, key: String, take: String) {
+        prefs.edit()
+            .putString(KEY_DROP_SITE, site).putString(KEY_DROP_SLUG, slug).putString(KEY_DROP_CHANNEL, channel)
+            .putString(KEY_DROP_KEY, key).putString(KEY_DROP_TAKE, take)
+            .apply()
+    }
+
+    fun clearDrop() {
+        prefs.edit()
+            .remove(KEY_DROP_SITE).remove(KEY_DROP_SLUG).remove(KEY_DROP_CHANNEL).remove(KEY_DROP_KEY).remove(KEY_DROP_TAKE)
+            .apply()
+    }
+
+    /** Lists collected from the paste page and not yet reviewed. The site has already deleted them. */
+    var dropPending: String
+        get() = prefs.getString(KEY_DROP_PENDING, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_DROP_PENDING, value).apply()
+
     // ---------------------------------------------------------------- desk link
 
     /** Base URL that answered last, e.g. `http://192.168.0.12:8793`. */
@@ -121,6 +153,12 @@ class Settings(context: Context) {
         private const val KEY_API_KEY = "api_key"
         private const val KEY_MODEL = "model"
         private const val KEY_SENDER_NAME = "sender_name"
+        private const val KEY_DROP_SITE = "drop_site"
+        private const val KEY_DROP_SLUG = "drop_slug"
+        private const val KEY_DROP_CHANNEL = "drop_channel"
+        private const val KEY_DROP_KEY = "drop_key"
+        private const val KEY_DROP_TAKE = "drop_take"
+        private const val KEY_DROP_PENDING = "drop_pending"
         private const val KEY_WORK_EMAIL = "work_email"
         private const val KEY_SENDER_ORG = "sender_org"
         private const val KEY_DESK_API = "desk_api"

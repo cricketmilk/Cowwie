@@ -1,5 +1,6 @@
 package com.professionalgoat.ui
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,6 +61,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.professionalgoat.ReportActivity
 import com.professionalgoat.checkins.CheckInReport
 import com.professionalgoat.checkins.CheckIns
+import com.professionalgoat.checkins.DropException
+import com.professionalgoat.checkins.DropInbox
 import com.professionalgoat.checkins.Hire
 import com.professionalgoat.checkins.HireImport
 import com.professionalgoat.checkins.ListSource
@@ -68,6 +74,10 @@ import com.professionalgoat.checkins.Status
 import com.professionalgoat.checkins.Tally
 import com.professionalgoat.data.HireRepository
 import com.professionalgoat.data.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -114,6 +124,10 @@ fun CheckInsScreen(
     var askEmailFor by remember { mutableStateOf<String?>(null) }
     var showDetails by remember { mutableStateOf(false) }
     var sendingAll by remember { mutableStateOf(false) }
+    // The paste page: what it sent that has not been looked at yet, and its setup sheet.
+    var received by remember { mutableStateOf(settings.dropPending) }
+    var reviewingReceived by remember { mutableStateOf(false) }
+    var showDrop by remember { mutableStateOf(false) }
 
     fun refresh() { hires = repo.load() }
     fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_LONG).show()
@@ -121,6 +135,18 @@ fun CheckInsScreen(
 
     LaunchedEffect(incoming?.first) { incoming?.let { importText = it.second } }
     LaunchedEffect(incomingError) { incomingError?.let { toast(it); onIncomingShown() } }
+
+    // While this screen is up, look for a list sent from the other computer:
+    // press Send there, and it is here within a few seconds.
+    LaunchedEffect(showDrop) {
+        while (true) {
+            if (settings.dropPaired) {
+                withContext(Dispatchers.IO) { DropInbox.collect(settings) }
+                received = settings.dropPending
+            }
+            delay(8_000)
+        }
+    }
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -203,6 +229,10 @@ fun CheckInsScreen(
             Box {
                 Button(onClick = { addMenu = true }) { Text("＋ Add") }
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (settings.dropPaired) "Paste from my computer (link)" else "Set up paste from computer") },
+                        onClick = { addMenu = false; showDrop = true },
+                    )
                     DropdownMenuItem(text = { Text("Paste a list") }, onClick = { addMenu = false; importText = "" })
                     DropdownMenuItem(text = { Text("Open a spreadsheet or CSV") }, onClick = { addMenu = false; pickFile.launch(listMimeTypes) })
                     DropdownMenuItem(text = { Text("Add one person") }, onClick = {
@@ -210,6 +240,29 @@ fun CheckInsScreen(
                         editing = Hire("", "", "", "", "", today.toEpochDay())
                     })
                 }
+            }
+        }
+
+        if (received.isNotBlank()) {
+            val found = remember(received) { HireImport.parse(received, today).hires.size }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.tertiary)
+                    .clickable { reviewingReceived = true; importText = received }
+                    .padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (found == 1) "1 new hire received from your computer" else "$found new hires received from your computer",
+                        fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF05240F),
+                    )
+                    Text("Tap to review and add", fontSize = 12.sp, color = Color(0xFF05240F).copy(alpha = 0.75f))
+                }
+                TextButton(onClick = { settings.dropPending = ""; received = "" }) { Text("Dismiss", color = Color(0xFF05240F)) }
             }
         }
 
@@ -233,6 +286,10 @@ fun CheckInsScreen(
             Button(onClick = { importText = "" }, modifier = Modifier.fillMaxWidth()) { Text("Paste a list") }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = { pickFile.launch(listMimeTypes) }, modifier = Modifier.fillMaxWidth()) { Text("Open a spreadsheet or CSV") }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { showDrop = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (settings.dropPaired) "Paste from my computer (link)" else "Set up paste from computer")
+            }
             Spacer(Modifier.weight(1f))
         } else {
             Spacer(Modifier.height(10.dp))
@@ -340,15 +397,20 @@ fun CheckInsScreen(
             initial = initial,
             today = today,
             onOpenFile = { pickFile.launch(listMimeTypes) },
-            onDismiss = { importText = null },
+            onDismiss = { importText = null; reviewingReceived = false },
             onAdd = { parsed, markPast ->
                 val added = repo.addAll(parsed, markPast, today)
                 refresh()
                 importText = null
+                if (reviewingReceived) { settings.dropPending = ""; received = ""; reviewingReceived = false }
                 val already = parsed.size - added
                 toast("Added $added" + if (already > 0) " · $already already tracked" else "")
             },
         )
+    }
+
+    if (showDrop) {
+        DropDialog(settings = settings, onDismiss = { showDrop = false })
     }
 
     editing?.let { hire ->
@@ -745,5 +807,125 @@ private fun HireDialog(hire: Hire, today: LocalDate, onDismiss: () -> Unit, onSa
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/**
+ * The paste page on your own site: pair once, then bookmark the link on the
+ * other computer. Before pairing this asks for the site and the plugin's setup
+ * code; after, it shows the link and how to use it.
+ */
+@Composable
+private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    var paired by remember { mutableStateOf(settings.dropPaired) }
+    var site by remember { mutableStateOf(settings.dropSite.removePrefix("https://")) }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirmDisconnect by remember { mutableStateOf(false) }
+    // Read again after every pairing: resetting the link changes it.
+    var link by remember { mutableStateOf(if (settings.dropPaired) DropInbox.link(settings) else "") }
+
+    fun run(codeOrNull: String?) {
+        busy = true; error = null
+        scope.launch {
+            try {
+                link = withContext(Dispatchers.IO) { DropInbox.pair(settings, site.ifBlank { settings.dropSite }, codeOrNull) }
+                paired = true
+                code = ""
+            } catch (e: DropException) {
+                error = e.message
+            } catch (_: Exception) {
+                error = "Something went wrong. Nothing was changed."
+            }
+            busy = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (paired) "Paste from your computer" else "Set up paste from computer") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!paired) {
+                    Text(
+                        "A hidden page on your own website: paste the rows from Excel there, and they arrive here ready to add. " +
+                            "They are encrypted in that browser with a key only this phone has, so the site never sees them.",
+                        fontSize = 14.sp,
+                    )
+                    Text(
+                        "Install the Goat Drop plugin on the site, open Settings → Goat Drop there, and enter its setup code.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary,
+                    )
+                    OutlinedTextField(
+                        value = site, onValueChange = { site = it; error = null }, singleLine = true,
+                        label = { Text("Your site") }, placeholder = { Text("llluminarium.com") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = code, onValueChange = { code = it; error = null }, singleLine = true,
+                        label = { Text("Setup code") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Text(
+                        "Open this link on the computer with the spreadsheet and bookmark it. Then: copy the rows, paste, Send. " +
+                            "They show up here within seconds.",
+                        fontSize = 14.sp,
+                    )
+                    Text(
+                        text = link,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(10.dp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            try {
+                                context.startActivity(Intent.createChooser(
+                                    Intent(Intent.ACTION_SEND).setType("text/plain")
+                                        .putExtra(Intent.EXTRA_SUBJECT, "Drop link (bookmark this)")
+                                        .putExtra(Intent.EXTRA_TEXT, link),
+                                    "Send the link to that computer",
+                                ))
+                            } catch (_: Exception) { }
+                        }) { Text("Send link") }
+                        OutlinedButton(onClick = {
+                            clipboard.setText(AnnotatedString(link))
+                            Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                        }) { Text("Copy") }
+                    }
+                    Text(
+                        "Treat the link like a key. Anyone who has it can send a list to this phone (you would still review it first); nobody can read anything with it.",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Row {
+                        TextButton(enabled = !busy, onClick = { run(null) }) { Text("Reset link") }
+                        TextButton(onClick = {
+                            if (confirmDisconnect) { settings.clearDrop(); paired = false; link = ""; confirmDisconnect = false }
+                            else confirmDisconnect = true
+                        }) { Text(if (confirmDisconnect) "Tap again to disconnect" else "Disconnect", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+                error?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            if (paired) TextButton(onClick = onDismiss) { Text("Done") }
+            else TextButton(enabled = !busy && site.isNotBlank() && code.isNotBlank(), onClick = { run(code) }) {
+                Text(if (busy) "Connecting…" else "Connect")
+            }
+        },
+        dismissButton = { if (!paired) TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

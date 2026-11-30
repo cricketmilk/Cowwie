@@ -200,6 +200,49 @@ class CheckInsTest {
         assertTrue(batch.body.contains("2 of 2 ━━━━━━━━━━\nTo: Kim Park\nSubject: New hire check-ins: your team is current\nAttach: kim.pdf\n\nHi Kim,"))
     }
 
+    // ---------------------------------------------------------- paste page
+
+    @Test
+    fun `decrypts what the real page encrypted in a browser`() {
+        // Captured from wordpress/goat-drop-test/e2e.js: the page's own WebCrypto, in Chromium.
+        val key = "nh6B854sDDUJqXCPDgqz9En3ZM8frpgH2kyazT9e1iU"
+        val channel = "n3-KZ7bBJnOKg3jfHPdnNg"
+        val iv = "snhVjqz1y7oBfzsX"
+        val ct = "7ICCFyaBIPscm5dZ-wV8orhsPv3pF-37nN8gFLeP_Q1kjnn_cekpUpc_ruJ7Q2YXiEdR6wOJjliGraslmhANwsnLhNmrP_CEBgMRGDzimnogrDPpd6dpgw6n9fmVD334nFeqxT4jmVBbQxsDskyeHDRO0jfsYcXuoxIGpwx_FCiNtG4CbPwaPyLkoJlGHFAdLA-a50GvWITIyqRqIpuWMkXBnL18-7sqerSyI9MAzdnhmw"
+        val text = Drop.decrypt(key, channel, iv, ct)
+        assertTrue(text.startsWith("Name\tDepartment\tManager\tStart Date\nDana Okafor\tICU"))
+        val hires = HireImport.parse(text, today).hires
+        assertEquals(listOf("Dana Okafor", "Priya Shah", "José Núñez"), hires.map { it.name })
+        assertEquals("Med-Surg, 4 West", hires[2].department)
+
+        fun fails(block: () -> Unit) = try { block(); false } catch (_: Exception) { true }
+        assertTrue("another key", fails { Drop.decrypt(Drop.newToken(Drop.KEY_BYTES), channel, iv, ct) })
+        assertTrue("another channel", fails { Drop.decrypt(key, Drop.newToken(Drop.CHANNEL_BYTES), iv, ct) })
+        assertTrue("one character changed", fails { Drop.decrypt(key, channel, iv, ct.replaceFirst('7', '8')) })
+    }
+
+    @Test
+    fun `tokens, links and site addresses`() {
+        val key = Drop.newToken(Drop.KEY_BYTES)
+        assertEquals(43, key.length) // the page accepts exactly this
+        assertEquals(22, Drop.newToken(Drop.CHANNEL_BYTES).length)
+        assertTrue(key.all { it.isLetterOrDigit() || it == '-' || it == '_' })
+        assertFalse(key == Drop.newToken(Drop.KEY_BYTES))
+        val (iv, ct) = Drop.encrypt(key, "chan", "héllo")
+        assertEquals("héllo", Drop.decrypt(key, "chan", iv, ct))
+
+        assertEquals("https://llluminarium.com", Drop.normalizeSite(" llluminarium.com/ "))
+        assertEquals("https://llluminarium.com", Drop.normalizeSite("https://LLLuminarium.com"))
+        assertEquals("https://example.com/blog", Drop.normalizeSite("example.com/blog/"))
+        assertEquals("http://127.0.0.1:8088", Drop.normalizeSite("http://127.0.0.1:8088"))
+        for (bad in listOf("", "http://llluminarium.com", "ftp://x.com", "not a site", "localhostish", "https://x.com/?a=1", "https://u:p@x.com"))
+            assertNull(bad, Drop.normalizeSite(bad))
+
+        assertEquals("https://x.com/?goat-drop=slug#c.k", Drop.pageLink("https://x.com", "slug", "c", "k"))
+        assertEquals("https://x.com/?rest_route=/goat-drop/v1/c/abc/take", Drop.apiUrl("https://x.com", "/c/abc/take"))
+        assertEquals("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", Drop.sha256Hex("test"))
+    }
+
     @Test
     fun `first names`() {
         assertEquals("Sam", CheckInReport.firstName("Lee, Sam"))

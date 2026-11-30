@@ -1,0 +1,60 @@
+# Goat Drop
+
+A WordPress plugin that puts a hidden paste page on your own site, so a list
+copied out of Excel on one computer reaches Professional Goat on the phone
+without the site (or anyone else) being able to read it.
+
+## How it works
+
+1. The phone pairs once, using the setup code on the plugin's settings screen.
+   It makes a random channel id, a random AES-256 key and a random take-secret,
+   and tells the site only the channel and a hash of the take-secret.
+2. The app shows a link: `https://your.site/?goat-drop=<slug>#<channel>.<key>`.
+   Everything after `#` stays in the browser; browsers never send it.
+3. On the other computer the page encrypts what is pasted (AES-256-GCM, in the
+   browser) and posts the ciphertext. The site keeps it in a transient for at
+   most 15 minutes.
+4. The phone proves it holds the take-secret, receives the ciphertext, decrypts
+   it and shows the usual "Add new hires" preview. The site deletes it as it is
+   handed over.
+
+What the site ever holds: a random slug, the current setup code, per-channel
+hashes, and ciphertext that expires. No key, no plaintext, no content in logs.
+
+## Install
+
+1. Zip the `goat-drop` folder (or use the `goat-drop.zip` you were given).
+2. wp-admin → Plugins → Add New → Upload Plugin → choose the zip → Activate.
+3. Settings → Goat Drop shows the setup code.
+4. In the app: Check-ins → Add → *Set up paste from computer*; enter the site's
+   address and the code. Send yourself the link it shows and bookmark it on the
+   other computer.
+
+The page lives at `/?goat-drop=<slug>` and the API at `/?rest_route=/goat-drop/v1/…`,
+so neither depends on the site's permalink settings. If a security plugin or
+the host blocks the REST API for visitors who are not logged in, the routes
+under `goat-drop/v1` need to be allowed.
+
+*Unpair everything* on the settings screen retires every link and moves the
+page to a new address. Deleting the plugin removes everything it stored.
+
+## Limits
+
+One drop is at most about 200 KB of text; five may wait on a channel; five
+phones may be paired; sends, takes and pairing attempts are rate-limited per
+address.
+
+## Test
+
+`goat-drop-test/e2e.js` drives the plugin and the page (in Chromium) against a
+real local WordPress and checks, among other things, that neither a name nor
+the key appears in any request or anywhere in the site's database.
+
+```bash
+# a throwaway WordPress on SQLite, served at 127.0.0.1:8088, with this folder's
+# goat-drop linked into wp-content/plugins and activated; then:
+node goat-drop-test/e2e.js <dir containing wordpress/> <dir for screenshots>
+```
+
+The phone's side of the same exchange is `DropLiveTest` in the app's unit
+tests; it runs when `GOAT_DROP_SITE` and `GOAT_DROP_CODE` are set.

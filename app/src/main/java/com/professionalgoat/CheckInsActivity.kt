@@ -27,7 +27,10 @@ class CheckInsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ReportPdf.prepare()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) takeShared(intent)
+        if (savedInstanceState == null) {
+            takeShared(intent)
+            if (incoming == null && intent.getBooleanExtra(EXTRA_ADD, false)) incoming = 1 to ""
+        }
         setContent {
             GoatTheme {
                 CheckInsScreen(
@@ -45,10 +48,17 @@ class CheckInsActivity : ComponentActivity() {
         takeShared(intent)
     }
 
+    companion object {
+        /** Opens with the "add new hires" sheet already up. */
+        const val EXTRA_ADD = "add"
+    }
+
     private fun takeShared(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
+        if (intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_VIEW) return
         try {
-            val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            // Shared to the app, or opened with it from mail or Files.
+            val uri = if (intent.action == Intent.ACTION_VIEW) intent.data
+            else IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
             val text = if (uri != null) ListSource.read(this, uri) else intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             if (text.isNotBlank()) incoming = ((incoming?.first ?: 0) + 1) to text
         } catch (e: Exception) {
