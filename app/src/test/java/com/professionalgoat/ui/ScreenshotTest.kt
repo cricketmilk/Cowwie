@@ -1,0 +1,116 @@
+package com.professionalgoat.ui
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.professionalgoat.checkins.HireImport
+import com.professionalgoat.data.HireRepository
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * Renders the real screens to PNGs under app/build/outputs/roborazzi so they
+ * can be looked at without a phone. Not a pixel comparison: nothing is
+ * asserted about the images, they are there to be opened.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun shot(name: String) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+
+    private fun seedHires() {
+        val today = LocalDate.now()
+        fun ago(days: Long) = today.minusDays(days).toString()
+        val parsed = HireImport.parse(
+            "Name\tDepartment\tManager\tManager Email\tStart Date\n" +
+                "Dana Okafor\tICU\tSam Lee\tsam.lee@mercygeneral.org\t${ago(363)}\n" +
+                "Priya Shah\tICU\tSam Lee\t\t${ago(174)}\n" +
+                "Marcus Bell\tICU\tSam Lee\t\t${ago(97)}\n" +
+                "Elena Vasquez\tICU\tSam Lee\t\t${ago(27)}\n" +
+                "Tom Nguyen\tEmergency\tKim Park\t\t${ago(195)}\n" +
+                "Aisha Rahman\tEmergency\tKim Park\t\t${ago(76)}\n" +
+                "Grace Liu\tMed-Surg 4 West\tRenee Carter\t\t${ago(139)}\n" +
+                "Ben Adeyemi\tPharmacy\tLuis Ortega\t\t${ago(13)}\n",
+            today,
+        ).hires
+        val repo = HireRepository(ApplicationProvider.getApplicationContext())
+        repo.addAll(parsed, markPastAsDone = true, today = today)
+        // Leave a few things outstanding so the screen has something to say.
+        val all = repo.load()
+        fun undo(name: String, vararg m: com.professionalgoat.checkins.Milestone) =
+            all.first { it.name == name }.let { h -> m.forEach { repo.setDone(h.id, it, null) } }
+        undo("Priya Shah", com.professionalgoat.checkins.Milestone.D90, com.professionalgoat.checkins.Milestone.EVAL90)
+        undo("Aisha Rahman", com.professionalgoat.checkins.Milestone.D60)
+    }
+
+    @Test
+    fun checkIns() {
+        seedHires()
+        compose.setContent { GoatTheme { CheckInsScreen(onBack = {}) } }
+        shot("checkins")
+    }
+
+    @Test
+    fun checkInsEmpty() {
+        compose.setContent { GoatTheme { CheckInsScreen(onBack = {}) } }
+        shot("checkins-empty")
+    }
+
+    private val zone = java.time.ZoneId.systemDefault()
+    private fun at(h: Int, m: Int = 0) = LocalDate.now().atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+
+    @Test
+    fun home() {
+        seedHires()
+        val today = LocalDate.now()
+        val state = HomeState(
+            now = today.atTime(9, 35),
+            hasCalendar = true,
+            events = listOf(
+                com.professionalgoat.data.CalendarEvent("HR standup", at(9), at(9, 30), false, 0),
+                com.professionalgoat.data.CalendarEvent("New hire orientation: benefits walkthrough", at(10), at(11, 30), false, 0),
+                com.professionalgoat.data.CalendarEvent("Interview: RN, Med-Surg", at(13), at(14), false, 0),
+                com.professionalgoat.data.CalendarEvent("1:1 with Renee", at(15, 30), at(16), false, 0),
+            ),
+            tasks = listOf(
+                com.professionalgoat.data.Task("1", "Send Dana the offer letter", today.minusDays(1).toEpochDay(), null, false, 0, null),
+                com.professionalgoat.data.Task("2", "Call Kim back about the 60-day form", today.toEpochDay(), null, false, 0, null),
+                com.professionalgoat.data.Task("3", "Order badges for Monday's cohort", today.plusDays(3).toEpochDay(), null, false, 0, null),
+            ),
+            people = emptyList(),
+            hires = HireRepository(ApplicationProvider.getApplicationContext()).load(),
+            briefs = emptyList(),
+            deskState = DeskState.Reachable,
+            digest = "3 of 4 events left · free after 4:00 PM · 1 overdue follow-up",
+            version = "0.6.0",
+        )
+        compose.setContent { GoatTheme { HomeContent(state, HomeActions()) } }
+        shot("home")
+        compose.onNode(hasScrollAction()).performScrollToIndex(6)
+        shot("home-bottom")
+    }
+
+    @Test
+    fun homeFirstRun() {
+        val state = HomeState(
+            now = LocalDate.now().atTime(14, 5), hasCalendar = false, events = emptyList(), tasks = emptyList(),
+            people = emptyList(), hires = emptyList(), briefs = emptyList(), deskState = DeskState.Unlinked,
+            digest = "Nothing on the calendar today.", version = "0.6.0",
+        )
+        compose.setContent { GoatTheme { HomeContent(state, HomeActions()) } }
+        shot("home-first-run")
+    }
+}

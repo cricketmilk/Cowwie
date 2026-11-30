@@ -23,8 +23,15 @@ typed back into them.
 
 ### What it does
 
-- **Always-on dashboard**: keeps the screen awake while in the foreground,
-  full-screen, pure-black OLED theme with a pixel shift every five minutes.
+- **Home**: what needs you today and one tap to each tool. The day's numbers
+  (check-ins past due, follow-ups due, meetings left), the next meeting with a
+  countdown, the check-ins closest to or past their due date (tap the circle
+  when the form comes in), today's follow-ups, anything the desk sent, and
+  tiles for Check-ins, Follow-ups, People, Add hires, the leadership report
+  and a voice note. The version is printed at the bottom.
+- **Desk clock**: the always-on face, opened from Home. Keeps the screen
+  awake, full-screen, pure-black OLED theme with a pixel shift every five
+  minutes. Back returns to Home.
 - **Screensaver mode**: registers as an Android screen saver, so the dashboard
   appears whenever the phone is docked or charging (Settings → Display → Screen
   saver → Professional Goat).
@@ -94,6 +101,9 @@ reports you choose to send.
 
 1. Build: `./gradlew assembleDebug` with `JAVA_HOME` pointed at Android
    Studio's `jbr`, then install `app/build/outputs/apk/debug/app-debug.apk`.
+   Every debug build is signed with the key in `signing/`, so a build from any
+   machine installs over the last one and keeps the app's data. A copy
+   installed before v0.6.0 was signed with a different key: uninstall it once.
    Ifreglen also serves the latest build at `/goat.apk`.
 2. Grant calendar access on first launch.
 3. **Pair with the desk**: long-press the dashboard → Desk link. Scan the
@@ -110,7 +120,7 @@ reports you choose to send.
 
 ```
 app/src/main/java/com/professionalgoat/
-├── MainActivity.kt              # always-on activity, permission flow, goat://pair deep link
+├── MainActivity.kt              # Home, the desk-clock mode, calendar permission, goat://pair deep link
 ├── PeopleActivity.kt            # hosts PeopleScreen
 ├── TasksActivity.kt             # hosts TasksScreen (follow-ups)
 ├── CheckInsActivity.kt          # hosts CheckInsScreen; share target for hire lists
@@ -137,7 +147,8 @@ app/src/main/java/com/professionalgoat/
 │   ├── LocalSummarizer.kt       # offline digest line (unit-tested)
 │   └── ClaudeSummarizer.kt      # optional AI digest via the Anthropic Java SDK
 ├── ui/
-│   ├── DashboardScreen.kt       # clock, goat, digest, briefs, follow-ups, agenda, action bar
+│   ├── HomeScreen.kt            # the hub: today's numbers, next meeting, urgent check-ins, tools
+│   ├── DashboardScreen.kt       # the desk clock: clock, goat, digest, briefs, follow-ups, agenda
 │   ├── TasksScreen.kt           # follow-ups list and editor
 │   ├── CheckInsScreen.kt        # grouped hires, milestone boxes, import and edit dialogs
 │   ├── ReportScreen.kt          # report preview with Draft email / Share / Print

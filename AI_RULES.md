@@ -8,6 +8,7 @@ They talk over the phone bridge described in `desktop/README.md`.
 
 - Native Android app: Kotlin, Gradle Kotlin DSL, Java 17, AGP 8.7, Kotlin 2.1, minSdk 26, compileSdk/targetSdk 35. Build with `./gradlew assembleDebug` (JAVA_HOME = Android Studio's `jbr`).
 - Kotlin package is `com.professionalgoat`; the `applicationId` stays `com.cowwie` on purpose so an install over the old Cowwie build keeps its People photos and settings. Do not change it.
+- `MainActivity` shows `HomeScreen` (the hub); the always-on `DashboardScreen` is its desk-clock mode and the screensaver. All debug builds are signed with `signing/goat-debug.keystore` so builds from any machine install over each other; do not remove it or change its alias.
 - UI is Jetpack Compose with Material 3 (`androidx.activity:activity-compose`). Activities only host `setContent`; screens live in `app/src/main/java/com/professionalgoat/ui/`.
 - Async work uses Kotlin coroutines (`kotlinx-coroutines-android`). UI state is Compose state (`remember` / `mutableStateOf`), not ViewModel or a DI framework. Lifecycle hooks use `androidx.lifecycle:lifecycle-runtime-compose`.
 - Calendar data comes from the device `CalendarContract` via `ContentResolver` in `data/CalendarRepository.kt`. Do not add Google Calendar, Outlook, or other remote calendar SDKs.
@@ -30,7 +31,7 @@ They talk over the phone bridge described in `desktop/README.md`.
 - Networking: only the Anthropic Java SDK and `HttpURLConnection`. Do not add OkHttp, Retrofit, Ktor, or another HTTP client. Do not log or hardcode API keys or the desk token.
 - Storage of people/photos/follow-ups stays in the app's private files directory. Do not upload photos or calendar contents anywhere except the optional Claude summary request; notes and notifications go only to the paired desk.
 - Icons and simple drawings: Compose Canvas / vector drawables. The launcher icon is generated from the pixel grid in `ui/GoatAvatar.kt`; change the grid and regenerate, never hand-edit the path numbers.
-- Tests: JUnit 4 under `app/src/test` for pure Kotlin (`DeskLink`, `Sensitive`, `LocalSummarizer`, `checkins/`). Do not add Espresso or screenshot tooling unless asked.
+- Tests: JUnit 4 under `app/src/test` for pure Kotlin (`DeskLink`, `Sensitive`, `LocalSummarizer`, `checkins/`). `ui/ScreenshotTest.kt` renders the real screens with Robolectric + Roborazzi to `app/build/outputs/roborazzi/*.png`; after changing a screen, run `./gradlew testDebugUnitTest` and look at the image. A screen that should be checked this way takes its data as a state object (see `HomeContent`). Do not add Espresso.
 - Strings shown to the user can live in Compose for short dashboard copy; reusable labels go in `res/values/strings.xml`.
 
 ## Ifreglen (Electron, `desktop/`)

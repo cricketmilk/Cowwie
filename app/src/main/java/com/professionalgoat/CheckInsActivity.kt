@@ -27,7 +27,10 @@ class CheckInsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ReportPdf.prepare()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) takeShared(intent)
+        if (savedInstanceState == null) {
+            takeShared(intent)
+            if (incoming == null && intent.getBooleanExtra(EXTRA_ADD, false)) incoming = 1 to ""
+        }
         setContent {
             GoatTheme {
                 CheckInsScreen(
@@ -43,6 +46,11 @@ class CheckInsActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeShared(intent)
+    }
+
+    companion object {
+        /** Opens with the "add new hires" sheet already up. */
+        const val EXTRA_ADD = "add"
     }
 
     private fun takeShared(intent: Intent?) {

@@ -15,3 +15,6 @@ captures/
 
 # Ifreglen ships its icons (root build/ rule is for Gradle)
 !desktop/build/
+
+# The one debug signing key is shared on purpose (see app/build.gradle.kts)
+!signing/goat-debug.keystore

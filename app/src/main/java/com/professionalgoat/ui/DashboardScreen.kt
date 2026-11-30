@@ -329,19 +329,15 @@ fun DashboardScreen(
     }
 }
 
-/** The bottom bar: People, Follow-ups, Check-ins, a spoken note to the desk, and the desk's dot. */
+/**
+ * A spoken note: to the desk when one is linked and answering, otherwise kept
+ * as a follow-up for today so the thought is never lost. Returns the function
+ * that starts listening. Activity only (it needs an activity-result launcher).
+ */
 @Composable
-private fun DashboardActions(
-    deskState: DeskState,
-    desk: DeskClient,
-    settings: Settings,
-    tasksRepo: TaskRepository,
-    onTasksChanged: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun rememberVoiceNote(settings: Settings, desk: DeskClient, tasksRepo: TaskRepository, onTasksChanged: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-
     val noteSpeech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
         if (heard.isBlank()) return@rememberLauncherForActivityResult
@@ -363,6 +359,32 @@ private fun DashboardActions(
             Toast.makeText(context, "Saved as a follow-up for today (no desk linked)", Toast.LENGTH_LONG).show()
         }
     }
+    return {
+        try {
+            noteSpeech.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, if (settings.deskLinked) "Note for the desk" else "Note to self"),
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "No speech recognizer on this phone", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+/** The bottom bar: People, Follow-ups, Check-ins, a spoken note to the desk, and the desk's dot. */
+@Composable
+private fun DashboardActions(
+    deskState: DeskState,
+    desk: DeskClient,
+    settings: Settings,
+    tasksRepo: TaskRepository,
+    onTasksChanged: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+
+    val voiceNote = rememberVoiceNote(settings, desk, tasksRepo, onTasksChanged)
 
     Row(
         modifier = modifier
@@ -377,17 +399,7 @@ private fun DashboardActions(
         ActionText("👥 People") { context.startActivity(Intent(context, PeopleActivity::class.java)) }
         ActionText("☑ Follow-ups") { context.startActivity(Intent(context, TasksActivity::class.java)) }
         ActionText("📋 Check-ins") { context.startActivity(Intent(context, CheckInsActivity::class.java)) }
-        ActionText("🎤 Note") {
-            try {
-                noteSpeech.launch(
-                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_PROMPT, if (settings.deskLinked) "Note for the desk" else "Note to self"),
-                )
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "No speech recognizer on this phone", Toast.LENGTH_SHORT).show()
-            }
-        }
+        ActionText("🎤 Note", voiceNote)
     }
 }
 
@@ -430,7 +442,7 @@ private fun SectionLabel(text: String, color: Color) {
 
 /** What the desk sent: a Lookout finding, an expiring licence, an overdue hire. Tap to clear. */
 @Composable
-private fun BriefCard(b: Brief, onDismiss: () -> Unit) {
+internal fun BriefCard(b: Brief, onDismiss: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val stamp = if (b.whenMillis > 0) Instant.ofEpochMilli(b.whenMillis).atZone(zone).format(timeFormat) else ""
     val urgent = b.level.equals("urgent", ignoreCase = true) || b.level.equals("high", ignoreCase = true)

@@ -12,13 +12,34 @@ android {
         applicationId = "com.cowwie"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.5.1"
+        versionCode = 7
+        versionName = "0.6.0"
+    }
+
+    // One fixed key for every debug build, wherever it is built (this PC, a
+    // cloud container, a fresh checkout), so each build installs over the last
+    // and keeps the app's data. It is a sideload-only debug key, not a secret.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("signing/goat-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+        }
+    }
+
+    testOptions {
+        // Robolectric renders the real screens for the screenshot tests.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            it.systemProperty("roborazzi.test.record", "true")
         }
     }
 
@@ -61,6 +82,13 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Screenshot tests: real Compose screens rendered on the JVM to
+    // app/build/outputs/roborazzi, so a screen can be looked at without a phone.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     // Anthropic Java SDK (works from Kotlin) for the daily AI summary
     implementation("com.anthropic:anthropic-java:2.34.0")

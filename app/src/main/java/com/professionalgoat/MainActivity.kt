@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +19,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +38,7 @@ import com.professionalgoat.desk.DeskLink
 import com.professionalgoat.desk.DeskNotificationListener
 import com.professionalgoat.ui.DashboardScreen
 import com.professionalgoat.ui.GoatTheme
+import com.professionalgoat.ui.HomeScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -44,15 +48,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Always-on: keep the screen awake while the app is in the foreground.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
-        // Immersive: hide status and navigation bars.
+        // Home draws under the bars and pads itself; the clock face hides them.
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
 
         handlePairing(intent)
 
@@ -63,16 +60,36 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission()
                 ) { granted -> hasPermission = granted }
 
-                if (hasPermission) {
-                    DashboardScreen(
-                        interactive = true,
+                // The always-on clock face is a mode of the same activity: Back leaves it.
+                var clockFace by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(clockFace) { setAlwaysOn(clockFace) }
+
+                if (clockFace) {
+                    BackHandler { clockFace = false }
+                    DashboardScreen(interactive = true, deskKey = deskKey, onDeskChanged = { deskKey++ })
+                } else {
+                    HomeScreen(
+                        hasCalendar = hasPermission,
+                        onGrantCalendar = { launcher.launch(Manifest.permission.READ_CALENDAR) },
+                        onClockFace = { clockFace = true },
                         deskKey = deskKey,
                         onDeskChanged = { deskKey++ },
                     )
-                } else {
-                    PermissionScreen(onRequest = { launcher.launch(Manifest.permission.READ_CALENDAR) })
                 }
             }
+        }
+    }
+
+    /** The clock face keeps the screen awake and hides the system bars; Home behaves like any app. */
+    private fun setAlwaysOn(on: Boolean) {
+        val bars = WindowInsetsControllerCompat(window, window.decorView)
+        if (on) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            bars.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -107,21 +124,4 @@ class MainActivity : ComponentActivity() {
     private fun hasCalendarPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) ==
             PackageManager.PERMISSION_GRANTED
-}
-
-@Composable
-private fun PermissionScreen(onRequest: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            "Professional Goat shows your day on an always-on display. It needs to read the phone's calendar.",
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Button(onClick = onRequest) { Text("Grant calendar access") }
-    }
 }
