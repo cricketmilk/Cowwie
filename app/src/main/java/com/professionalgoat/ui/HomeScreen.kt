@@ -63,6 +63,8 @@ import com.professionalgoat.TasksActivity
 import com.professionalgoat.checkins.CheckInReport
 import com.professionalgoat.checkins.CheckIns
 import com.professionalgoat.checkins.DUE_SOON_DAYS
+import com.professionalgoat.checkins.DropInbox
+import com.professionalgoat.checkins.HireImport
 import com.professionalgoat.checkins.Hire
 import com.professionalgoat.checkins.Item
 import com.professionalgoat.checkins.Sender
@@ -106,6 +108,8 @@ data class HomeState(
     val deskState: DeskState,
     val digest: String,
     val version: String,
+    /** New hires sent from the paste page and not yet reviewed. */
+    val received: Int = 0,
     val zone: ZoneId = ZoneId.systemDefault(),
 )
 
@@ -205,6 +209,19 @@ fun HomeScreen(
         }
     }
 
+    // A list sent from the paste page: collected whenever Home is up, shown until reviewed.
+    var received by remember { mutableIntStateOf(0) }
+    LaunchedEffect(resumeTick) {
+        while (true) {
+            received = withContext(Dispatchers.IO) {
+                DropInbox.collect(settings)
+                settings.dropPending.takeIf { it.isNotBlank() }?.let { HireImport.parse(it, today).hires.size } ?: 0
+            }
+            if (!settings.dropPaired) break
+            delay(20_000)
+        }
+    }
+
     var showSettings by remember { mutableStateOf(false) }
     val voiceNote = rememberVoiceNote(settings, desk, tasksRepo) { tasks = tasksRepo.open() }
     val version = remember {
@@ -212,7 +229,7 @@ fun HomeScreen(
     }
 
     HomeContent(
-        state = HomeState(now, hasCalendar, events, tasks, people, hires, briefs, deskState, aiDigest ?: localDigest, version),
+        state = HomeState(now, hasCalendar, events, tasks, people, hires, briefs, deskState, aiDigest ?: localDigest, version, received),
         actions = HomeActions(
             openCheckIns = { context.startActivity(Intent(context, CheckInsActivity::class.java)) },
             addHires = { context.startActivity(Intent(context, CheckInsActivity::class.java).putExtra(CheckInsActivity.EXTRA_ADD, true)) },
@@ -384,6 +401,21 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
         item {
             HomeCard {
                 CardTitle("New hire check-ins", if (state.hires.isEmpty()) null else "See all", actions.openCheckIns)
+                if (state.received > 0) {
+                    Text(
+                        text = (if (state.received == 1) "1 new hire" else "${state.received} new hires") + " received from your computer · Review",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF05240F),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.tertiary)
+                            .clickable(onClick = actions.openCheckIns)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
                 if (state.hires.isEmpty()) {
                     Text(
                         "Paste your new-hire list and every 30, 60 and 90-day check-in, 90-day evaluation, 6-month and 1-year check-in is tracked, with manager emails and a leadership report ready to send.",

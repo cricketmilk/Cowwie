@@ -64,6 +64,14 @@ Dashboard → **📋 Check-ins**.
   department, manager. What was found, grouped by department, is shown before
   anything is saved; lines it could not use are listed with why. Adding the
   same list twice adds nobody twice.
+- **Straight from the work computer.** With the Goat Drop plugin on your own
+  website (`wordpress/`), a hidden page takes the rows you copy out of Excel:
+  open the bookmark, paste, Send, and the phone shows "N new hires received ·
+  Review" within seconds. The rows are encrypted in that browser with a key
+  only the phone has; the site holds unreadable text for at most 15 minutes and
+  deletes it when the phone collects it. Set up once under Add → *Set up paste
+  from computer*.
+- **Open with.** A spreadsheet tapped in mail or Files offers Professional Goat.
 - **Tracking.** Hires are grouped by department or by manager. Each has six
   boxes; tap one when its form comes in (tap again to undo). Red is past due,
   gold is due within 14 days, green is in. The two counters at the top filter
@@ -130,6 +138,8 @@ app/src/main/java/com/professionalgoat/
 │   ├── HireImport.kt            # pasted rows / CSV → hires, with or without a header (unit-tested)
 │   ├── XlsxReader.kt            # first sheet of an .xlsx as tab-separated text (unit-tested)
 │   ├── ListSource.kt            # a picked or shared file → text for HireImport
+│   ├── Drop.kt                  # the paste page's link format and cipher (unit-tested)
+│   ├── DropClient.kt            # pairing with, and collecting from, the Goat Drop plugin
 │   ├── CheckInReport.kt         # manager tracker, leadership report, drafted email (unit-tested)
 │   └── ReportPdf.kt             # a report page → paginated US Letter PDF
 ├── data/
@@ -160,6 +170,12 @@ app/src/main/java/com/professionalgoat/
     └── CalendarDreamService.kt  # screensaver hosting the same dashboard
 ```
 
+## The paste page
+
+`wordpress/goat-drop` is a one-file WordPress plugin for your own site; see
+`wordpress/README.md`. It is how a hire list crosses from a computer the phone
+has no connection to.
+
 ## The desk
 
 `desktop/` holds Ifreglen. `cd desktop && npm install && npm start`. Its own
@@ -170,6 +186,8 @@ its `CLAUDE.md` holds the constraints that are not discoverable from the code.
 
 - Keep the phone plugged in for always-on use.
 - Nothing leaves the phone except: the optional Claude request (event titles
-  and times), and traffic to the paired desk on your own network.
+  and times), traffic to the paired desk on your own network, and requests to
+  your own site to collect what the paste page was sent (which arrive, and stay
+  in transit, encrypted).
 - The AI digest refreshes only when the day's events change, so API usage is a
   handful of small requests per day.

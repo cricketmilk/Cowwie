@@ -54,9 +54,11 @@ class CheckInsActivity : ComponentActivity() {
     }
 
     private fun takeShared(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
+        if (intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_VIEW) return
         try {
-            val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            // Shared to the app, or opened with it from mail or Files.
+            val uri = if (intent.action == Intent.ACTION_VIEW) intent.data
+            else IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
             val text = if (uri != null) ListSource.read(this, uri) else intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             if (text.isNotBlank()) incoming = ((incoming?.first ?: 0) + 1) to text
         } catch (e: Exception) {

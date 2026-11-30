@@ -2,10 +2,13 @@ package com.professionalgoat.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.professionalgoat.checkins.HireImport
 import com.professionalgoat.data.HireRepository
 import org.junit.Rule
@@ -30,6 +33,16 @@ class ScreenshotTest {
     val compose = createComposeRule()
 
     private fun shot(name: String) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+
+    /** With a dialog up there are two windows; this captures the screen as a person would see it. */
+    private fun screenShot(name: String) = captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+
+    /** Taps without waiting for the UI to settle: a focused text field's cursor never does. */
+    private fun tap(text: String) {
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(text).performClick()
+        compose.mainClock.advanceTimeBy(600)
+    }
 
     private fun seedHires() {
         val today = LocalDate.now()
@@ -112,5 +125,37 @@ class ScreenshotTest {
         )
         compose.setContent { GoatTheme { HomeContent(state, HomeActions()) } }
         shot("home-first-run")
+    }
+
+    private fun pairDropForShow(pending: String) {
+        val settings = com.professionalgoat.data.Settings(ApplicationProvider.getApplicationContext())
+        // An address nothing answers at: the screen must sit happily while the site is away.
+        settings.setDrop("http://127.0.0.1:9", "k7m2p9x4q8w3n6v5b2c7z4r9t3y8", "n3-KZ7bBJnOKg3jfHPdnNg", "nh6B854sDDUJqXCPDgqz9En3ZM8frpgH2kyazT9e1iU", "take")
+        settings.dropPending = pending
+    }
+
+    @Test
+    fun checkInsReceived() {
+        seedHires()
+        pairDropForShow("Name\tDepartment\tManager\tStart Date\nRosa Alvarez\tICU\tSam Lee\t12/7/2026\nWei Chen\tPharmacy\tLuis Ortega\t12/7/2026\nNoah Patel\tEmergency\tKim Park\t12/14/2026")
+        compose.setContent { GoatTheme { CheckInsScreen(onBack = {}) } }
+        shot("checkins-received")
+        tap("3 new hires received from your computer")
+        screenShot("checkins-received-review")
+    }
+
+    @Test
+    fun dropSetupAndLink() {
+        compose.setContent { GoatTheme { CheckInsScreen(onBack = {}) } }
+        tap("Set up paste from computer")
+        screenShot("drop-setup")
+    }
+
+    @Test
+    fun dropLink() {
+        pairDropForShow("")
+        compose.setContent { GoatTheme { CheckInsScreen(onBack = {}) } }
+        tap("Paste from my computer (link)")
+        screenShot("drop-link")
     }
 }
