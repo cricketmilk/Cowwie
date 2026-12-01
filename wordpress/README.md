@@ -1,7 +1,7 @@
 # Goat Drop
 
 A WordPress plugin that puts a hidden paste page on your own site, so a list
-copied out of Excel on one computer reaches Professional Goat on the phone
+copied out of Excel on one computer reaches Shachiku on the phone
 without the site (or anyone else) being able to read it.
 
 ## How it works

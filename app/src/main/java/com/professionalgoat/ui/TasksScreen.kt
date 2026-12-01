@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -109,8 +108,8 @@ fun TasksScreen(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "Follow-ups",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 34.sp,
+                fontFamily = Hand,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )

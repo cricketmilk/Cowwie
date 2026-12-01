@@ -1,8 +1,8 @@
-# Professional Goat 🐐 + Ifreglen
+# SHACHIKU 社畜 + Ifreglen
 
 A phone and a desk that work the same day job: healthcare HR.
 
-- **Professional Goat** (`app/`) is the Android app. Prop the phone on a stand and
+- **Shachiku** (`app/`) is the Android app. Prop the phone on a stand and
   it is an always-on work face: a big clock, today's agenda from every calendar
   account on the phone, the day's follow-ups, faces-to-names for everyone you
   meet, and whatever the desk sent over. Formerly Cowwie; installs over it.
@@ -21,6 +21,27 @@ typed back into them.
 
 ## The phone
 
+The app is **SHACHIKU** (社畜), formerly Professional Goat and before that
+Cowwie. It installs over both: the package id has never changed.
+
+**Look.** Ink black ground, cosmic gold, demon-eye red and ghost white, taken
+from the logo. Cards and buttons are the hand-drawn pieces in `branding/ui/`
+(the inked card, the gold bar, the gold ring, the brush stroke), cut out and
+stretched only through their middles so the drawn ends keep their shape
+(`ui/Ink.kt`). Titles are lettered in Klee One and everything else is set in
+Plus Jakarta Sans (both OFL, bundled). The mark sits on Home and the desk clock. `branding/` holds the artwork and the two scripts
+that make the logo (kanji lifted to meet the ring and centred between the earrings, the stars in the circle
+redrawn, the paper background removed) and the launcher icon from it.
+
+**Your data stays.** The roster, follow-ups and who gets each list are written
+so they are hard to lose (`data/SafeFile.kt`): a write cannot be half-finished,
+the previous version and a snapshot per day are kept, and a file that will not
+read is set aside and the last good copy used. After every change a backup is
+also written to **Documents › Shachiku** on the phone, which survives
+uninstalling the app; *Restore from a backup* in Check-ins reads one back, and
+*Your details › Send a copy* hands you the file to keep elsewhere. The phone's
+own backup (Google One, device transfer) carries the data too.
+
 ### What it does
 
 - **Home**: what needs you today and one tap to each tool. The day's numbers
@@ -34,7 +55,7 @@ typed back into them.
   minutes. Back returns to Home.
 - **Screensaver mode**: registers as an Android screen saver, so the dashboard
   appears whenever the phone is docked or charging (Settings → Display → Screen
-  saver → Professional Goat).
+  saver → Shachiku).
 - **Every synced calendar**: reads the phone's native calendar store, so the
   work Outlook/Google account already on the phone shows up with no sign-in.
 - **Day digest**: an instant offline line ("2 of 5 events left · free after
@@ -57,7 +78,7 @@ Dashboard → **📋 Check-ins**.
 
 - **Getting the list in.** Copy the rows out of the new-hire spreadsheet and
   paste them; or open the `.xlsx`/`.csv` from the Add menu; or share the file
-  (or selected text) to Professional Goat from mail or Files. With a header
+  (or selected text) to Shachiku from mail or Files. With a header
   row the columns can be in any order (name or first/last, department/unit,
   manager/supervisor, manager email, start/hire date). Without one, the date
   is the start date, an address is the manager's email, and the rest are name,
@@ -72,7 +93,7 @@ Dashboard → **📋 Check-ins**.
   deletes it when the phone collects it. Set up once under Add → *Set up paste
   from computer*; the app then shows a short address on your site and a
   six-word passphrase to type there (or a link to bookmark instead).
-- **Open with.** A spreadsheet tapped in mail or Files offers Professional Goat.
+- **Open with.** A spreadsheet tapped in mail or Files offers Shachiku.
 - **The payroll export.** The sheet this is built around has the columns
   `Name - Last`, `Name - First`, `Department Desc`, `Hire Date`,
   `New Hire Date`, `Termination Date`. A **New Hire Date** means a rehire: it
@@ -137,14 +158,14 @@ reports you choose to send.
    Ifreglen also serves the latest build at `/goat.apk`.
 2. Grant calendar access on first launch.
 3. **Pair with the desk**: long-press the dashboard → Desk link. Scan the
-   pairing QR (Ifreglen → Trove → Apps → Professional Goat) with the camera
-   and choose *Open in Professional Goat*, or paste the link.
+   pairing QR (Ifreglen → Trove → Apps → Shachiku) with the camera
+   and choose *Open in Shachiku*, or paste the link.
 4. **Notification bridge** (optional): in the same dialog, *Allow notification
    access*. One-time codes never leave the phone; message text is shown on the
    desk and never stored or sent to a model.
 5. **AI digest** (optional): paste an Anthropic API key. Only event titles and
    times are ever sent.
-6. Dock mode: Settings → Display → Screen saver → Professional Goat.
+6. Dock mode: Settings → Display → Screen saver → Shachiku.
 
 ### Project layout
 
@@ -170,6 +191,8 @@ app/src/main/java/com/professionalgoat/
 │   ├── CalendarRepository.kt    # today's events via CalendarContract.Instances
 │   ├── PersonRepository.kt      # photo + name + role/dept/note, JSON index
 │   ├── TaskRepository.kt        # follow-ups, JSON file
+│   ├── SafeFile.kt              # crash-safe files with a previous version and daily snapshots (unit-tested)
+│   ├── Backup.kt                # the backup in Documents/Shachiku, and restoring from one (unit-tested)
 │   ├── HireRepository.kt        # new hires, what has been turned in, and who gets each department's list
 │   └── Settings.kt              # API key, model, desk pairing, bridge flags
 ├── desk/
@@ -188,8 +211,8 @@ app/src/main/java/com/professionalgoat/
 │   ├── ReportScreen.kt          # report preview with Draft email / Share / Print
 │   ├── PeopleScreen.kt          # faces grid, details, follow up, share
 │   ├── SettingsDialog.kt        # desk link, notification bridge, AI digest
-│   ├── GoatAvatar.kt            # the pixel goat (also the launcher icon's source)
-│   └── Theme.kt                 # pure-black OLED theme
+│   ├── Ink.kt                   # the inked look: rough-edged cards and buttons, sparkles, the logo badge
+│   └── Theme.kt                 # the SHACHIKU palette, lettering and shapes
 └── dream/
     └── CalendarDreamService.kt  # screensaver hosting the same dashboard
 ```

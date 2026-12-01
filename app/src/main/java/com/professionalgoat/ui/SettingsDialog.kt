@@ -65,7 +65,7 @@ fun SettingsDialog(settings: Settings, onDismiss: () -> Unit, onDeskChanged: () 
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Professional Goat") },
+        title = { Text("Shachiku") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Section("Desk link · Ifreglen")
@@ -92,7 +92,7 @@ fun SettingsDialog(settings: Settings, onDismiss: () -> Unit, onDeskChanged: () 
                 TextButton(onClick = {
                     val pairing = DeskLink.parse(pairText)
                     if (pairing == null) {
-                        deskStatus = "Paste the whole link from Ifreglen: the Trove → Apps → Professional Goat, or the /pair page."
+                        deskStatus = "Paste the whole link from Ifreglen: the Trove → Apps → Shachiku, or the /pair page."
                     } else {
                         settings.pair(pairing.api, pairing.alts, pairing.token)
                         linked = true
@@ -103,7 +103,7 @@ fun SettingsDialog(settings: Settings, onDismiss: () -> Unit, onDeskChanged: () 
                     }
                 }, enabled = pairText.isNotBlank()) { Text("Pair") }
                 Text(
-                    "On the desk, scan the pairing QR with the phone's camera and choose Open in Professional Goat, or paste the link here.",
+                    "On the desk, scan the pairing QR with the phone's camera and choose Open in Shachiku, or paste the link here.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.secondary,
                 )

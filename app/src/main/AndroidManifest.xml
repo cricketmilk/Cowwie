@@ -8,12 +8,16 @@
     <!-- usesCleartextTraffic: the desk (Ifreglen) is a plain-HTTP server on the
          LAN, reached by IP; there is no certificate to pin and Android blocks
          cleartext by default from API 28. The only credential is the bearer. -->
+    <!-- allowBackup: the roster and follow-ups ride along with the phone's own
+         backup (Google One / device transfer) and come back on a reinstall or
+         a new phone. Backup.kt keeps a second copy in Documents/Shachiku. -->
     <application
+        android:allowBackup="true"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.Shachiku">
 
         <!-- singleTask so a pairing link opened while the dashboard is up lands
              in onNewIntent instead of stacking a second dashboard. -->
