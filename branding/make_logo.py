@@ -1,13 +1,17 @@
 """Builds the SHACHIKU logo from the supplied artwork:
-  1. the kanji is lifted so the top of the right-hand character just touches the ring;
-  2. the muddled gold shapes inside the dark circle are painted out and replaced with a few crisp stars.
+  1. the kanji is lifted so the top of the right-hand character just touches the ring, and moved
+     right so it sits midway between the two earrings;
+  2. the muddled gold shapes inside the dark circle are painted out and replaced with a few crisp stars;
+  3. the paper is removed: the logo is saved with a transparent background, keeping the cream
+     outline that is drawn around the goat (without it the dark head vanishes on a dark screen).
 usage: make.py <source.jpg> <out_dir>"""
 import sys, math
 from PIL import Image, ImageDraw, ImageFilter
 import numpy as np
 
 src, out = sys.argv[1], sys.argv[2]
-SHIFT = 92                      # how far the kanji moves up
+SHIFT = 120                     # how far the kanji moves up
+RIGHT = 71                      # and to the right: its middle lands midway between the earrings
 CX, CY, R = 1030, 973, 433      # the ring, fitted from its blue strokes
 
 img = Image.open(src).convert('RGB')
@@ -66,8 +70,8 @@ base[edge & ~dilate(kanji, 1) & (yy > 1440)] = blurred[edge & ~dilate(kanji, 1) 
 # Paste the kanji back, higher. It sits in front of the ring, as in the hand-made attempt.
 alpha = Image.fromarray((soft * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(0.8))
 al = np.array(alpha).astype(float) / 255
-al_up = np.zeros_like(al); al_up[:-SHIFT] = al[SHIFT:]
-lay_up = np.zeros_like(layer); lay_up[:-SHIFT] = layer[SHIFT:]
+al_up = np.zeros_like(al); al_up[:-SHIFT, RIGHT:] = al[SHIFT:, :-RIGHT]
+lay_up = np.zeros_like(layer); lay_up[:-SHIFT, RIGHT:] = layer[SHIFT:, :-RIGHT]
 a2 = base * (1 - al_up[..., None]) + lay_up * al_up[..., None]
 
 # ------------------------------------------------------- 2. the stars in the circle
@@ -118,8 +122,66 @@ gold = np.array([214., 172., 92.])
 a2 = a2 * (1 - m[..., None]) + gold * m[..., None]
 
 final = Image.fromarray(np.clip(a2, 0, 255).astype('uint8'))
-final.save(out + '/shachiku-logo-2000.png')
-final.crop((560, 520, 1460, 1420)).save(out + '/check_circle.png')
-final.crop((440, 1150, 1540, 1900)).resize((733, 500)).save(out + '/check_kanji.png')
-final.resize((700, 700), Image.LANCZOS).save(out + '/check_whole.png')
+final.resize((700, 700), Image.LANCZOS).save(out + '/check_on_paper.png')
+
+# ------------------------------------------------------------ 3. take the paper away
+r, g, b, sat, val = channels(a2)
+PAPER = np.array([254., 241., 224.])
+paperish = (val > 0.86) & (sat < 0.26)
+# Paper is whatever paper-coloured area can be reached from the edge of the picture.
+# (The white inside the ears is walled in by their outline, so it stays.)
+reach = np.zeros((H, W), bool)
+stack = [(0, 0), (0, W - 1), (H - 1, 0), (H - 1, W - 1)]
+for y, x in stack: reach[y, x] = True
+while stack:
+    y, x = stack.pop()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        ny, nx = y + dy, x + dx
+        if 0 <= ny < H and 0 <= nx < W and paperish[ny, nx] and not reach[ny, nx]:
+            reach[ny, nx] = True; stack.append((ny, nx))
+# The goat's own cream outline is the same colour as the paper and touches it, so colour cannot
+# tell them apart; position can. Keep the cream that hugs the black ink of the goat and earrings
+# (black, not the blue of the ring's brush strokes).
+black_ink = (val < 0.30) & (b < r + 16)
+goat_ink = np.zeros((H, W), bool)
+seen2 = np.zeros((H, W), bool)
+ys, xs = np.nonzero(black_ink)
+for sy, sx in zip(ys, xs):
+    if seen2[sy, sx]: continue
+    stack = [(sy, sx)]; seen2[sy, sx] = True; comp = []
+    while stack:
+        y, x = stack.pop(); comp.append((y, x))
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < H and 0 <= nx < W and black_ink[ny, nx] and not seen2[ny, nx]:
+                seen2[ny, nx] = True; stack.append((ny, nx))
+    if len(comp) > 1500:                       # the goat and the earrings, not specks and stars
+        cy_, cx_ = zip(*comp); goat_ink[cy_, cx_] = True
+halo = dilate(goat_ink, 13) & reach
+gone = reach & ~halo
+# The paper showing through the gaps inside the kanji is walled in by their strokes; it goes too.
+gone |= paperish & dilate(al_up > 0.5, 45) & ~dilate(goat_ink, 13) & (yy > 1250)
+# Opacity: nothing where the paper was; elsewhere solid, with a soft edge worked out from how far
+# each edge pixel's colour is from paper, and the paper's share taken back out of its colour.
+alpha = np.where(gone, 0.0, 1.0)
+band = dilate(gone, 3) & ~gone & ~halo
+dist = np.sqrt(((a2 - PAPER) ** 2).sum(2))
+alpha[band] = np.clip(dist[band] / 90.0, 0.0, 1.0)
+rgb = a2.copy()
+aa = np.maximum(alpha, 0.05)[..., None]
+rgb[band] = np.clip((a2[band] - (1 - aa[band]) * PAPER) / aa[band], 0, 255)
+# The outline kept round the goat: an even ghost white with a soft outer edge, not a ragged patch of paper.
+edge_soft = np.array(Image.fromarray((halo * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(1.6))).astype(float) / 255
+alpha = np.where(halo, np.maximum(alpha * 0 + np.clip(edge_soft * 1.6 - 0.3, 0, 1), 0), alpha)
+rgb[halo] = np.array([247., 240., 226.])
+rgba = np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype('uint8')
+cut = Image.fromarray(rgba, 'RGBA')
+cut.save(out + '/shachiku-logo.png', optimize=True)
+
+# For looking at: the cut-out on the app's ink, and on white.
+for name, bg in (('ink', (20, 21, 42, 255)), ('white', (255, 255, 255, 255))):
+    c = Image.new('RGBA', (W, H), bg); c.alpha_composite(cut)
+    c.resize((700, 700), Image.LANCZOS).save(out + f'/check_on_{name}.png')
+c = Image.new('RGBA', (W, H), (20, 21, 42, 255)); c.alpha_composite(cut)
+c.crop((440, 1100, 1640, 1900)).resize((750, 500), Image.LANCZOS).save(out + '/check_kanji.png')
 print('ok')

@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -153,17 +152,13 @@ fun OutlinedButton(
     )
 }
 
-/** The mark, on its round of paper. */
+/** The mark. Its background is transparent, so it sits straight on the ink. */
 @Composable
 fun ShachikuLogo(size: Dp, modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.shachiku_logo),
         contentDescription = "Shachiku",
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Ink.Paper)
-            .border(2.dp, Ink.Edge, CircleShape),
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size),
     )
 }

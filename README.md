@@ -28,8 +28,8 @@ Cowwie. It installs over both: the package id has never changed.
 from the logo. Cards and buttons are drawn with a hand-inked edge
 (`ui/Ink.kt`), titles are hand-lettered (Patrick Hand, OFL), and the mark sits
 on Home and the desk clock. `branding/` holds the artwork and the two scripts
-that make the logo (kanji lifted to meet the ring, the stars in the circle
-redrawn) and the launcher icon from it.
+that make the logo (kanji lifted to meet the ring and centred between the earrings, the stars in the circle
+redrawn, the paper background removed) and the launcher icon from it.
 
 **Your data stays.** The roster, follow-ups and who gets each list are written
 so they are hard to lose (`data/SafeFile.kt`): a write cannot be half-finished,

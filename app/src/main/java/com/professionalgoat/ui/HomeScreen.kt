@@ -290,7 +290,7 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                ShachikuLogo(54.dp)
+                ShachikuLogo(72.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
