@@ -47,6 +47,18 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putString(KEY_HIRE_HEADER, value?.let { JSONArray(it).toString() }).apply()
 
     /**
+     * What each column of the hire list holds, as set by hand in the column
+     * picker: obeyed for any later paste with the same number of columns.
+     */
+    var hireColumns: List<String>?
+        get() = try {
+            prefs.getString(KEY_HIRE_COLUMNS, null)?.let { text -> JSONArray(text).let { a -> (0 until a.length()).map { a.getString(it) } } }
+        } catch (_: Exception) {
+            null
+        }
+        set(value) = prefs.edit().putString(KEY_HIRE_COLUMNS, value?.let { JSONArray(it).toString() }).apply()
+
+    /**
      * Where check-in emails are drafted to. Mail from this phone cannot go to
      * managers directly: it goes to the work inbox and is forwarded from there.
      */
@@ -180,6 +192,7 @@ class Settings(context: Context) {
         private const val KEY_DROP_TAKE = "drop_take"
         private const val KEY_DROP_PENDING = "drop_pending"
         private const val KEY_HIRE_HEADER = "hire_header"
+        private const val KEY_HIRE_COLUMNS = "hire_columns"
         private const val KEY_WORK_EMAIL = "work_email"
         private const val KEY_SENDER_ORG = "sender_org"
         private const val KEY_DESK_API = "desk_api"

@@ -12,8 +12,8 @@ android {
         applicationId = "com.cowwie"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.12.1"
+        versionCode = 16
+        versionName = "0.12.2"
     }
 
     // One fixed key for every debug build, wherever it is built (this PC, a

@@ -456,6 +456,8 @@ fun CheckInsScreen(
             onOpenFile = { pickFile.launch(listMimeTypes) },
             onDismiss = { importText = null; reviewingReceived = false },
             remembered = settings.hireHeader,
+            savedColumns = settings.hireColumns,
+            onColumns = { settings.hireColumns = it },
             onHeader = { settings.hireHeader = it },
             onAdd = { parsed, markPast ->
                 val added = repo.addAll(parsed, markPast, today)
@@ -832,13 +834,24 @@ private fun ImportDialog(
     onOpenFile: () -> Unit,
     onDismiss: () -> Unit,
     remembered: List<String>?,
+    savedColumns: List<String>?,
+    onColumns: (List<String>?) -> Unit,
     onHeader: (List<String>) -> Unit,
     onAdd: (List<ParsedHire>, Boolean) -> Unit,
 ) {
     var text by remember(initial) { mutableStateOf(initial) }
     var markPast by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    val result = remember(text) { HireImport.parse(text, today, remembered) }
+    // Columns set by hand in this sheet; null until one is changed.
+    var picked by remember { mutableStateOf<List<String>?>(null) }
+    // Set once "Detect again" is pressed, to stop obeying what was saved from an earlier list.
+    var ignoreSaved by remember { mutableStateOf(false) }
+    val auto = remember(text) { HireImport.parse(text, today, remembered) }
+    // Columns saved from an earlier list are obeyed when this one has the same number of them.
+    val saved = savedColumns?.takeIf { !ignoreSaved && it.size == auto.columns.size && auto.columns.isNotEmpty() }
+    val forced = picked?.takeIf { it.size == auto.columns.size } ?: saved
+    val result = remember(text, forced) { if (forced == null) auto else HireImport.parse(text, today, remembered, forced) }
+    var menuFor by remember { mutableStateOf(-1) }
     val anyPast = result.hires.any { Milestone.D30.dueOn(it.start).isBefore(today) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -907,12 +920,52 @@ private fun ImportDialog(
                     }
                 }
             }
-            result.assumedHeader?.let { assumed ->
-                Spacer(Modifier.height(10.dp))
+            if (result.columns.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text("HOW EACH COLUMN IS READ", fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(
-                    "No header row, so the columns were read in this order: ${assumed.joinToString(", ")}. If the names above look wrong, copy the header row along with the rows.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+                    "The first row is shown as an example. If a column is wrong, tap what it is read as and pick the right one. It is remembered for next time.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary,
                 )
+                result.columns.forEachIndexed { i, role ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = result.sample.getOrElse(i) { "" }.ifBlank { "(blank)" },
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (role == HireImport.IGNORE) 0.45f else 1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box {
+                            Text(
+                                text = "$role ▾",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (role == HireImport.IGNORE) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .clickable { menuFor = i }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                            DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = -1 }) {
+                                HireImport.ROLES.forEach { option ->
+                                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                                        // One column per role: the column that held this role before gives it up.
+                                        picked = result.columns.mapIndexed { k, r -> if (k == i) option else if (r == option && option != HireImport.IGNORE) HireImport.IGNORE else r }
+                                        menuFor = -1
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+                if (forced != null) {
+                    TextButton(onClick = { picked = null; ignoreSaved = true }) { Text("Detect the columns again") }
+                }
             }
             if (result.skipped.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
@@ -942,7 +995,12 @@ private fun ImportDialog(
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
                 Button(
                     enabled = result.hires.isNotEmpty(),
-                    onClick = { result.header?.let(onHeader); onAdd(result.hires, markPast) },
+                    onClick = {
+                        // What was set by hand is kept for next time; so is a header row, when the list had one.
+                        if (picked != null) onColumns(picked) else if (ignoreSaved) onColumns(null)
+                        result.header?.let(onHeader)
+                        onAdd(result.hires, markPast)
+                    },
                     modifier = Modifier.weight(1.4f),
                 ) { Text(if (result.hires.isEmpty()) "Add" else "Add ${result.hires.size}") }
             }

@@ -108,7 +108,13 @@ Dashboard → **📋 Check-ins**.
 - **Rows without their header.** Cells copied out of the sheet usually leave
   the header row behind. The app remembers the header of the last list that
   had one and reads a headerless paste by it; failing that it tries the payroll
-  export's column order. The preview says which columns it assumed.
+  export's column order. A header is found even under a title line or two,
+  and extra columns are passed over.
+- **How each column is read.** The preview lists every column with the first
+  row as an example and what it was taken to be (last name, first name,
+  department, hire date, ...). If one is wrong, tap it and pick the right one;
+  the choice is obeyed, and remembered for the next list with the same number
+  of columns.
 - **Who gets each list.** The department decides. The first time you send a
   department's tracker the app asks who it goes to (name and email) and
   remembers; the heading shows it and tapping it changes it.

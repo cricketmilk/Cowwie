@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.professionalgoat.checkins.HireImport.IGNORE
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -130,6 +131,40 @@ class CheckInsTest {
         val other = HireImport.parse("Dana Okafor\tICU\tSam Lee\t2026-11-03\nPriya Shah\tLab\tKim Park\t2026-11-04", today)
         assertNull(other.assumedHeader)
         assertEquals(ParsedHire("Dana Okafor", "ICU", "Sam Lee", "", d("2026-11-03")), other.hires[0])
+    }
+
+    @Test
+    fun `each column is reported, and can be told what it is`() {
+        // The payroll sheet as pasted: the result says how each column was read, with the first row as the example.
+        val r = HireImport.parse(payroll, today)
+        assertEquals(listOf("Last name", "First name", "Department", "Hire date", "New hire date", "Termination date"), r.columns)
+        assertEquals(listOf("Okafor", "Dana", "ICU", "11/3/2026", "", ""), r.sample)
+
+        // A sheet the app cannot place: an ID first, given name before surname, no header.
+        val odd = "10231\tDana\tOkafor\tICU\t11/3/2026\n10232\tPriya\tShah\tLab\t11/4/2026"
+        val guessed = HireImport.parse(odd, today)
+        assertEquals("guessed wrongly, and says so", listOf("Full name", "Department", "Manager", IGNORE, "Hire date"), guessed.columns)
+        assertEquals("10231", guessed.hires[0].name)
+        // Told what the columns are, it reads them as told.
+        val told = HireImport.parse(odd, today, forced = listOf(IGNORE, "First name", "Last name", "Department", "Hire date"))
+        assertEquals(listOf(ParsedHire("Dana Okafor", "ICU", "", "", d("2026-11-03")), ParsedHire("Priya Shah", "Lab", "", "", d("2026-11-04"))), told.hires)
+        assertEquals(listOf(IGNORE, "First name", "Last name", "Department", "Hire date"), told.columns)
+        // Being told wins even over a header row that says otherwise.
+        val overruled = HireImport.parse("Name\tDepartment\tStart\nICU\tDana Okafor\t11/3/2026", today, forced = listOf("Department", "Full name", "Hire date"))
+        assertEquals(ParsedHire("Dana Okafor", "ICU", "", "", d("2026-11-03")), overruled.hires.single())
+    }
+
+    @Test
+    fun `a title above the header and extra columns do not throw it off`() {
+        val export = "New Hire Report\nRun 12/01/2026 by HRIS\n" + payroll.trimEnd().lines().joinToString("\n") { "$it\tActive" }.replaceFirst("\tActive", "\tStatus")
+        val r = HireImport.parse(export, today)
+        assertEquals(listOf("Dana Okafor", "Priya Shah", "Marcus Bell", "Grace Liu", "Tom Nguyen"), r.hires.map { it.name })
+        assertEquals(emptyList<String>(), r.skipped)
+        assertEquals("the extra column is passed over", IGNORE, r.columns.last())
+        // And with no header at all, an extra column on the end still leaves it the payroll sheet.
+        val bare = HireImport.parse("Okafor\tDana\tICU\t11/3/2026\t\t\tActive\nShah\tPriya\tLab\t11/4/2026\t\t\tActive", today)
+        assertEquals(listOf("Dana Okafor", "Priya Shah"), bare.hires.map { it.name })
+        assertEquals(listOf("ICU", "Lab"), bare.hires.map { it.department })
     }
 
     @Test
