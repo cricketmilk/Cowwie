@@ -25,9 +25,11 @@ The app is **SHACHIKU** (社畜), formerly Professional Goat and before that
 Cowwie. It installs over both: the package id has never changed.
 
 **Look.** Ink black ground, cosmic gold, demon-eye red and ghost white, taken
-from the logo. Cards and buttons are drawn with a hand-inked edge
-(`ui/Ink.kt`), titles are hand-lettered (Patrick Hand, OFL), and the mark sits
-on Home and the desk clock. `branding/` holds the artwork and the two scripts
+from the logo. Cards and buttons are the hand-drawn pieces in `branding/ui/`
+(the inked card, the gold bar, the gold ring, the brush stroke), cut out and
+stretched only through their middles so the drawn ends keep their shape
+(`ui/Ink.kt`). Titles are lettered in Klee One and everything else is set in
+Plus Jakarta Sans (both OFL, bundled). The mark sits on Home and the desk clock. `branding/` holds the artwork and the two scripts
 that make the logo (kanji lifted to meet the ring and centred between the earrings, the stars in the circle
 redrawn, the paper background removed) and the launcher icon from it.
 

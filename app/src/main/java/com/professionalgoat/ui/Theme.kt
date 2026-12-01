@@ -7,6 +7,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -43,8 +44,16 @@ object Ink {
     val Paper = Color(0xFFFEF1E0)
 }
 
-/** The hand-lettered face for titles and the big numbers. Body text stays plain, for reading. */
-val Hand = FontFamily(Font(R.font.patrick_hand))
+/** Klee One: the brush-pen face for titles and the big numbers. */
+val Hand = FontFamily(Font(R.font.klee_one_semibold, FontWeight.SemiBold))
+
+/** Plus Jakarta Sans: everything that is read rather than looked at. */
+val Jakarta = FontFamily(
+    Font(R.font.jakarta_regular, FontWeight.Normal),
+    Font(R.font.jakarta_semibold, FontWeight.Medium),
+    Font(R.font.jakarta_semibold, FontWeight.SemiBold),
+    Font(R.font.jakarta_bold, FontWeight.Bold),
+)
 
 private val ShachikuColors = darkColorScheme(
     primary = Ink.Gold,
@@ -69,12 +78,21 @@ private val ShachikuColors = darkColorScheme(
     outlineVariant = Color(0xFF3A3C5A),
 )
 
-private val base = Typography()
-private val ShachikuType = Typography(
-    // Dialog titles and screen headings are lettered by hand.
-    headlineSmall = base.headlineSmall.copy(fontFamily = Hand, fontSize = 28.sp),
-    headlineMedium = base.headlineMedium.copy(fontFamily = Hand),
-    titleLarge = base.titleLarge.copy(fontFamily = Hand, fontSize = 26.sp),
+// Every text style reads in Jakarta; dialog titles and headings are lettered in Klee One.
+private val base = Typography().let { t ->
+    fun TextStyle.j() = copy(fontFamily = Jakarta)
+    Typography(
+        displayLarge = t.displayLarge.j(), displayMedium = t.displayMedium.j(), displaySmall = t.displaySmall.j(),
+        headlineLarge = t.headlineLarge.j(), headlineMedium = t.headlineMedium.j(), headlineSmall = t.headlineSmall.j(),
+        titleLarge = t.titleLarge.j(), titleMedium = t.titleMedium.j(), titleSmall = t.titleSmall.j(),
+        bodyLarge = t.bodyLarge.j(), bodyMedium = t.bodyMedium.j(), bodySmall = t.bodySmall.j(),
+        labelLarge = t.labelLarge.j(), labelMedium = t.labelMedium.j(), labelSmall = t.labelSmall.j(),
+    )
+}
+private val ShachikuType = base.copy(
+    headlineSmall = base.headlineSmall.copy(fontFamily = Hand, fontWeight = FontWeight.SemiBold, fontSize = 26.sp),
+    headlineMedium = base.headlineMedium.copy(fontFamily = Hand, fontWeight = FontWeight.SemiBold),
+    titleLarge = base.titleLarge.copy(fontFamily = Hand, fontWeight = FontWeight.SemiBold, fontSize = 24.sp),
     labelLarge = base.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
 )
 

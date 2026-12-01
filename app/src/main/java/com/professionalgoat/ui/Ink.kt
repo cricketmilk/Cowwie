@@ -1,16 +1,29 @@
 package com.professionalgoat.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -85,30 +98,91 @@ fun DrawScope.sparkle(center: Offset, radius: Float, color: Color) {
 }
 
 /**
- * An inked card: the card colour inside a brushed dark outline, with a small
- * constellation in the top corner when [stars] is set. One look for every
- * card in the app.
+ * Draws [image] to fill the box, stretching only its middle: the left and
+ * right [cap] pixels keep their shape, scaled with the height. This is how
+ * the hand-drawn buttons stay hand-drawn at any width.
  */
-fun Modifier.inkCard(corner: Int = 12, color: Color = Ink.Card, stars: Boolean = false): Modifier {
-    val shape = RoughShape(corner)
-    return this
-        .clip(shape)
-        .background(color)
-        .border(2.dp, Ink.Edge, shape)
-        .then(
-            if (!stars) Modifier else Modifier.drawBehind {
-                val d = density
-                sparkle(Offset(size.width - 16 * d, 15 * d), 5.5f * d, Ink.Gold.copy(alpha = 0.85f))
-                sparkle(Offset(size.width - 31 * d, 10 * d), 2.6f * d, Ink.Gold.copy(alpha = 0.6f))
-                sparkle(Offset(size.width - 9 * d, 29 * d), 2.2f * d, Ink.Gold.copy(alpha = 0.5f))
-                drawCircle(Ink.Gold.copy(alpha = 0.45f), 1.1f * d, Offset(size.width - 42 * d, 17 * d))
-            },
+fun Modifier.threeSlice(image: ImageBitmap, cap: Int, alpha: Float = 1f): Modifier = drawBehind {
+    val scale = size.height / image.height
+    // A button narrower than its two ends squeezes them rather than overlapping them.
+    val capW = minOf(cap * scale, size.width / 2f)
+    fun piece(sx: Int, sw: Int, dx: Float, dw: Float) {
+        if (sw <= 0 || dw <= 0f) return
+        drawImage(
+            image, srcOffset = IntOffset(sx, 0), srcSize = IntSize(sw, image.height),
+            dstOffset = IntOffset(dx.roundToInt(), 0), dstSize = IntSize(dw.roundToInt().coerceAtLeast(1), size.height.roundToInt()),
+            alpha = alpha, filterQuality = FilterQuality.High,
         )
+    }
+    piece(0, cap, 0f, capW)
+    piece(cap, image.width - 2 * cap, capW - 0.5f, size.width - 2 * capW + 1f)
+    piece(image.width - cap, cap, size.width - capW, capW)
 }
 
 /**
- * The main button: a chunky slab of gold. Named as Material's is, so a screen
- * in this package that says `Button` gets this one.
+ * Draws [image] to fill the box as a frame: the four [corner]-pixel corners
+ * keep their shape (one image pixel to [pxPerDp] screen dp), the edges stretch
+ * along their length, and the middle stretches both ways.
+ */
+fun Modifier.nineSlice(image: ImageBitmap, corner: Int, dpPerPx: Float, alpha: Float = 1f): Modifier = drawBehind {
+    val c = minOf(corner * dpPerPx * density, size.width / 2f, size.height / 2f)
+    val xs = intArrayOf(0, corner, image.width - corner, image.width)
+    val ys = intArrayOf(0, corner, image.height - corner, image.height)
+    val dx = floatArrayOf(0f, c, size.width - c, size.width)
+    val dy = floatArrayOf(0f, c, size.height - c, size.height)
+    for (r in 0..2) for (q in 0..2) {
+        val dw = dx[q + 1] - dx[q]; val dh = dy[r + 1] - dy[r]
+        if (dw <= 0f || dh <= 0f) continue
+        drawImage(
+            image, srcOffset = IntOffset(xs[q], ys[r]), srcSize = IntSize(xs[q + 1] - xs[q], ys[r + 1] - ys[r]),
+            // A hair of overlap, so no seam shows between the pieces.
+            dstOffset = IntOffset(dx[q].roundToInt(), dy[r].roundToInt()),
+            dstSize = IntSize((dw + 1f).roundToInt(), (dh + 1f).roundToInt()),
+            alpha = alpha, filterQuality = FilterQuality.High,
+        )
+    }
+}
+
+/**
+ * A card: the inked navy panel with its double hand-drawn edge and the stars
+ * in its corners, from the artwork. One look for every card in the app.
+ * [stars] is kept for callers; the panel's own stars are part of the drawing.
+ */
+@Composable
+fun Modifier.inkCard(corner: Int = 12, color: Color = Ink.Card, stars: Boolean = false): Modifier {
+    val panel = ImageBitmap.imageResource(R.drawable.ui_card)
+    // Small boxes get a finer frame, so the border does not swallow what is in them.
+    val scale = if (corner >= 14) 0.25f else 0.19f
+    // The frame is part of the picture, so what goes inside is held a little clear of it.
+    return this.nineSlice(panel, corner = 120, dpPerPx = scale).clip(RoundedCornerShape(10.dp)).padding(if (corner >= 14) 5.dp else 4.dp)
+}
+
+/** What a button's label is set in, and how the row inside it is laid out. */
+@Composable
+private fun ButtonFace(
+    art: ImageBitmap, cap: Int, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, ink: Color,
+    padding: PaddingValues, content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .defaultMinSize(minHeight = 54.dp)
+            .threeSlice(art, cap, alpha = if (enabled) 1f else 0.35f)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(padding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides if (enabled) ink else ink.copy(alpha = 0.5f),
+            LocalTextStyle provides MaterialTheme.typography.labelLarge,
+        ) { content() }
+    }
+}
+
+/**
+ * The main button: the gold bar from the artwork. Named as Material's is, so a
+ * screen in this package that says `Button` gets this one.
  */
 @Composable
 fun Button(
@@ -116,41 +190,34 @@ fun Button(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
-) {
-    androidx.compose.material3.Button(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        shape = RoughShape(7, wobbleDp = 1.6f),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Ink.Gold, contentColor = Color(0xFF1A1200),
-            disabledContainerColor = Ink.Gold.copy(alpha = 0.28f), disabledContentColor = Color(0xFF1A1200).copy(alpha = 0.6f),
-        ),
-        border = BorderStroke(2.dp, Ink.Edge),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
-        content = content,
-    )
-}
+) = ButtonFace(
+    ImageBitmap.imageResource(R.drawable.ui_slab), cap = 120, onClick, modifier, enabled, Color(0xFF1A1200),
+    PaddingValues(horizontal = 26.dp, vertical = 15.dp), content,
+)
 
-/** The second button: ink, edged in gold. */
+/** The second button: the gold ring, with the ink showing through. */
 @Composable
 fun OutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
-) {
-    androidx.compose.material3.OutlinedButton(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        shape = RoughShape(7, wobbleDp = 1.6f),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Ink.Edge.copy(alpha = 0.55f), contentColor = Ink.Gold),
-        border = BorderStroke(1.5.dp, if (enabled) Ink.Gold else Ink.Gold.copy(alpha = 0.3f)),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp),
-        content = content,
-    )
-}
+) = ButtonFace(
+    ImageBitmap.imageResource(R.drawable.ui_oval), cap = 150, onClick, modifier, enabled, Ink.Gold,
+    PaddingValues(horizontal = 30.dp, vertical = 15.dp), content,
+)
+
+/** The one big action on a screen: a stroke of gold paint. */
+@Composable
+fun BrushButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) = ButtonFace(
+    ImageBitmap.imageResource(R.drawable.ui_brush), cap = 190, onClick, modifier, enabled, Color(0xFF1A1200),
+    PaddingValues(horizontal = 34.dp, vertical = 15.dp), content,
+)
 
 /** The mark. Its background is transparent, so it sits straight on the ink. */
 @Composable

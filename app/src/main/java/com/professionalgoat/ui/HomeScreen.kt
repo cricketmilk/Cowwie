@@ -290,13 +290,14 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                ShachikuLogo(72.dp)
+                ShachikuLogo(66.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = when (state.now.hour) { in 0..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" },
-                        fontSize = 30.sp,
+                        fontSize = 25.sp,
                         fontFamily = Hand,
+                        maxLines = 1,
                         color = calm,
                     )
                     Text(

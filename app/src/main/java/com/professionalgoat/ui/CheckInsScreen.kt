@@ -386,7 +386,7 @@ fun CheckInsScreen(
                             enabled = !sendingAll,
                             onClick = { sendAll() },
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        ) { Text(if (byManager) "✉ Send all trackers as one Excel workbook" else "✉ Send all departments as one Excel workbook") }
+                        ) { Text(if (byManager) "Send all trackers as one workbook" else "Send all departments as one workbook", maxLines = 1) }
                     }
                 }
                 groups.forEach { (heading, list) ->
@@ -430,7 +430,7 @@ fun CheckInsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(onClick = { showDetails = true }) { Text("Your details") }
-                Button(
+                BrushButton(
                     onClick = {
                         ReportActivity.open(
                             context,
@@ -441,7 +441,7 @@ fun CheckInsScreen(
                         )
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Leadership report") }
+                ) { Text("Leadership report", maxLines = 1) }
             }
         }
     }
@@ -683,7 +683,7 @@ private fun GroupHeader(heading: String, tally: Tally, goesTo: String?, onGoesTo
                 )
             }
         }
-        if (onSend != null) OutlinedButton(onClick = onSend) { Text("✉ Send tracker") }
+        if (onSend != null) OutlinedButton(onClick = onSend) { Text("Send tracker", maxLines = 1) }
     }
 }
 
