@@ -73,6 +73,7 @@ import com.professionalgoat.checkins.ReportPdf
 import com.professionalgoat.checkins.Sender
 import com.professionalgoat.checkins.Status
 import com.professionalgoat.checkins.Tally
+import com.professionalgoat.checkins.TrackerWorkbook
 import com.professionalgoat.data.HireRepository
 import com.professionalgoat.data.Settings
 import kotlinx.coroutines.Dispatchers
@@ -197,8 +198,8 @@ fun CheckInsScreen(
     }
 
     /**
-     * Every manager's tracker as a PDF and every email, in one message to the
-     * work inbox. The PDFs are made one after another, then the mail app opens.
+     * One tap: every department's tracker as a tab in a single Excel workbook,
+     * drafted to the work inbox with each department's message underneath.
      */
     fun sendAll() {
         if (sendingAll || !haveWorkEmail()) return
@@ -207,25 +208,16 @@ fun CheckInsScreen(
             .filter { (_, list) -> if (byManager) list.first().manager.isNotBlank() else true }
             .map { teamFor(it.first, all) }
         if (teams.isEmpty()) { toast("No hire has a manager listed yet."); return }
-        sendingAll = true
-        val files = mutableListOf<java.io.File>()
-        fun step(i: Int) {
-            if (i == teams.size) {
-                sendingAll = false
-                val draft = CheckInReport.batchEmail(teams, files.map { it.name }, today, sender(), settings.workEmail)
-                sendEmail(context, draft, files, if (files.all { it.extension == "pdf" }) "application/pdf" else "*/*")
-                return
-            }
-            val team = teams[i]
-            val html = CheckInReport.teamHtml(team, today, sender())
-            val base = "New Hire Check-in Tracker - ${team.heading} - $today"
-            ReportPdf.render(context, html, ReportActivity.reportFile(context, base, "pdf")) { pdf ->
-                // No PDF: the page itself, so this manager is not left out.
-                files += pdf?.takeIf { it.length() > 0 } ?: ReportActivity.reportFile(context, base, "html").also { it.writeText(html) }
-                step(i + 1)
-            }
+        // Built from the roster as it stands now: whatever has been marked received since the last send shows as received.
+        try {
+            val built = TrackerWorkbook.build(teams, today, sender())
+            val file = ReportActivity.reportFile(context, "New Hire Check-in Trackers - $today", "xlsx")
+            file.writeBytes(built.bytes)
+            val draft = CheckInReport.batchEmail(teams, file.name, built.tabs, today, sender(), settings.workEmail)
+            sendEmail(context, draft, listOf(file), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        } catch (_: Exception) {
+            toast("Couldn't build the workbook.")
         }
-        step(0)
     }
 
     val tally = Tally.of(hires, today)
@@ -360,7 +352,7 @@ fun CheckInsScreen(
                             enabled = !sendingAll,
                             onClick = { sendAll() },
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        ) { Text(if (sendingAll) "Preparing trackers…" else if (byManager) "✉ Send every manager's tracker to my work email" else "✉ Send every department's tracker to my work email") }
+                        ) { Text(if (byManager) "✉ Send all trackers as one Excel workbook" else "✉ Send all departments as one Excel workbook") }
                     }
                 }
                 groups.forEach { (heading, list) ->

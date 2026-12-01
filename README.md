@@ -106,9 +106,15 @@ Dashboard → **📋 Check-ins**.
   and the tracker as a PDF already in place. The email is written for where
   their team stands: a nudge listing what is past due, a heads-up for what is
   coming due, or a thank-you when everything is in.
-- **Every department at once.** *Send every department's tracker to my work email*
-  drafts one message carrying every tracker PDF and every manager's email,
-  each block headed with who it goes to, its subject and which file to attach.
+- **Every department at once, as one Excel workbook.** *Send all departments
+  as one Excel workbook* drafts a single message to your work email with one
+  `.xlsx` attached: a Summary tab, then a tab per department. Each tab lists
+  every check-in with a Due column (red past due, gold due soon, green in) and
+  a Received column that shows the date a form came in or is an empty box for
+  the manager to fill. Rehires and terminated staff are marked. The workbook
+  is built from the roster at that moment, so anything marked received since
+  the last send shows as received in the next. Under the attachment, each
+  department's message is laid out with who it goes to and which tab is theirs.
 - **For leadership.** *Leadership report*: completion of items due to date,
   past due and coming due, broken down by department, manager and milestone,
   with the past-due and next-30-days lists. Email it to work with a cover
@@ -156,6 +162,8 @@ app/src/main/java/com/professionalgoat/
 │   ├── ListSource.kt            # a picked or shared file → text for HireImport
 │   ├── Drop.kt                  # the paste page's link format and cipher (unit-tested)
 │   ├── DropClient.kt            # pairing with, and collecting from, the Goat Drop plugin
+│   ├── XlsxWriter.kt            # writes a formatted multi-tab .xlsx with no library (unit-tested)
+│   ├── TrackerWorkbook.kt       # the bulk send: a Summary tab and a tab per department (unit-tested)
 │   ├── CheckInReport.kt         # manager tracker, leadership report, drafted email (unit-tested)
 │   └── ReportPdf.kt             # a report page → paginated US Letter PDF
 ├── data/
