@@ -8,6 +8,16 @@
     <!-- usesCleartextTraffic: the desk (Ifreglen) is a plain-HTTP server on the
          LAN, reached by IP; there is no certificate to pin and Android blocks
          cleartext by default from API 28. The only credential is the bearer. -->
+    <!-- Which mail apps are installed: asked so a tracker can be handed
+         straight to one, with its attachment, instead of to every app that
+         takes a file. Android 11+ hides other apps unless this is declared. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
+        </intent>
+    </queries>
+
     <!-- allowBackup: the roster and follow-ups ride along with the phone's own
          backup (Google One / device transfer) and come back on a reinstall or
          a new phone. Backup.kt keeps a second copy in Documents/Shachiku. -->

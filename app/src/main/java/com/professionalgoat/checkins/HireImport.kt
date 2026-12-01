@@ -22,7 +22,14 @@ data class ParsedHire(
     val terminated: LocalDate? = null,
 )
 
-data class ImportResult(val hires: List<ParsedHire>, val skipped: List<String>)
+data class ImportResult(
+    val hires: List<ParsedHire>,
+    val skipped: List<String>,
+    /** The header row found in the text, when it had one: worth remembering for a later paste without it. */
+    val header: List<String>? = null,
+    /** The text had no header row, and these column names were assumed for it. */
+    val assumedHeader: List<String>? = null,
+)
 
 /**
  * Turns whatever a new-hire list looks like into hires: rows copied out of
@@ -39,7 +46,17 @@ data class ImportResult(val hires: List<ParsedHire>, val skipped: List<String>)
  */
 object HireImport {
 
-    fun parse(text: String, today: LocalDate): ImportResult {
+    /** The payroll export's columns, in its order: what a paste without a header row is first tried as. */
+    val PAYROLL_HEADER = listOf("Name - Last", "Name - First", "Department Desc", "Hire Date", "New Hire Date", "Termination Date")
+
+    /**
+     * [remembered] is the header row of the last list that had one. Rows are
+     * usually copied out of the same sheet without their header, and without
+     * it "Okafor, Dana, ICU" cannot be told from "name, department, manager":
+     * so a headerless paste is read with the remembered columns, or the
+     * payroll export's, when its rows fit them.
+     */
+    fun parse(text: String, today: LocalDate, remembered: List<String>? = null): ImportResult {
         val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
             .map { it.trimEnd() }.filter { it.isNotBlank() }
         if (lines.isEmpty()) return ImportResult(emptyList(), emptyList())
@@ -47,13 +64,19 @@ object HireImport {
         val delim = detectDelimiter(lines)
         val rows = lines.map { split(it, delim) }
 
-        val header = rows.first().takeIf { isHeader(it, today) }?.let { mapHeader(it) }
-        val body = if (header != null) rows.drop(1) else rows
+        val found = rows.first().takeIf { isHeader(it, today) }
+        val assumed = if (found != null) null else when {
+            remembered != null && fits(remembered, rows, today, strict = false) -> remembered
+            fits(PAYROLL_HEADER, rows, today, strict = true) -> PAYROLL_HEADER
+            else -> null
+        }
+        val header = (found ?: assumed)?.let { mapHeader(it) }
+        val body = if (found != null) rows.drop(1) else rows
 
         val hires = mutableListOf<ParsedHire>()
         val skipped = mutableListOf<String>()
         body.forEachIndexed { i, cells ->
-            val raw = lines[i + if (header != null) 1 else 0].trim()
+            val raw = lines[i + if (found != null) 1 else 0].trim()
             if (cells.all { it.isBlank() }) return@forEachIndexed
             val hire = if (header != null) fromHeader(cells, header, today) else infer(cells, today)
             when {
@@ -62,7 +85,40 @@ object HireImport {
                 else -> hires += hire
             }
         }
-        return ImportResult(shareManagerEmails(hires), skipped)
+        return ImportResult(shareManagerEmails(hires), skipped, header = found, assumedHeader = assumed)
+    }
+
+    /**
+     * Whether rows with no header of their own look like they belong under
+     * [header]: in most rows the name columns hold text, a date column holds a
+     * date, and there are no more cells than columns. [strict] is for a layout
+     * nobody has confirmed (the payroll default): there the first two columns
+     * must also read as a surname and a given name, single words, so a list of
+     * "full name, department, manager, date" is not mistaken for it.
+     */
+    private fun fits(header: List<String>, rows: List<List<String>>, today: LocalDate, strict: Boolean): Boolean {
+        val cols = mapHeader(header)
+        val names = listOfNotNull(cols[Col.NAME], cols[Col.LAST], cols[Col.FIRST])
+        val dates = listOfNotNull(cols[Col.START], cols[Col.REHIRE])
+        if (names.isEmpty() || dates.isEmpty()) return false
+        val real = rows.filter { r -> r.any { it.isNotBlank() } }
+        if (real.isEmpty()) return false
+        fun ok(r: List<String>): Boolean {
+            if (r.size > header.size) return false
+            if (names.any { r.getOrNull(it).isNullOrBlank() || parseDate(r[it], today) != null }) return false
+            if (dates.none { i -> r.getOrNull(i)?.let { parseDate(it, today) } != null }) return false
+            // A date where a text column should be means the columns are in some other order.
+            if (listOfNotNull(cols[Col.DEPARTMENT], cols[Col.MANAGER]).any { i -> r.getOrNull(i)?.let { parseDate(it, today) } != null }) return false
+            return true
+        }
+        if (real.count { ok(it) } < real.size * 0.8) return false
+        if (strict) {
+            val last = cols[Col.LAST]; val first = cols[Col.FIRST]
+            if (last == null || first == null) return false
+            // Mostly one-word surnames: "Okafor", not "Dana Okafor".
+            if (real.count { r -> r.getOrNull(last)?.trim()?.contains(' ') == false } < real.size * 0.6) return false
+        }
+        return true
     }
 
     // ------------------------------------------------------------- splitting

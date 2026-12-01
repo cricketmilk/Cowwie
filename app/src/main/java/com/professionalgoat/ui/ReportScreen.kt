@@ -167,46 +167,77 @@ fun ReportScreen(
 private fun uriFor(context: Context, file: File): Uri =
     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
-/**
- * Opens the mail app with everything filled in: addressed to your work inbox,
- * with one attachment or several. Nothing is sent until you press send there.
- */
-fun sendEmail(context: Context, email: EmailDraft, files: List<File>, mime: String) {
-    try {
-        val uris = ArrayList(files.map { uriFor(context, it) })
-        val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
-            type = mime
+/** The share intent for [files], with read access to each granted to whoever receives it. */
+private fun sendIntent(context: Context, email: EmailDraft?, title: String, files: List<File>, mime: String): Pair<Intent, ArrayList<Uri>> {
+    val uris = ArrayList(files.map { uriFor(context, it) })
+    val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
+        type = mime
+        if (email != null) {
             if (email.to.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(email.to))
             putExtra(Intent.EXTRA_SUBJECT, email.subject)
             putExtra(Intent.EXTRA_TEXT, email.body)
-            if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0]) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            // Every attachment rides in the clip so the mail app is granted each one.
-            clipData = ClipData.newRawUri(files[0].name, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } else {
+            putExtra(Intent.EXTRA_SUBJECT, title)
         }
-        try {
-            // Only mail apps, not every app that can take a file.
-            context.startActivity(Intent(send).apply { selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) })
-        } catch (_: ActivityNotFoundException) {
-            context.startActivity(Intent.createChooser(send, "Send with"))
+        if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0]) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        // Every attachment rides in the clip so the receiving app is granted each one.
+        clipData = ClipData.newRawUri(files[0].name, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    return send to uris
+}
+
+/**
+ * Opens a mail app with everything filled in: addressed to your work inbox,
+ * with one attachment or several. Nothing is sent until you press send there.
+ *
+ * The message goes to each mail app's own "send a file" screen, addressed by
+ * package. (Narrowing a share to mail apps with a `mailto:` selector, the
+ * usual trick, delivers it to the app's "write to this address" screen
+ * instead, and some mail apps drop the attachment there.) Read access to the
+ * files is also granted to each mail app outright, not only through the
+ * intent, since not every app takes it from there.
+ */
+fun sendEmail(context: Context, email: EmailDraft, files: List<File>, mime: String) {
+    try {
+        val (send, uris) = sendIntent(context, email, email.subject, files, mime)
+        val pm = context.packageManager
+        val mailApps = pm.queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
+            .map { it.activityInfo.packageName }.distinct()
+        val targeted = mailApps.mapNotNull { pkg ->
+            // A mail app that does not list this file type still takes "any file".
+            listOf(mime, "*/*").firstNotNullOfOrNull { type ->
+                Intent(send).setType(type).setPackage(pkg).takeIf { it.resolveActivity(pm) != null }
+            }
         }
+        for (pkg in mailApps) for (uri in uris) {
+            try { context.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+        }
+        val launch = when {
+            targeted.size == 1 -> targeted[0]
+            targeted.size > 1 -> Intent.createChooser(targeted[0], "Send with")
+                .putExtra(Intent.EXTRA_INITIAL_INTENTS, targeted.drop(1).toTypedArray())
+            // No mail app answered: the ordinary share sheet, which lists everything that takes a file.
+            else -> Intent.createChooser(send, "Send with")
+        }
+        launch.clipData = send.clipData
+        launch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(launch)
     } catch (_: Exception) {
         Toast.makeText(context, "Couldn't open a mail app", Toast.LENGTH_SHORT).show()
     }
 }
 
-private fun shareFile(context: Context, title: String, file: File, mime: String) {
+/** The ordinary share sheet for [files]: any app that takes a file, mail included, or Save to Drive / Files. */
+fun shareFiles(context: Context, title: String, files: List<File>, mime: String, email: EmailDraft? = null) {
     try {
-        val uri = uriFor(context, file)
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = mime
-            putExtra(Intent.EXTRA_SUBJECT, title)
-            putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newRawUri(file.name, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(Intent.createChooser(send, "Share $title"))
+        val (send, _) = sendIntent(context, email, title, files, mime)
+        context.startActivity(
+            Intent.createChooser(send, "Share $title").apply { clipData = send.clipData; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) },
+        )
     } catch (_: Exception) {
-        Toast.makeText(context, "Couldn't share this report", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Couldn't share this file", Toast.LENGTH_SHORT).show()
     }
 }
+
+private fun shareFile(context: Context, title: String, file: File, mime: String) = shareFiles(context, title, listOf(file), mime)

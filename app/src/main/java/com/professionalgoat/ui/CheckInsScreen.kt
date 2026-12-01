@@ -128,6 +128,9 @@ fun CheckInsScreen(
     var sendAfterContact by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     var sendingAll by remember { mutableStateOf(false) }
+    // The bulk workbook, built and waiting to be sent one way or the other.
+    var workbookReady by remember { mutableStateOf<Pair<java.io.File, com.professionalgoat.checkins.EmailDraft>?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
     // The paste page: what it sent that has not been looked at yet, and its setup sheet.
     var received by remember { mutableStateOf(settings.dropPending) }
     var reviewingReceived by remember { mutableStateOf(false) }
@@ -242,7 +245,7 @@ fun CheckInsScreen(
             val file = ReportActivity.reportFile(context, "New Hire Check-in Trackers - $today", "xlsx")
             file.writeBytes(built.bytes)
             val draft = CheckInReport.batchEmail(teams, file.name, built.tabs, today, sender(), settings.workEmail)
-            sendEmail(context, draft, listOf(file), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            workbookReady = file to draft
         } catch (_: Exception) {
             toast("Couldn't build the workbook.")
         }
@@ -285,7 +288,7 @@ fun CheckInsScreen(
         }
 
         if (received.isNotBlank()) {
-            val found = remember(received) { HireImport.parse(received, today).hires.size }
+            val found = remember(received) { HireImport.parse(received, today, settings.hireHeader).hires.size }
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier
@@ -452,6 +455,8 @@ fun CheckInsScreen(
             today = today,
             onOpenFile = { pickFile.launch(listMimeTypes) },
             onDismiss = { importText = null; reviewingReceived = false },
+            remembered = settings.hireHeader,
+            onHeader = { settings.hireHeader = it },
             onAdd = { parsed, markPast ->
                 val added = repo.addAll(parsed, markPast, today)
                 refresh()
@@ -465,6 +470,29 @@ fun CheckInsScreen(
 
     if (showDrop) {
         DropDialog(settings = settings, onDismiss = { showDrop = false })
+    }
+
+    workbookReady?.let { (file, draft) ->
+        val xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        AlertDialog(
+            onDismissRequest = { workbookReady = null },
+            title = { Text("Workbook ready") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(file.name, fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                    Text("Email it to your work address with each department's message written out. Check the attachment is there before you send.", fontSize = 14.sp)
+                    Button(onClick = { sendEmail(context, draft, listOf(file), xlsx); workbookReady = null }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Email to work")
+                    }
+                    Text("If your mail app drops the attachment, share the file instead and pick your mail app, or save it to Drive or Files.", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                    OutlinedButton(onClick = { shareFiles(context, "check-in trackers", listOf(file), xlsx, draft); workbookReady = null }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Share the file…")
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { workbookReady = null }) { Text("Close") } },
+        )
     }
 
     editing?.let { hire ->
@@ -595,6 +623,17 @@ fun CheckInsScreen(
                     Row {
                         TextButton(onClick = { shareBackup() }) { Text("Send a copy") }
                         TextButton(onClick = { pickBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("Restore") }
+                    }
+                    if (hires.isNotEmpty()) {
+                        TextButton(onClick = {
+                            if (confirmClear) {
+                                hires.forEach { repo.delete(it.id) }
+                                refresh(); confirmClear = false; showDetails = false
+                                toast("List cleared. Today's earlier version is kept in the app's snapshots.")
+                            } else confirmClear = true
+                        }) {
+                            Text(if (confirmClear) "Tap again to remove all ${hires.size} from the list" else "Clear the whole list", color = MaterialTheme.colorScheme.error)
+                        }
                     }
                     if (finished > 0) {
                         Spacer(Modifier.height(8.dp))
@@ -792,12 +831,14 @@ private fun ImportDialog(
     today: LocalDate,
     onOpenFile: () -> Unit,
     onDismiss: () -> Unit,
+    remembered: List<String>?,
+    onHeader: (List<String>) -> Unit,
     onAdd: (List<ParsedHire>, Boolean) -> Unit,
 ) {
     var text by remember(initial) { mutableStateOf(initial) }
     var markPast by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    val result = remember(text) { HireImport.parse(text, today) }
+    val result = remember(text) { HireImport.parse(text, today, remembered) }
     val anyPast = result.hires.any { Milestone.D30.dueOn(it.start).isBefore(today) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -866,6 +907,13 @@ private fun ImportDialog(
                     }
                 }
             }
+            result.assumedHeader?.let { assumed ->
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "No header row, so the columns were read in this order: ${assumed.joinToString(", ")}. If the names above look wrong, copy the header row along with the rows.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+                )
+            }
             if (result.skipped.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -894,7 +942,7 @@ private fun ImportDialog(
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
                 Button(
                     enabled = result.hires.isNotEmpty(),
-                    onClick = { onAdd(result.hires, markPast) },
+                    onClick = { result.header?.let(onHeader); onAdd(result.hires, markPast) },
                     modifier = Modifier.weight(1.4f),
                 ) { Text(if (result.hires.isEmpty()) "Add" else "Add ${result.hires.size}") }
             }
