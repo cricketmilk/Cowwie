@@ -17,6 +17,8 @@ import java.time.LocalDate
  *   them) under `backups/`.
  * - A file that will not parse is never overwritten and never read as "empty":
  *   it is moved aside as `.corrupt-…` and the newest good copy is used instead.
+ * - What is written is sealed with the phone's own key ([Vault]), so the files
+ *   and their snapshots are unreadable off this phone.
  */
 class SafeFile(
     private val file: File,
@@ -39,7 +41,7 @@ class SafeFile(
     fun <T> load(parse: (String) -> T): T? {
         if (file.exists()) {
             try {
-                return parse(file.readText())
+                return parse(Vault.open(file.readText()))
             } catch (_: Exception) {
                 // Keep the evidence, and keep it out of the way of the next write.
                 file.renameTo(File(file.parentFile, "${file.name}.corrupt-${System.currentTimeMillis()}"))
@@ -50,8 +52,8 @@ class SafeFile(
             if (!candidate.exists()) continue
             try {
                 val text = candidate.readText()
-                val value = parse(text)
-                commit(text)
+                val value = parse(Vault.open(text))
+                commit(text) // as it was stored: sealed stays sealed
                 return value
             } catch (_: Exception) {
             }
@@ -68,10 +70,17 @@ class SafeFile(
                 file.copyTo(prev, overwrite = true)
                 snapshots().drop(keepDays).forEach { it.delete() }
             }
+            // Copies kept from before there was a key are sealed too: nothing is left lying in the clear.
+            for (old in listOf(prev) + snapshots()) {
+                if (!old.exists()) continue
+                val text = old.readText()
+                if (!Vault.isSealed(text)) Vault.seal(text).takeIf { it != text }?.let { old.writeText(it) }
+            }
         } catch (_: Exception) {
             // A backup that cannot be made must not stop the save itself.
         }
-        commit(text)
+        // Sealed with the phone's own key (see Vault); plain only when the phone has none.
+        commit(Vault.seal(text))
     }
 
     /** Temp file, forced to disk, renamed into place. */
@@ -87,6 +96,6 @@ class SafeFile(
         }
     }
 
-    /** The raw text, for a backup; null when there is none or it is unreadable. */
-    fun raw(): String? = try { if (file.exists()) file.readText() else null } catch (_: Exception) { null }
+    /** What the file holds, opened, for a backup; null when there is none or it cannot be read. */
+    fun raw(): String? = try { if (file.exists()) Vault.open(file.readText()) else null } catch (_: Exception) { null }
 }

@@ -18,11 +18,16 @@ import java.util.concurrent.Executors
  * So after every change the roster, the follow-ups, who gets each list and
  * your details are also written to `Documents/Shachiku/shachiku-backup.json`
  * on the phone's shared storage, which uninstalling does not touch. *Restore
- * from a backup* reads such a file back.
+ * from a backup* reads such a file back. (The app's own files are sealed with
+ * a key that never leaves this phone, so this file is the only copy that can
+ * be taken to another one.)
  *
- * The file holds personnel data in the clear, on the phone only. It does not
- * hold the paste page's key, the desk pairing or the API key: those are
- * re-made by pairing again.
+ * The file is sealed with a key made from a passphrase the user chooses
+ * ([Vault]), so it is unreadable to anything else on the phone and to anyone
+ * the file reaches. Until a passphrase is set, no backup is written outside
+ * the app at all: personnel data is not left in the clear. A forgotten
+ * passphrase cannot be recovered. The backup does not hold the paste page's
+ * key, the desk pairing or the API key: those are re-made by pairing again.
  */
 object Backup {
 
@@ -31,6 +36,30 @@ object Backup {
     private const val MARK = "shachiku"
 
     class Restored(val hires: Int, val followUps: Int)
+
+    /** The backup is sealed and needs its passphrase before it can be restored. */
+    class NeedsPassphrase : Exception("That backup is sealed. Enter its passphrase.")
+
+    /** True for a backup file sealed with a passphrase. */
+    fun isSealed(text: String): Boolean = try { JSONObject(text).optInt("sealed") == 1 } catch (_: Exception) { false }
+
+    /** True once a backup passphrase has been set on this phone. */
+    fun protected(context: Context): Boolean = Settings(context).let { it.backupKey != null && it.backupSalt != null }
+
+    /** Sets (or changes) the backup passphrase, and writes a backup sealed with it. Slow: call off the main thread. */
+    fun setPassphrase(context: Context, passphrase: String) {
+        val salt = Vault.newSalt()
+        Settings(context).setBackupKey(Vault.backupKey(passphrase, salt), salt)
+        try { writeOutside(context.applicationContext) } catch (_: Exception) { }
+    }
+
+    /** The backup as it leaves the app: sealed. Null until a passphrase has been set. */
+    fun sealedBundle(context: Context): String? {
+        val settings = Settings(context)
+        val key = settings.backupKey ?: return null
+        val salt = settings.backupSalt ?: return null
+        return Vault.sealBackup(bundle(context), key, salt)
+    }
 
     private val worker = Executors.newSingleThreadExecutor()
 
@@ -57,12 +86,23 @@ object Backup {
         (file(context, "hires.json").raw()?.length ?: 0) > 2 || (file(context, "tasks.json").raw()?.length ?: 0) > 2
 
     /**
-     * Replaces what is on the phone with [text], a backup made by [bundle].
+     * Replaces what is on the phone with [text], a backup file. A sealed
+     * backup needs its [passphrase] ([NeedsPassphrase] when it is missing).
      * What was there is kept as that day's snapshot by [SafeFile]. Throws
-     * with a sentence fit to show when [text] is not one of our backups.
+     * with a sentence fit to show when [text] is not one of our backups or
+     * the passphrase is wrong.
      */
-    fun restore(context: Context, text: String): Restored {
-        val o = try { JSONObject(text) } catch (_: Exception) { throw IllegalArgumentException("That file isn't a Shachiku backup.") }
+    fun restore(context: Context, text: String, passphrase: String? = null): Restored {
+        val outer = try { JSONObject(text) } catch (_: Exception) { throw IllegalArgumentException("That file isn't a Shachiku backup.") }
+        val plain = if (outer.optInt("sealed") == 1) {
+            if (passphrase.isNullOrEmpty()) throw NeedsPassphrase()
+            try {
+                Vault.openBackup(outer.getString("salt"), outer.getString("iv"), outer.getString("ct"), outer.optInt("rounds", Vault.BACKUP_ROUNDS), passphrase)
+            } catch (_: Exception) {
+                throw IllegalArgumentException("That passphrase doesn't open this backup.")
+            }
+        } else text
+        val o = try { JSONObject(plain) } catch (_: Exception) { throw IllegalArgumentException("That file isn't a Shachiku backup.") }
         if (o.optString("app") != MARK || !o.has("hires")) throw IllegalArgumentException("That file isn't a Shachiku backup.")
         val hires = o.optJSONArray("hires") ?: JSONArray()
         val tasks = o.optJSONArray("tasks") ?: JSONArray()
@@ -92,6 +132,8 @@ object Backup {
      */
     private fun writeOutside(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !hasData(context)) return
+        // Sealed, or not written at all: see the note at the top.
+        val sealed = sealedBundle(context) ?: return
         val resolver = context.contentResolver
         val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val folder = "${Environment.DIRECTORY_DOCUMENTS}/$FOLDER/"
@@ -105,6 +147,6 @@ object Backup {
             put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
         }) ?: return
-        resolver.openOutputStream(uri, "wt")?.use { it.write(bundle(context).toByteArray(Charsets.UTF_8)) }
+        resolver.openOutputStream(uri, "wt")?.use { it.write(sealed.toByteArray(Charsets.UTF_8)) }
     }
 }
