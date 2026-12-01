@@ -18,6 +18,22 @@ without the site (or anyone else) being able to read it.
    it and shows the usual "Add new hires" preview. The site deletes it as it is
    handed over.
 
+## What the page looks like
+
+No words. A goat stands before a turning ring of stars; under it is a line to
+type the passphrase on. Press Enter, or click the goat. The ring widens into a
+void and what you paste shows inside it; a gold star at its foot counts the
+rows, and clicking it (or Ctrl+Enter) sends them, which pulls them into the
+middle. The ring flashes red when a passphrase is wrong or a send fails, and
+green when one lands. The small star beside the passphrase line is "remember
+on this computer"; once lit, a star in the top corner forgets it again.
+
+For tools that cannot see: every control has a label for screen readers, and
+`<body data-state>` is one of `locked`, `checking`, `denied`, `open`,
+`sending`, `sent`, `failed`, `gone`. The page is `page.html`, filled in by
+`goat-drop.php`; the logo is sent inside it, so it still loads nothing from
+anywhere.
+
 ## The passphrase door
 
 The link is long because it carries the key. If you would rather type than

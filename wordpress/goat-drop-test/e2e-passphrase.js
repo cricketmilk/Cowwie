@@ -28,30 +28,35 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   const wire = []; page.on('request', r => wire.push(r.method() + ' ' + r.url() + ' ' + (r.postData() || '')));
 
   let res = await fetch(`${SITE}/?d=${door.slice(0, -1)}${door.endsWith('x') ? 'y' : 'x'}`);
-  ok('a wrong door gets the ordinary site, not the page', !(await res.text()).includes('<title>Drop</title>'));
+  ok('a wrong door gets the ordinary site, not the page', !(await res.text()).includes('id="swirl"'));
 
+  const state = () => page.evaluate(() => document.body.dataset.state);
+  const until = (s, ms) => page.waitForFunction(x => document.body.dataset.state === x, s, { timeout: ms || 30000 }).catch(() => {});
   await page.goto(`${SITE}/?d=${door}`);
-  ok('the door asks for the passphrase and shows no paste box', await page.isVisible('#unlock') && !(await page.isVisible('#app')));
+  ok('the door is shut: a passphrase line and no way to paste', (await state()) === 'locked' && await page.isVisible('#pass') && (await page.evaluate(() => getComputedStyle(document.getElementById('t')).pointerEvents)) === 'none');
+  ok('the page shows no words at all', (await page.evaluate(() => document.body.innerText.trim())) === '');
   await page.screenshot({ path: shots + '/drop-door.png' });
 
   await page.fill('#pass', 'wrong words entirely not the phrase');
-  await page.click('#open');
-  await page.waitForFunction(() => /not right|Too many/.test(document.getElementById('ustatus').textContent), null, { timeout: 30000 });
-  ok('a wrong passphrase is told so, and gets no further', (await page.textContent('#ustatus')).includes('not right') && !(await page.isVisible('#app')), await page.textContent('#ustatus'));
+  await page.keyboard.press('Enter');
+  await until('denied');
+  ok('a wrong passphrase is refused, and gets no further', (await state()) === 'denied' && (await page.evaluate(() => document.body.dataset.status)) === '404', await state());
+  await until('locked', 5000);
 
   // Typed sloppily: capitals, doubled spaces, a hyphen. Still the same passphrase.
   const sloppy = passphrase.split(' ').map((w, i) => i === 0 ? w.toUpperCase() : w).join('  ').replace('  ', '-');
   await page.fill('#pass', sloppy);
-  await page.check('#keep');
-  await page.click('#open');
-  await page.waitForSelector('#app:not([hidden])', { timeout: 30000 });
-  ok('the phone\'s passphrase opens the paste box', await page.isVisible('#app') && !(await page.isVisible('#unlock')));
+  await page.click('#keep');
+  ok('the star lights when asked to remember', (await page.getAttribute('#keep', 'aria-pressed')) === 'true');
+  await page.click('#open', { position: { x: 300, y: 250 } }); // the goat itself is the way in
+  await until('open');
+  ok('the phone\'s passphrase opens the void', (await state()) === 'open', await state());
 
   await page.evaluate(t => navigator.clipboard.writeText(t), sheet);
   await page.focus('#t'); await page.keyboard.press('Control+V');
   await page.click('#send');
-  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Sent'), null, { timeout: 8000 }).catch(() => {});
-  ok('the page says sent', (await page.textContent('#status')).startsWith('Sent 3 rows'), await page.textContent('#status'));
+  await until('sent', 8000);
+  ok('the page shows it sent', (await state()) === 'sent' && (await page.evaluate(() => document.body.dataset.sent)) === '3', await state());
 
   const sent = wire.join('\n');
   ok('the passphrase never left the browser', !sent.includes(passphrase) && !sent.includes(encodeURIComponent(passphrase)));
@@ -64,13 +69,13 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
 
   // Remembered: next visit goes straight to the paste box, no typing.
   await page.goto(`${SITE}/?d=${door}`);
-  await page.waitForSelector('#app:not([hidden])', { timeout: 8000 }).catch(() => {});
-  ok('"Remember on this computer" skips the passphrase next time', await page.isVisible('#app') && await page.isVisible('#forget'));
+  await until('open', 8000);
+  ok('remembering skips the passphrase next time', (await state()) === 'open' && await page.isVisible('#forget'));
   const stored = await page.evaluate(() => localStorage.getItem('goat-drop'));
   ok('what is remembered is not the passphrase itself', stored && !passphrase.split(' ').some(w => stored.includes(' ' + w)) && stored === channel + '.' + key, stored);
   await page.click('#forget');
-  await page.waitForSelector('#unlock:not([hidden])', { timeout: 8000 }).catch(() => {});
-  ok('"Forget this computer" brings the passphrase prompt back', await page.isVisible('#unlock') && (await page.evaluate(() => localStorage.getItem('goat-drop'))) === null);
+  await until('locked', 8000);
+  ok('the forget star shuts it again', (await state()) === 'locked' && (await page.evaluate(() => localStorage.getItem('goat-drop'))) === null);
 
   await browser.close();
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');

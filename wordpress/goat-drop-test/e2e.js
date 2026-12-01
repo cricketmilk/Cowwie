@@ -30,11 +30,11 @@ function decrypt(key, channel, iv, ct) { const c = Buffer.from(ct, 'base64url');
   // --- the page
   let res = await fetch(`${SITE}/?goat-drop=${slug}`);
   const html = await res.text();
-  ok('the page is served at the secret address', res.status === 200 && html.includes('<title>Drop</title>'));
+  ok('the page is served at the secret address', res.status === 200 && html.includes('id="swirl"'));
   ok('with no-store, noindex and a strict CSP', /no-store/.test(res.headers.get('cache-control')) && /noindex/.test(res.headers.get('x-robots-tag')) && /default-src 'none'/.test(res.headers.get('content-security-policy')), Object.fromEntries(res.headers));
   ok('the page loads nothing from anywhere else', !/(src|href)=["']https?:/.test(html));
   res = await fetch(`${SITE}/?goat-drop=${slug.slice(0, -1)}x`);
-  ok('a wrong slug gets the ordinary site, not the page', !(await res.text()).includes('<title>Drop</title>'));
+  ok('a wrong slug gets the ordinary site, not the page', !(await res.text()).includes('id="swirl"'));
   for (const u of ['/wp-sitemap.xml', '/wp-sitemap-posts-page-1.xml', '/robots.txt', '/']) {
     const t = await (await fetch(SITE + u)).text();
     ok(`the slug is not in ${u}`, !t.includes(slug));
@@ -46,15 +46,19 @@ function decrypt(key, channel, iv, ct) { const c = Buffer.from(ct, 'base64url');
   const page = await ctx.newPage();
   const errors = []; page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e)));
   const requests = []; page.on('request', r => requests.push(r.method() + ' ' + r.url() + ' ' + (r.postData() || '')));
+  const state = () => page.evaluate(() => document.body.dataset.state);
   await page.goto(`${SITE}/?goat-drop=${slug}#${channel}.${key}`);
-  ok('the send button starts disabled', await page.isDisabled('#send'));
+  await page.waitForFunction(() => document.body.dataset.state === 'open', null, { timeout: 8000 }).catch(() => {});
+  ok('the link opens the void without asking for anything', (await state()) === 'open', await state());
+  ok('the page shows no words at all', (await page.evaluate(() => document.body.innerText.trim())) === '');
+  ok('the send star starts disabled', await page.isDisabled('#send'));
   await page.evaluate(t => navigator.clipboard.writeText(t), sheet);
   await page.focus('#t'); await page.keyboard.press('Control+V');
-  ok('pasting shows the row count', (await page.textContent('#count')) === '4 rows', await page.textContent('#count'));
+  ok('pasting counts the rows', (await page.evaluate(() => document.body.dataset.rows)) === '4' && (await page.textContent('#count')) === '4', await page.textContent('#count'));
   await page.screenshot({ path: process.argv[3] + '/drop-page.png' });
   await page.click('#send');
-  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Sent'), null, { timeout: 8000 }).catch(() => {});
-  ok('the page says sent and empties itself', (await page.textContent('#status')).startsWith('Sent 4 rows') && (await page.inputValue('#t')) === '', await page.textContent('#status'));
+  await page.waitForFunction(() => document.body.dataset.state === 'sent', null, { timeout: 8000 }).catch(() => {});
+  ok('the page shows it sent and empties itself', (await state()) === 'sent' && (await page.evaluate(() => document.body.dataset.sent)) === '4' && (await page.inputValue('#t')) === '', await state());
   await page.screenshot({ path: process.argv[3] + '/drop-page-sent.png' });
   ok('no console or CSP errors', errors.length === 0, errors);
   const wire = requests.join('\n');
@@ -63,7 +67,7 @@ function decrypt(key, channel, iv, ct) { const c = Buffer.from(ct, 'base64url');
 
   // --- a page with no key shows nothing
   const bare = await ctx.newPage(); await bare.goto(`${SITE}/?goat-drop=${slug}`);
-  ok('without the key the page only asks for a passphrase: no paste box', await bare.isVisible('#unlock') && !(await bare.isVisible('#app')));
+  ok('without the key the page stays shut: only the passphrase line', (await bare.evaluate(() => document.body.dataset.state)) === 'locked' && (await bare.evaluate(() => getComputedStyle(document.getElementById('t')).pointerEvents)) === 'none');
 
   // --- what the site is holding
   const stored = execSync(`php -r 'define("WP_USE_THEMES",false); require "${process.argv[2]}/wordpress/wp-load.php"; echo json_encode(get_transient("goat_drop_q_${channel}"));'`).toString();

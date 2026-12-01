@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--ink:#0b0c17;--gold:#d9b25f;--ghost:#f5eedd;--red:#d40000;--jade:#7fd6a8;--d:min(40vh,62vw);--y:37%}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ink)}
+body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+[hidden]{display:none!important}
+button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:1px dashed rgba(217,178,95,.7);outline-offset:6px}
+#sky{position:fixed;inset:0;width:100%;height:100%}
+#stage{position:fixed;inset:0}
+/* The void. It is the ring behind the goat until the way is open; then it widens to take what is pasted. */
+#portal{position:absolute;left:50%;top:var(--y);width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;transition:width .9s cubic-bezier(.2,.8,.2,1),height .9s cubic-bezier(.2,.8,.2,1),top .9s cubic-bezier(.2,.8,.2,1)}
+#swirl{position:absolute;inset:-14%;width:128%;height:128%}
+#t{position:absolute;inset:16.5%;width:67%;height:67%;background:transparent;border:0;color:var(--ghost);font:inherit;resize:none;white-space:pre;overflow:auto;tab-size:11;caret-color:var(--gold);opacity:0;pointer-events:none;transition:opacity .6s .3s,transform .7s cubic-bezier(.6,0,.9,.4),filter .7s;scrollbar-width:thin;scrollbar-color:rgba(217,178,95,.4) transparent}
+#t:focus{outline:0}
+/* The goat stands before the ring, as in the mark; it steps up and aside when the void opens. */
+#open{position:absolute;left:50%;top:var(--y);width:calc(var(--d)*1.78);aspect-ratio:1;transform:translate(-54.2%,-42.8%);transition:top .9s cubic-bezier(.2,.8,.2,1),width .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1),filter .5s}
+#open img{width:100%;height:100%;display:block;pointer-events:none;user-select:none}
+#gate{position:absolute;left:50%;top:calc(var(--y) + var(--d)*1.1);transform:translateX(-50%);display:flex;align-items:center;gap:14px;transition:opacity .5s}
+#pass{width:min(440px,74vw);background:transparent;border:0;border-bottom:1px solid rgba(217,178,95,.55);color:var(--ghost);font:16px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;letter-spacing:.04em;caret-color:var(--gold);padding:6px 4px}
+#pass:focus{outline:0;border-bottom-color:var(--gold)}
+.star{width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.3;transition:opacity .3s,transform .3s,background .3s}
+.star:hover{opacity:.7}
+#keep[aria-pressed=true]{opacity:1;transform:rotate(45deg) scale(1.15)}
+#forget{position:absolute;right:26px;top:24px;opacity:.85}
+#send{position:absolute;left:50%;top:calc(var(--y) + var(--d)*.5);width:68px;height:68px;transform:translate(-50%,-50%) scale(0);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;display:grid;place-items:center}
+#send .star{width:68px;height:68px;opacity:1;position:absolute;animation:pulse 2.2s ease-in-out infinite}
+#count{position:relative;color:#1a1200;font:700 15px/1 ui-monospace,Menlo,Consolas,monospace}
+@keyframes pulse{50%{transform:scale(1.14) rotate(8deg)}}
+@keyframes shake{20%,60%{margin-left:-12px}40%,80%{margin-left:12px}}
+
+body[data-state=open],body[data-state=sending],body[data-state=sent],body[data-state=failed]{--d:min(74vh,88vw)}
+body[data-state=open] #portal,body[data-state=sending] #portal,body[data-state=sent] #portal,body[data-state=failed] #portal{top:52%}
+body[data-state=open] #open,body[data-state=sending] #open,body[data-state=sent] #open,body[data-state=failed] #open{top:0;width:150px;transform:translate(-50%,-6%);pointer-events:none}
+body[data-state=open] #gate,body[data-state=sending] #gate,body[data-state=sent] #gate,body[data-state=failed] #gate{opacity:0;pointer-events:none}
+body[data-state=open] #t,body[data-state=failed] #t{opacity:1;pointer-events:auto}
+body[data-state=open][data-rows]:not([data-rows="0"]) #send{transform:translate(-50%,-50%) scale(1)}
+body[data-state=open] #send,body[data-state=sending] #send,body[data-state=sent] #send,body[data-state=failed] #send{top:calc(52% + var(--d)*.5)}
+/* Sent: what was pasted falls into the middle and is gone. */
+body[data-state=sending] #t,body[data-state=sent] #t{opacity:0;transform:scale(.02) rotate(200deg);filter:blur(3px);transition:opacity .7s,transform .7s cubic-bezier(.6,0,.9,.4),filter .7s}
+body[data-state=denied] #stage,body[data-state=failed] #stage{animation:shake .45s}
+body[data-state=denied] #open,body[data-state=failed] #open{filter:drop-shadow(0 0 26px var(--red)) saturate(1.5)}
+body[data-state=checking] #open{filter:brightness(.7)}
+body[data-state=sent] #open{filter:drop-shadow(0 0 22px var(--jade))}
+body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body data-state="locked" data-rows="0">
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="stage">
+  <div id="portal">
+    <canvas id="swirl" aria-hidden="true"></canvas>
+    <textarea id="t" aria-label="Rows to send" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+  </div>
+  <button id="open" type="button" aria-label="Unlock"><img alt="" src="{{LOGO}}"></button>
+  <div id="gate">
+    <input id="pass" type="text" aria-label="Passphrase" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">
+    <button id="keep" class="star" type="button" aria-label="Remember on this computer" aria-pressed="false"></button>
+  </div>
+  <button id="send" type="button" aria-label="Send to phone" disabled><span class="star"></span><span id="count"></span></button>
+  <button id="forget" class="star" type="button" aria-label="Forget this computer" hidden></button>
+</div>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  var API = {{API}}, DOOR = {{DOOR}}, MAX = {{MAX}}, ROUNDS = 600000, STORE = 'goat-drop';
+  var el = function (id) { return document.getElementById(id); };
+  var body = document.body, pass = el('pass'), open = el('open'), keep = el('keep');
+  var t = el('t'), send = el('send'), count = el('count'), forget = el('forget');
+  var utf8 = new TextEncoder();
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The page says nothing in words. Its state is on <body>, for the styles and the stars to follow:
+  //   locked · checking · denied · open · sending · sent · failed · gone
+  function state(s) { body.dataset.state = s; }
+  function settle(s, back, ms) { state(s); setTimeout(function () { if (body.dataset.state === s) state(back); }, ms); }
+
+  function fromB64(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a;
+  }
+  function toB64(a) {
+    var s = ''; for (var i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function post(path, data) {
+    return fetch(API + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', cache: 'no-store',
+      referrerPolicy: 'no-referrer', body: JSON.stringify(data)
+    });
+  }
+
+  // ------------------------------------------------------------------ the sky and the void
+  var sky = el('sky'), swirl = el('swirl'), sc = sky.getContext('2d'), wc = swirl.getContext('2d');
+  var stars = [], motes = [], spin = 0, last = 0;
+  function sparkle(c, x, y, r, a, col) {
+    c.globalAlpha = a; c.fillStyle = col; c.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var ang = Math.PI * i / 4 - Math.PI / 2, rr = i % 2 ? r * 0.26 : r;
+      c[i ? 'lineTo' : 'moveTo'](x + rr * Math.cos(ang), y + rr * Math.sin(ang));
+    }
+    c.closePath(); c.fill();
+  }
+  function size() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    sky.width = innerWidth * dpr; sky.height = innerHeight * dpr;
+    var r = swirl.getBoundingClientRect();
+    swirl.width = Math.max(2, r.width * dpr); swirl.height = Math.max(2, r.height * dpr);
+    stars = [];
+    var n = Math.round(innerWidth * innerHeight / 9000);
+    for (var i = 0; i < n; i++) stars.push({ x: Math.random(), y: Math.random(), r: Math.random() < 0.12 ? 3 + Math.random() * 5 : 0.6 + Math.random() * 1.2, p: Math.random() * 6.3, s: 0.4 + Math.random() * 1.4, g: Math.random() < 0.7 });
+    if (!motes.length) for (var k = 0; k < 150; k++) motes.push({ a: Math.random() * 6.283, d: Math.random(), w: 0.4 + Math.random() * 1.6, g: Math.random() });
+  }
+  function frame(now) {
+    var dt = Math.min(50, now - last || 16) / 1000; last = now;
+    var st = body.dataset.state, dpr = sky.width / innerWidth;
+    // How hard the void pulls: idle when shut, steady when open, a rush when something is going in.
+    var pull = st === 'sending' ? 5 : st === 'checking' ? 2.6 : st === 'sent' ? 1.6 : st === 'locked' || st === 'gone' ? 0.55 : 1;
+    var hue = st === 'denied' || st === 'failed' ? '212,0,0' : st === 'sent' ? '127,214,168' : '217,178,95';
+    spin += dt * pull * 0.5;
+
+    sc.clearRect(0, 0, sky.width, sky.height);
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i], tw = 0.35 + 0.65 * Math.abs(Math.sin(now / 1000 * s.s + s.p));
+      var col = s.g ? 'rgb(217,178,95)' : 'rgb(245,238,221)';
+      if (s.r > 3) sparkle(sc, s.x * sky.width, s.y * sky.height, s.r * dpr, tw * 0.8, col);
+      else { sc.globalAlpha = tw * 0.7; sc.fillStyle = col; sc.beginPath(); sc.arc(s.x * sky.width, s.y * sky.height, s.r * dpr, 0, 6.3); sc.fill(); }
+    }
+
+    var W = swirl.width, c = W / 2, R = W / 2 / 1.28; // the ring sits at the edge of #portal; the canvas runs a little past it
+    wc.clearRect(0, 0, W, W);
+    // The dark itself.
+    var g = wc.createRadialGradient(c, c, R * 0.05, c, c, R * 1.02);
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.72, 'rgba(6,6,14,.98)'); g.addColorStop(0.93, 'rgba(20,21,42,.9)'); g.addColorStop(1, 'rgba(20,21,42,0)');
+    wc.globalAlpha = 1; wc.fillStyle = g; wc.beginPath(); wc.arc(c, c, R * 1.02, 0, 6.3); wc.fill();
+    // Motes falling in along a spiral.
+    for (var k = 0; k < motes.length; k++) {
+      var m = motes[k];
+      m.d -= dt * pull * 0.11 * m.w; if (m.d < 0.04) { m.d = 1; m.a = Math.random() * 6.283; }
+      var ang = m.a + spin * (1.4 + (1 - m.d) * 3) , rad = R * (0.08 + 0.94 * m.d);
+      var x = c + rad * Math.cos(ang), y = c + rad * Math.sin(ang);
+      var tail = 0.10 + (1 - m.d) * 0.25;
+      wc.globalAlpha = Math.min(1, m.d * 1.3) * (0.25 + 0.6 * m.g);
+      wc.strokeStyle = 'rgb(' + (m.g > 0.8 ? '245,238,221' : hue) + ')';
+      wc.lineWidth = (0.6 + m.w * 0.9) * dpr * (0.5 + m.d);
+      wc.beginPath(); wc.arc(c, c, rad, ang - tail, ang); wc.stroke();
+      if (m.g > 0.93) sparkle(wc, x, y, (3 + m.w * 3) * dpr, wc.globalAlpha, 'rgb(' + hue + ')');
+    }
+    // The ring: a few loose passes of a brush, turning against each other.
+    var passes = [[1.0, 5, 0.9, 1, 5.2], [0.985, 2, 0.55, -1.3, 4.4], [1.02, 1.4, 0.4, 0.7, 3.6], [0.965, 1, 0.3, -0.5, 2.9]];
+    for (var p = 0; p < passes.length; p++) {
+      var q = passes[p], a0 = spin * 0.35 * q[3] + p * 1.7;
+      wc.globalAlpha = q[2]; wc.strokeStyle = 'rgb(' + (p === 1 ? '245,238,221' : hue) + ')'; wc.lineCap = 'round'; wc.lineWidth = q[1] * dpr;
+      wc.beginPath(); wc.arc(c, c, R * q[0], a0, a0 + q[4]); wc.stroke();
+    }
+    wc.globalAlpha = 1;
+    if (!calm && !document.hidden) requestAnimationFrame(frame);
+  }
+  size();
+  addEventListener('resize', size);
+  // The portal changes size as it opens; keep its canvas sharp as it does.
+  if (window.ResizeObserver) new ResizeObserver(size).observe(el('portal'));
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !calm) requestAnimationFrame(frame); });
+  requestAnimationFrame(frame);
+
+  if (!window.crypto || !crypto.subtle) { state('gone'); return; }
+
+  // ------------------------------------------------------------------ what is pasted
+  var channel = null, key = null;
+  function rows() { return t.value.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; }).length; }
+  function refresh() {
+    var n = rows();
+    body.dataset.rows = n; count.textContent = n ? n : ''; send.disabled = n === 0;
+  }
+  async function start(ch, keyBytes) {
+    channel = ch;
+    key = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+    state('open'); refresh(); setTimeout(function () { t.focus(); }, 500);
+  }
+  async function go() {
+    if (send.disabled || body.dataset.state !== 'open') return;
+    var bytes = utf8.encode(t.value);
+    if (bytes.length > MAX) { settle('failed', 'open', 1400); return; }
+    state('sending');
+    try {
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: utf8.encode(channel), tagLength: 128 }, key, bytes);
+      var res = await post(channel, { iv: toB64(iv), ct: toB64(new Uint8Array(ct)) });
+      body.dataset.status = res.status;
+      if (res.ok) {
+        body.dataset.sent = rows();
+        setTimeout(function () { t.value = ''; refresh(); }, 650);
+        setTimeout(function () { settle('sent', 'open', 1800); }, 700);
+      } else if (res.status === 404) {
+        // No phone answers to this any more: forget it and shut.
+        try { localStorage.removeItem(STORE); } catch (x) {}
+        settle('failed', 'locked', 1400);
+      } else { settle('failed', 'open', 1400); }
+    } catch (e) { body.dataset.status = 0; settle('failed', 'open', 1400); }
+  }
+  t.addEventListener('input', refresh);
+  // After a paste the caret sits at the far end of the last row; show the rows from their beginning.
+  t.addEventListener('paste', function () { setTimeout(function () { t.scrollLeft = 0; t.scrollTop = 0; }, 0); });
+  t.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); go(); } });
+  send.addEventListener('click', go);
+
+  // ------------------------------------------------------------------ the passphrase
+  // Lower case, single spaces: "Apple  River-stone" and "apple river stone" are the same passphrase.
+  function tidy(s) { return s.toLowerCase().replace(/[^a-z]+/g, ' ').trim(); }
+  // 48 bytes from the passphrase: the first 32 are the key, the last 16 name the channel.
+  async function derive(phrase) {
+    var base = await crypto.subtle.importKey('raw', utf8.encode(phrase), 'PBKDF2', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf8.encode('goat-drop/v1/' + DOOR), iterations: ROUNDS }, base, 384);
+    var all = new Uint8Array(bits);
+    return { key: all.slice(0, 32), channel: toB64(all.slice(32, 48)) };
+  }
+  function saved() { try { return localStorage.getItem(STORE); } catch (e) { return null; } }
+  async function tryOpen() {
+    var phrase = tidy(pass.value);
+    if (body.dataset.state !== 'locked' && body.dataset.state !== 'denied') return;
+    if (phrase.split(' ').length < 4) { settle('denied', 'locked', 1100); return; }
+    state('checking');
+    try {
+      var d = await derive(phrase);
+      var res = await post(d.channel + '/check', {});
+      body.dataset.status = res.status;
+      if (res.ok) {
+        if (keep.getAttribute('aria-pressed') === 'true') { try { localStorage.setItem(STORE, d.channel + '.' + toB64(d.key)); forget.hidden = false; } catch (e) {} }
+        pass.value = '';
+        await start(d.channel, d.key);
+      } else { settle('denied', 'locked', 1100); }
+    } catch (e) { body.dataset.status = 0; settle('denied', 'locked', 1100); }
+  }
+  pass.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tryOpen(); } });
+  open.addEventListener('click', tryOpen);
+  keep.addEventListener('click', function () { keep.setAttribute('aria-pressed', keep.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); pass.focus(); });
+  forget.addEventListener('click', function () {
+    try { localStorage.removeItem(STORE); } catch (x) {}
+    history.replaceState(null, '', location.pathname + location.search);
+    location.reload();
+  });
+
+  // ------------------------------------------------------------------ which way in
+  // A link carries "<channel>.<key>" after the #, which browsers never send. Failing that, what
+  // this computer was asked to remember. Failing that, the passphrase.
+  var shape = /^([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/;
+  var m = shape.exec(location.hash.slice(1));
+  var kept = m ? null : shape.exec(saved() || '');
+  if (m) { start(m[1], fromB64(m[2])); }
+  else if (kept) { forget.hidden = false; start(kept[1], fromB64(kept[2])); }
+  else { pass.focus(); }
+})();
+</script>
+</body></html>

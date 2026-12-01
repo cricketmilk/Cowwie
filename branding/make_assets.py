@@ -10,6 +10,7 @@ mark = logo.crop((130, 262, 1790, 1922))
 
 # In-app: the mark itself, straight onto the ink.
 mark.resize((640, 640), Image.LANCZOS).save(res + '/drawable-nodpi/shachiku_logo.webp', quality=92, method=6)
+# The same image stands in front of the portal on the paste page (wordpress/goat-drop/logo.webp is a copy of it).
 
 # Launcher (adaptive icon): the foreground is 108dp, of which the middle 66dp is always visible.
 fg = Image.new('RGBA', (432, 432), (0, 0, 0, 0))

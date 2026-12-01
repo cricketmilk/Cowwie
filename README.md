@@ -36,11 +36,21 @@ redrawn, the paper background removed) and the launcher icon from it.
 **Your data stays.** The roster, follow-ups and who gets each list are written
 so they are hard to lose (`data/SafeFile.kt`): a write cannot be half-finished,
 the previous version and a snapshot per day are kept, and a file that will not
-read is set aside and the last good copy used. After every change a backup is
-also written to **Documents › Shachiku** on the phone, which survives
-uninstalling the app; *Restore from a backup* in Check-ins reads one back, and
-*Your details › Send a copy* hands you the file to keep elsewhere. The phone's
-own backup (Google One, device transfer) carries the data too.
+read is set aside and the last good copy used.
+
+**And it is encrypted** (`data/Vault.kt`, AES-256-GCM throughout).
+- *On the phone*: everything the app stores, and every kept copy of it, is
+  sealed with a key that lives in the phone's secure hardware (the Android
+  Keystore) and cannot be copied off it. The files are unreadable anywhere
+  else, which is also why they cannot simply be moved to a new phone.
+- *The backup*: set a passphrase under *Your details* and, after every change,
+  a backup sealed with it is written to **Documents › Shachiku**, which
+  survives uninstalling the app. *Restore from a backup* asks for the
+  passphrase; *Send a copy* hands you the sealed file to keep elsewhere. Until
+  a passphrase is set no backup is written outside the app. A forgotten
+  passphrase cannot be recovered.
+- Not sealed: People photos, and the settings file (your work email, the paste
+  page's key and passphrase, the desk pairing).
 
 ### What it does
 
