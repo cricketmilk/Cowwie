@@ -107,6 +107,46 @@ class CheckInsTest {
     }
 
     @Test
+    fun `payroll rows copied without their header row are still read as last, first`() {
+        // The same rows as above, minus the header: what a selection of cells in Excel gives.
+        val rows = payroll.substringAfter("\n")
+        val r = HireImport.parse(rows, today)
+        assertEquals(HireImport.PAYROLL_HEADER, r.assumedHeader)
+        assertNull(r.header)
+        assertEquals(HireImport.parse(payroll, today).hires, r.hires)
+        assertEquals(listOf("Dana Okafor", "Priya Shah", "Marcus Bell", "Grace Liu", "Tom Nguyen"), r.hires.map { it.name })
+        assertEquals(listOf("ICU", "ICU", "Pharmacy", "Pharmacy", "Emergency"), r.hires.map { it.department })
+
+        // Rows whose date cells past Hire Date are blank arrive shorter: still the same sheet.
+        val short = HireImport.parse("Okafor\tDana\tICU\t11/3/2026\nVasquez\tElena\tICU\t11/2/2026", today)
+        assertEquals(listOf("Dana Okafor", "Elena Vasquez"), short.hires.map { it.name })
+        assertEquals("ICU", short.hires[0].department)
+
+        // A two-word surname in one row does not throw the rest off.
+        val mixed = HireImport.parse("De La Cruz\tMaria\tICU\t11/3/2026\nOkafor\tDana\tICU\t11/3/2026\nShah\tPriya\tLab\t11/4/2026", today)
+        assertEquals(listOf("Maria De La Cruz", "Dana Okafor", "Priya Shah"), mixed.hires.map { it.name })
+
+        // But a different kind of list (full name, department, manager, date) is not mistaken for payroll.
+        val other = HireImport.parse("Dana Okafor\tICU\tSam Lee\t2026-11-03\nPriya Shah\tLab\tKim Park\t2026-11-04", today)
+        assertNull(other.assumedHeader)
+        assertEquals(ParsedHire("Dana Okafor", "ICU", "Sam Lee", "", d("2026-11-03")), other.hires[0])
+    }
+
+    @Test
+    fun `a header seen once is remembered for later pastes without it`() {
+        val withHeader = HireImport.parse("Department\tStart\tEmployee Name\nICU\t11/3/2026\tDana Okafor", today)
+        assertEquals(listOf("Department", "Start", "Employee Name"), withHeader.header)
+        // Later, rows from the same sheet with no header: read by the remembered columns, not guessed.
+        val later = HireImport.parse("Lab\t11/10/2026\tPriya Shah", today, remembered = withHeader.header)
+        assertEquals(ParsedHire("Priya Shah", "Lab", "", "", d("2026-11-10")), later.hires.single())
+        assertEquals(withHeader.header, later.assumedHeader)
+        // Rows that do not fit what was remembered fall back to working it out from their contents.
+        val different = HireImport.parse("Priya Shah\tLab\tKim Park\t11/10/2026", today, remembered = withHeader.header)
+        assertNull(different.assumedHeader)
+        assertEquals("Priya Shah", different.hires.single().name)
+    }
+
+    @Test
     fun `nothing is owed for someone who has left`() {
         val gone = hire("Marcus Bell", "2026-09-08", dept = "Pharmacy", done = arrayOf(Milestone.D30)).copy(terminatedEpochDay = d("2026-11-20").toEpochDay())
         assertEquals(Status.DONE, gone.status(Milestone.D30, today))

@@ -214,7 +214,7 @@ fun HomeScreen(
         while (true) {
             received = withContext(Dispatchers.IO) {
                 DropInbox.collect(settings)
-                settings.dropPending.takeIf { it.isNotBlank() }?.let { HireImport.parse(it, today).hires.size } ?: 0
+                settings.dropPending.takeIf { it.isNotBlank() }?.let { HireImport.parse(it, today, settings.hireHeader).hires.size } ?: 0
             }
             if (!settings.dropPaired) break
             delay(20_000)

@@ -105,6 +105,10 @@ Dashboard → **📋 Check-ins**.
   nobody is doubled, a new termination or department is picked up, and someone
   who left and has come back starts their check-ins over. Anyone can also be
   marked terminated (or not) from their Edit sheet.
+- **Rows without their header.** Cells copied out of the sheet usually leave
+  the header row behind. The app remembers the header of the last list that
+  had one and reads a headerless paste by it; failing that it tries the payroll
+  export's column order. The preview says which columns it assumed.
 - **Who gets each list.** The department decides. The first time you send a
   department's tracker the app asks who it goes to (name and email) and
   remembers; the heading shows it and tapping it changes it.
