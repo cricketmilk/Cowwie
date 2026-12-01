@@ -74,6 +74,7 @@ import com.professionalgoat.checkins.Sender
 import com.professionalgoat.checkins.Status
 import com.professionalgoat.checkins.Tally
 import com.professionalgoat.checkins.TrackerWorkbook
+import com.professionalgoat.data.Backup
 import com.professionalgoat.data.HireRepository
 import com.professionalgoat.data.Settings
 import kotlinx.coroutines.Dispatchers
@@ -150,6 +151,35 @@ fun CheckInsScreen(
                 received = settings.dropPending
             }
             delay(8_000)
+        }
+    }
+
+    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+                val r = Backup.restore(context, text)
+                refresh()
+                showDetails = false
+                toast("Restored ${r.hires} ${if (r.hires == 1) "hire" else "hires"} and ${r.followUps} ${if (r.followUps == 1) "follow-up" else "follow-ups"}.")
+            } catch (e: Exception) {
+                toast(e.message?.takeIf { it.length < 120 } ?: "Couldn't read that backup.")
+            }
+        }
+    }
+    /** Hands the backup file to the share sheet: email it to yourself, or save it to Drive. */
+    fun shareBackup() {
+        try {
+            val file = ReportActivity.reportFile(context, "shachiku-backup-$today", "json")
+            file.writeText(Backup.bundle(context))
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            context.startActivity(Intent.createChooser(
+                Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_SUBJECT, "Shachiku backup $today").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                "Save the backup somewhere safe",
+            ))
+        } catch (_: Exception) {
+            toast("Couldn't make the backup file.")
         }
     }
 
@@ -303,6 +333,12 @@ fun CheckInsScreen(
             OutlinedButton(onClick = { showDrop = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (settings.dropPaired) "Paste from my computer" else "Set up paste from computer")
             }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "Had a list here before? It is backed up on this phone in Documents › Shachiku.",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary,
+            )
+            TextButton(onClick = { pickBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("Restore from a backup") }
             Spacer(Modifier.weight(1f))
         } else {
             Spacer(Modifier.height(10.dp))
@@ -552,6 +588,16 @@ fun CheckInsScreen(
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Spacer(Modifier.height(10.dp))
+                    Text("Backup", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        "Saved automatically after every change to Documents › Shachiku on this phone, where uninstalling the app does not erase it.",
+                        fontSize = 13.sp,
+                    )
+                    Row {
+                        TextButton(onClick = { shareBackup() }) { Text("Send a copy") }
+                        TextButton(onClick = { pickBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("Restore") }
+                    }
                     if (finished > 0) {
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = {

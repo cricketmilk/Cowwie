@@ -96,6 +96,7 @@ class PersonRepository(private val context: Context) {
                     .put("note", p.note)
             )
         }
-        indexFile.writeText(array.toString())
+        // Written safely, with the previous version kept: see SafeFile.
+        SafeFile(indexFile).write(array.toString())
     }
 }

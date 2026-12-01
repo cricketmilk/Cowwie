@@ -29,13 +29,15 @@ data class Task(
 /** Follow-ups as a small JSON file in the app's private files dir. On-device only. */
 class TaskRepository(private val context: Context) {
 
-    private val file = File(context.filesDir, "tasks.json")
+    private val app = context.applicationContext
+    private val store = SafeFile(File(context.filesDir, "tasks.json"))
 
-    fun load(): List<Task> {
-        if (!file.exists()) return emptyList()
-        return try {
-            val array = JSONArray(file.readText())
-            (0 until array.length()).map { i ->
+    fun load(): List<Task> = store.load(::parse) ?: emptyList()
+
+    private fun parse(text: String): List<Task> {
+        run {
+            val array = JSONArray(text)
+            return (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
                 Task(
                     id = o.getString("id"),
@@ -47,8 +49,6 @@ class TaskRepository(private val context: Context) {
                     doneAt = if (o.isNull("doneAt")) null else o.getLong("doneAt"),
                 )
             }.sortedWith(ordering)
-        } catch (_: Exception) {
-            emptyList()
         }
     }
 
@@ -103,7 +103,8 @@ class TaskRepository(private val context: Context) {
                     .put("doneAt", t.doneAt ?: JSONObject.NULL)
             )
         }
-        file.writeText(array.toString())
+        store.write(array.toString())
+        Backup.saveOutside(app)
     }
 
     private val ordering = compareBy<Task>({ it.done }, { it.dueEpochDay ?: Long.MAX_VALUE }, { it.createdAt })

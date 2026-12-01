@@ -13,13 +13,16 @@ import java.util.UUID
 /** New hires and their check-ins as a small JSON file in the app's private files dir. On-device only. */
 class HireRepository(context: Context) {
 
-    private val file = File(context.filesDir, "hires.json")
+    private val app = context.applicationContext
+    private val store = SafeFile(File(context.filesDir, "hires.json"))
 
-    fun load(): List<Hire> {
-        if (!file.exists()) return emptyList()
-        return try {
-            val array = JSONArray(file.readText())
-            (0 until array.length()).map { i ->
+    /** The roster. A file that will not read is set aside and the last good copy used: see [SafeFile]. */
+    fun load(): List<Hire> = store.load(::parse) ?: emptyList()
+
+    private fun parse(text: String): List<Hire> {
+        run {
+            val array = JSONArray(text)
+            return (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
                 val doneObj = o.optJSONObject("done") ?: JSONObject()
                 Hire(
@@ -35,8 +38,6 @@ class HireRepository(context: Context) {
                     terminatedEpochDay = if (o.isNull("terminated")) null else o.getLong("terminated"),
                 )
             }
-        } catch (_: Exception) {
-            emptyList()
         }
     }
 
@@ -120,14 +121,12 @@ class HireRepository(context: Context) {
     /** The person a department's tracker goes to. Either part may be blank. */
     data class Contact(val name: String, val email: String)
 
-    private val contactsFile = File(context.filesDir, "department-contacts.json")
+    private val contactsStore = SafeFile(File(context.filesDir, "department-contacts.json"))
 
-    fun contacts(): Map<String, Contact> = try {
-        val o = JSONObject(contactsFile.readText())
+    fun contacts(): Map<String, Contact> = contactsStore.load { text ->
+        val o = JSONObject(text)
         o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { Contact(it.optString("name"), it.optString("email")) } }
-    } catch (_: Exception) {
-        emptyMap()
-    }
+    } ?: emptyMap()
 
     /** Looked up without regard to case or stray spaces, as department names arrive from a spreadsheet. */
     fun contact(department: String): Contact? = contacts()[contactKey(department)]
@@ -137,7 +136,8 @@ class HireRepository(context: Context) {
         (contacts() + (contactKey(department) to Contact(name.trim(), email.trim()))).forEach { (k, c) ->
             o.put(k, JSONObject().put("name", c.name).put("email", c.email))
         }
-        contactsFile.writeText(o.toString())
+        contactsStore.write(o.toString())
+        Backup.saveOutside(app)
     }
 
     private fun contactKey(department: String) = department.trim().lowercase().replace(Regex("\\s+"), " ")
@@ -182,9 +182,7 @@ class HireRepository(context: Context) {
                     .put("terminated", h.terminatedEpochDay ?: JSONObject.NULL)
             )
         }
-        // Write beside, then swap: a kill mid-write must not cost the whole list.
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(array.toString())
-        if (!tmp.renameTo(file)) { file.writeText(array.toString()); tmp.delete() }
+        store.write(array.toString())
+        Backup.saveOutside(app)
     }
 }
