@@ -195,7 +195,8 @@ fun DashboardScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            // Pure black here, not ink: on an always-on OLED black pixels are off.
+            .background(Color.Black)
             .then(
                 if (interactive) {
                     Modifier.combinedClickable(onClick = {}, onLongClick = { showSettings = true })
@@ -214,7 +215,7 @@ fun DashboardScreen(
                     Text(
                         text = now.format(clockFormat),
                         fontSize = 96.sp,
-                        fontWeight = FontWeight.Light,
+                        fontFamily = Hand,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
@@ -223,7 +224,7 @@ fun DashboardScreen(
                         color = MaterialTheme.colorScheme.secondary,
                     )
                     Spacer(Modifier.height(20.dp))
-                    GoatAvatar()
+                    ShachikuLogo(104.dp)
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = aiSummary ?: localSummary,
@@ -449,8 +450,7 @@ internal fun BriefCard(b: Brief, onDismiss: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .inkCard(12)
             .clickable(onClick = onDismiss)
             .padding(14.dp),
     ) {

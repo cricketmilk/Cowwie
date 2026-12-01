@@ -17,7 +17,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.Shachiku">
 
         <!-- singleTask so a pairing link opened while the dashboard is up lands
              in onNewIntent instead of stacking a second dashboard. -->

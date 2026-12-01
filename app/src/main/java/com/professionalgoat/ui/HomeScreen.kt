@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -91,7 +90,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val homeDate = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
+private val homeDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
 private val homeTime = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 private val homeDay = DateTimeFormatter.ofPattern("MMM d", Locale.US)
 
@@ -291,11 +290,13 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
+                ShachikuLogo(54.dp)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = when (state.now.hour) { in 0..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" },
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 30.sp,
+                        fontFamily = Hand,
                         color = calm,
                     )
                     Text(
@@ -368,7 +369,7 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
                                 fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold,
                                 color = if (running) MaterialTheme.colorScheme.tertiary else gold,
                             )
-                            Text(next.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = calm, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(next.title, fontSize = 24.sp, lineHeight = 28.sp, fontFamily = Hand, color = calm, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 "${clock(next.startMillis, state.zone)} – ${clock(next.endMillis, state.zone)}",
                                 fontSize = 14.sp, color = MaterialTheme.colorScheme.secondary,
@@ -520,8 +521,8 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+                    .clip(RoughShape(12))
+                    .border(1.5.dp, Ink.Gold.copy(alpha = 0.55f), RoughShape(12))
                     .clickable(onClick = actions.clockFace)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -538,7 +539,7 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
 
         item {
             Text(
-                text = state.digest + if (state.version.isNotBlank()) "\nProfessional Goat ${state.version}" else "",
+                text = state.digest + if (state.version.isNotBlank()) "\nSHACHIKU ${state.version}" else "",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.Center,
@@ -566,19 +567,19 @@ private fun HomeCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .inkCard(14, stars = true)
             .padding(16.dp),
     ) { content() }
 }
 
 @Composable
 private fun CardTitle(title: String, action: String?, onAction: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The end is left clear for the card's little constellation.
+    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp, end = 30.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = title.uppercase(),
-            fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.secondary,
+            fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold,
+            color = Ink.Gold,
             modifier = Modifier.weight(1f),
         )
         if (action != null) {
@@ -596,12 +597,11 @@ private fun CardTitle(title: String, action: String?, onAction: () -> Unit) {
 private fun HomeStat(value: String, label: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .inkCard(14)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Text(value, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = color)
+        Text(value, fontSize = 38.sp, lineHeight = 40.sp, fontFamily = Hand, color = color)
         Text(label, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.secondary, maxLines = 2)
     }
 }
@@ -610,8 +610,7 @@ private fun HomeStat(value: String, label: String, color: Color, modifier: Modif
 private fun HomeTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .inkCard(14)
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

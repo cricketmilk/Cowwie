@@ -26,12 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -264,8 +262,8 @@ fun CheckInsScreen(
             Spacer(Modifier.width(4.dp))
             Text(
                 text = "Check-ins",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 34.sp,
+                fontFamily = Hand,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
@@ -292,7 +290,7 @@ fun CheckInsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoughShape(12))
                     .background(MaterialTheme.colorScheme.tertiary)
                     .clickable { reviewingReceived = true; importText = received }
                     .padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
@@ -320,7 +318,7 @@ fun CheckInsScreen(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "The fastest way: copy the rows out of your new-hire spreadsheet and paste them, or share the " +
-                    "spreadsheet to Professional Goat from mail or Files. Name, department, manager and start date " +
+                    "spreadsheet to Shachiku from mail or Files. Name, department, manager and start date " +
                     "are found whatever order the columns are in.",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.secondary,
@@ -621,13 +619,12 @@ fun CheckInsScreen(
 private fun StatBox(value: String, label: String, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, if (selected) color else Color.Transparent, RoundedCornerShape(12.dp))
+            .inkCard(12)
+            .border(1.5.dp, if (selected) color else Color.Transparent, RoughShape(12))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(value, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = color)
+        Text(value, fontSize = 34.sp, lineHeight = 36.sp, fontFamily = Hand, color = color)
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -657,8 +654,8 @@ private fun GroupHeader(heading: String, tally: Tally, goesTo: String?, onGoesTo
         Column(Modifier.weight(1f)) {
             Text(
                 text = heading,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 24.sp,
+                fontFamily = Hand,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -695,12 +692,11 @@ private fun HireCard(hire: Hire, today: LocalDate, byManager: Boolean, onToggle:
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .inkCard(14, stars = true)
             .padding(12.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onEdit),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onEdit).padding(end = 44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -755,31 +751,32 @@ private fun NameTag(text: String, color: Color) {
 @Composable
 private fun MilestoneBox(hire: Hire, m: Milestone, today: LocalDate, modifier: Modifier, onClick: () -> Unit) {
     val status = hire.status(m, today)
-    val color = when (status) {
-        Status.DONE -> MaterialTheme.colorScheme.tertiary
-        Status.OVERDUE -> MaterialTheme.colorScheme.error
-        Status.DUE_SOON -> MaterialTheme.colorScheme.primary
-        Status.UPCOMING -> MaterialTheme.colorScheme.secondary
-        Status.CLOSED -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
-    }
     val done = status == Status.DONE
     val closed = status == Status.CLOSED
-    val text = if (done) Color(0xFF05240F) else color
+    // Fill, edge and lettering for each state: jade once it is in, ember when late, gold when near.
+    val (fill, edge, text) = when (status) {
+        Status.DONE -> Triple(Ink.Jade, Color(0xFF3F8F68), Color(0xFF05240F))
+        Status.OVERDUE -> Triple(Color(0xFF6A2A23), Ink.Ember, Color(0xFFFFB9AE))
+        Status.DUE_SOON -> Triple(Color(0xFF4F3D1C), Ink.Gold, Color(0xFFF2D089))
+        Status.UPCOMING -> Triple(Ink.Raised, Color(0xFF55577A), Ink.Mist)
+        Status.CLOSED -> Triple(Color.Transparent, Color(0xFF3A3C5A), Ink.Mist.copy(alpha = 0.45f))
+    }
+    val shape = RoughShape(8)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (done) color else Color.Transparent)
-            .border(1.dp, if (status == Status.UPCOMING || closed) color.copy(alpha = 0.45f) else color, RoundedCornerShape(10.dp))
+            .clip(shape)
+            .background(fill)
+            .border(1.5.dp, edge, shape)
             // Nothing is owed for someone who has left, so there is nothing to tick.
             .clickable(enabled = !closed, onClick = onClick)
             .padding(vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(if (done) "✓ ${m.short}" else m.short, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = text, maxLines = 1)
+        Text(if (done) "✓ ${m.short}" else m.short, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = text, maxLines = 1)
         Text(
             text = if (closed) "–" else (hire.doneOn(m) ?: hire.due(m)).format(shortDate),
             fontSize = 10.sp,
-            color = text.copy(alpha = if (done) 0.8f else 0.9f),
+            color = text.copy(alpha = 0.85f),
             maxLines = 1,
         )
     }
@@ -1069,8 +1066,7 @@ private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .inkCard(12)
                                 .padding(14.dp),
                         )
                         Text(
@@ -1089,8 +1085,7 @@ private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .inkCard(10)
                             .padding(10.dp),
                     )
                     if (linkShown) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

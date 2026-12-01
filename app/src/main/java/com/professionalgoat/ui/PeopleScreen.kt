@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -160,8 +159,8 @@ fun PeopleScreen(onBack: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "People",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 34.sp,
+                fontFamily = Hand,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
@@ -253,7 +252,7 @@ fun PeopleScreen(onBack: () -> Unit) {
                         val saved = savePersonToGallery(context, person)
                         Toast.makeText(
                             context,
-                            if (saved) "Saved to Photos (Pictures/Professional Goat)"
+                            if (saved) "Saved to Photos (Pictures/Shachiku)"
                             else "Couldn't save — use Share instead",
                             Toast.LENGTH_SHORT,
                         ).show()
@@ -388,7 +387,7 @@ private fun sharePerson(context: Context, person: Person) {
     }
 }
 
-/** Copies the photo into the device gallery under Pictures/Professional Goat (Android 10+). */
+/** Copies the photo into the device gallery under Pictures/Shachiku (Android 10+). */
 private fun savePersonToGallery(context: Context, person: Person): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     return try {
@@ -402,7 +401,7 @@ private fun savePersonToGallery(context: Context, person: Person): Boolean {
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             put(
                 MediaStore.Images.Media.RELATIVE_PATH,
-                "${Environment.DIRECTORY_PICTURES}/Professional Goat",
+                "${Environment.DIRECTORY_PICTURES}/Shachiku",
             )
         }
         val resolver = context.contentResolver

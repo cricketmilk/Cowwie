@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The paper the logo is drawn on. -->
+    <color name="paper">#FEF1E0</color>
+    <!-- Ink Black: the app's ground, and the system bars over it. -->
+    <color name="ink">#14152A</color>
+</resources>

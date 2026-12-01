@@ -1,0 +1,125 @@
+"""Builds the SHACHIKU logo from the supplied artwork:
+  1. the kanji is lifted so the top of the right-hand character just touches the ring;
+  2. the muddled gold shapes inside the dark circle are painted out and replaced with a few crisp stars.
+usage: make.py <source.jpg> <out_dir>"""
+import sys, math
+from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+
+src, out = sys.argv[1], sys.argv[2]
+SHIFT = 92                      # how far the kanji moves up
+CX, CY, R = 1030, 973, 433      # the ring, fitted from its blue strokes
+
+img = Image.open(src).convert('RGB')
+a = np.array(img).astype(float)
+H, W = a.shape[:2]
+yy, xx = np.mgrid[0:H, 0:W]
+
+def channels(arr):
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    mx, mn = arr.max(2), arr.min(2)
+    return r, g, b, np.where(mx > 0, (mx - mn) / np.maximum(mx, 1), 0), mx / 255
+
+def dilate(mask, n):
+    m = Image.fromarray((mask * 255).astype('uint8')).filter(ImageFilter.MaxFilter(2 * n + 1))
+    return np.array(m) > 127
+
+# ------------------------------------------------------------------ 1. the kanji
+r, g, b, sat, val = channels(a)
+paper = (val > 0.9) & (sat < 0.22)
+zone = (yy > 1440) & (xx > 540) & (xx < 1460)
+ink = zone & ~paper
+# Connected pieces of ink; the kanji are the ones with red in them (stray stars and dots have none).
+red = (r > 110) & (g < 75) & (b < 85)
+lab = np.zeros((H, W), int); n = 0
+ys, xs = np.nonzero(ink)
+seen = np.zeros((H, W), bool)
+kanji = np.zeros((H, W), bool)
+for sy, sx in zip(ys, xs):
+    if seen[sy, sx]: continue
+    stack = [(sy, sx)]; seen[sy, sx] = True; comp = []
+    while stack:
+        y, x = stack.pop(); comp.append((y, x))
+        for dy, dx in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < H and 0 <= nx < W and ink[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = True; stack.append((ny, nx))
+    cy_, cx_ = zip(*comp)
+    if red[cy_, cx_].sum() > 200:
+        kanji[cy_, cx_] = True
+soft = dilate(kanji, 3)         # a little margin, so the anti-aliased edge comes along
+layer = a.copy()
+
+# The paper the kanji leaves behind: each row takes the colour of the paper beside it.
+base = a.copy()
+hole = dilate(kanji, 6)
+for y in np.nonzero(hole.any(1))[0]:
+    row_paper = paper[y] & ~hole[y]
+    fill = np.median(a[y][row_paper], axis=0) if row_paper.sum() > 50 else np.array([254., 241., 224.])
+    base[y][hole[y]] = fill
+base_img = Image.fromarray(base.astype('uint8'))
+# Soften the patch edge so no outline of the old kanji is left.
+blurred = np.array(base_img.filter(ImageFilter.GaussianBlur(4))).astype(float)
+edge = dilate(hole, 5)
+base[edge & ~dilate(kanji, 1) & (yy > 1440)] = blurred[edge & ~dilate(kanji, 1) & (yy > 1440)]
+
+# Paste the kanji back, higher. It sits in front of the ring, as in the hand-made attempt.
+alpha = Image.fromarray((soft * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(0.8))
+al = np.array(alpha).astype(float) / 255
+al_up = np.zeros_like(al); al_up[:-SHIFT] = al[SHIFT:]
+lay_up = np.zeros_like(layer); lay_up[:-SHIFT] = layer[SHIFT:]
+a2 = base * (1 - al_up[..., None]) + lay_up * al_up[..., None]
+
+# ------------------------------------------------------- 2. the stars in the circle
+r, g, b, sat, val = channels(a2)
+inside = np.hypot(xx - CX, yy - CY) < R - 14
+goldish = (sat > 0.30) & (val > 0.42) & (r > g) & (g > b) & (r - b > 55) & (g > 0.55 * r)  # gold, never the red of the eyes
+necklace = (xx > 880) & (xx < 1170) & (yy > 810) & (yy < 1010)
+moved_kanji = al_up > 0.02
+old = inside & goldish & ~necklace & ~moved_kanji
+# Paint out: the gold itself and its blended fringe, but never the cream outline of the goat.
+fringe = dilate(old, 4) & inside & ~necklace & ~moved_kanji & ~((val > 0.8) & (sat < 0.25))
+navy = np.array([35., 33., 48.])
+dark_bg = inside & (val < 0.3)
+tex = a2 - np.array(Image.fromarray(a2.astype('uint8')).filter(ImageFilter.GaussianBlur(6))).astype(float)
+a2[fringe] = navy + np.clip(tex[fringe], -4, 4) * 0.3
+# Only pixels that are dark circle after cleaning may carry a new star (so the goat stays in front).
+r, g, b, sat, val = channels(a2)
+canvas_ok = inside & (val < 0.32) & ~necklace
+
+def star(draw, x, y, size, k=4, inner=0.30):
+    """A four-point sparkle: long thin points, slightly pinched."""
+    pts = []
+    for i in range(k * 2):
+        ang = math.pi * i / k - math.pi / 2
+        rad = size if i % 2 == 0 else size * inner
+        pts.append((x + rad * math.cos(ang), y + rad * math.sin(ang)))
+    draw.polygon(pts, fill=255)
+
+SS = 4
+big = Image.new('L', (W * SS, H * SS), 0)
+d = ImageDraw.Draw(big)
+# (x, y, size) in source pixels: a few in each patch of sky the goat leaves showing.
+stars = [
+    (1002, 612, 15), (1066, 598, 22), (1132, 614, 12), (958, 618, 7),            # between the horns
+    (648, 880, 12), (668, 946, 20), (640, 1004, 8),                                # left, between horn and ear
+    (1386, 852, 18), (1410, 912, 9), (1356, 906, 7),                               # right, between horn and ear
+    (822, 1258, 14), (856, 1296, 24), (905, 1338, 11), (790, 1218, 7), (934, 1296, 6),   # lower left
+    (1252, 1244, 24), (1320, 1186, 12), (1196, 1316, 11), (1290, 1300, 7), (1158, 1352, 6),  # lower right
+]
+for x, y, s in stars:
+    star(d, x * SS, y * SS, s * SS)
+dots = [(1034, 636, 3), (1098, 640, 2.5), (700, 900, 3), (1372, 962, 3), (880, 1238, 3), (1228, 1296, 3), (1340, 1240, 2.5), (760, 1262, 2.5)]
+for x, y, s in dots:
+    d.ellipse([(x - s) * SS, (y - s) * SS, (x + s) * SS, (y + s) * SS], fill=255)
+m = np.array(big.resize((W, H), Image.LANCZOS)).astype(float) / 255
+m *= canvas_ok
+gold = np.array([214., 172., 92.])
+a2 = a2 * (1 - m[..., None]) + gold * m[..., None]
+
+final = Image.fromarray(np.clip(a2, 0, 255).astype('uint8'))
+final.save(out + '/shachiku-logo-2000.png')
+final.crop((560, 520, 1460, 1420)).save(out + '/check_circle.png')
+final.crop((440, 1150, 1540, 1900)).resize((733, 500)).save(out + '/check_kanji.png')
+final.resize((700, 700), Image.LANCZOS).save(out + '/check_whole.png')
+print('ok')
