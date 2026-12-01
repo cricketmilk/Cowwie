@@ -269,11 +269,12 @@ class CheckInsTest {
                 CheckInReport.Team("ICU", "Sam Lee", "sam.lee@hospital.org", team),
                 CheckInReport.Team("Emergency", "Kim Park", "", listOf(hire("New Person", "2026-11-25", mgr = "Kim Park"))),
             ),
-            listOf("sam.pdf", "kim.pdf"), today, sender, "alex@mercygeneral.org")
+            "Trackers.xlsx", listOf("ICU", "Emergency"), today, sender, "alex@mercygeneral.org")
         assertEquals("alex@mercygeneral.org", batch.to)
-        assertEquals("New hire check-in trackers to send: Nov 29, 2026 (2 lists)", batch.subject)
-        assertTrue(batch.body.contains("1 of 2 ━━━━━━━━━━\nTo: Sam Lee <sam.lee@hospital.org>\nSubject: Action needed: 3 new hire check-ins past due\nAttach: sam.pdf\n\nHi Sam,"))
-        assertTrue(batch.body.contains("2 of 2 ━━━━━━━━━━\nTo: Kim Park\nSubject: New hire check-ins: your team is current\nAttach: kim.pdf\n\nHi Kim,"))
+        assertEquals("New hire check-in trackers to send: Nov 29, 2026 (2 departments)", batch.subject)
+        assertTrue(batch.body.startsWith("Attached: Trackers.xlsx, with a Summary tab and one tab for each of 2 departments."))
+        assertTrue(batch.body.contains("1 of 2 ━━━━━━━━━━\nTo: Sam Lee <sam.lee@hospital.org>\nSubject: Action needed: 3 new hire check-ins past due\nTab: ICU\n\nHi Sam,"))
+        assertTrue(batch.body.contains("2 of 2 ━━━━━━━━━━\nTo: Kim Park\nSubject: New hire check-ins: your team is current\nTab: Emergency\n\nHi Kim,"))
     }
 
     // ---------------------------------------------------------- paste page
@@ -356,6 +357,74 @@ class CheckInsTest {
         assertEquals("50% of items due to date have been received; 3 items are past due.", CheckInReport.summaryLine(team, Tally.of(team, today), listOf("ICU" to Tally.of(team, today)), today))
     }
 
+    // -------------------------------------------------------------- workbook
+
+    /** The cells of one tab, as rows of text: what the reader makes of what the writer wrote. */
+    private fun tab(bytes: ByteArray, sheet: Int): List<List<String>> {
+        val zip = java.util.zip.ZipInputStream(ByteArrayInputStream(bytes))
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                // Present the wanted sheet to the reader as the first one.
+                val name = if (e.name == "xl/worksheets/sheet$sheet.xml") "xl/worksheets/sheet1.xml" else if (e.name.startsWith("xl/worksheets/")) continue else e.name
+                z.putNextEntry(ZipEntry(name)); z.write(zip.readBytes()); z.closeEntry()
+            }
+        }
+        return XlsxReader.toTsv(ByteArrayInputStream(out.toByteArray())).split("\n").map { it.split("\t") }
+    }
+
+    @Test
+    fun `the workbook has a tab per department and shows what is in`() {
+        val icu = listOf(
+            hire("Dana Okafor", "2026-08-10", done = arrayOf(Milestone.D30, Milestone.D60)),
+            hire("Priya Shah", "2026-10-05").copy(rehire = true),
+            hire("Marcus Bell", "2026-09-08", done = arrayOf(Milestone.D30)).copy(terminatedEpochDay = d("2026-11-20").toEpochDay()),
+        )
+        val teams = listOf(
+            CheckInReport.Team("ICU", "Sam Lee", "sam.lee@hospital.org", icu),
+            CheckInReport.Team("Med/Surg: 4 West [Nights]", "", "", listOf(hire("Grace Liu", "2026-11-20", dept = "Med/Surg: 4 West [Nights]"))),
+        )
+        val built = TrackerWorkbook.build(teams, today, Sender("Alex Rivera", "Mercy General"))
+        assertEquals("tab names are made legal for Excel", listOf("ICU", "Med Surg 4 West Nights"), built.tabs)
+
+        val summary = tab(built.bytes, 1)
+        assertEquals("New Hire Check-in Trackers", summary[0][0])
+        val icuLine = summary.first { it[0] == "ICU" }
+        // tab, goes to, new hires (still employed), received, past due, due in 14 days, terminated
+        assertEquals(listOf("ICU", "Sam Lee  ·  sam.lee@hospital.org", "2", "3", "3", "1", "1"), icuLine.take(7))
+
+        val sheet = tab(built.bytes, 2)
+        assertEquals("New Hire Check-in Tracker: ICU", sheet[0][0])
+        val excel = { date: String -> java.time.temporal.ChronoUnit.DAYS.between(LocalDate.of(1899, 12, 30), d(date)).toString() }
+        val dana = sheet.first { it[0] == "Dana Okafor" }
+        // name, status, start, then Due and Received for each check-in
+        assertEquals(listOf("Dana Okafor", "", excel("2026-08-10"), excel("2026-09-09"), excel("2026-09-09"), excel("2026-10-09"), excel("2026-10-09")), dana.take(7))
+        assertEquals("90-day is past due: its date, and an empty box to fill", listOf(excel("2026-11-08"), ""), dana.subList(7, 9))
+        assertEquals("Rehire", sheet.first { it[0] == "Priya Shah" }[1])
+        val marcus = sheet.first { it[0] == "Marcus Bell" }
+        assertEquals("Terminated Nov 20", marcus[1])
+        assertEquals("what he turned in stays; the rest is not owed", listOf(excel("2026-10-08"), excel("2026-10-08"), "n/a", "n/a"), marcus.subList(3, 7))
+        assertEquals("terminated rows come last", "Marcus Bell", sheet.last { it[0] in icu.map { h -> h.name } }[0])
+
+        // Mark one more as received and build again: the next workbook shows it.
+        val later = teams.map { t -> t.copy(hires = t.hires.map { if (it.name == "Dana Okafor") it.copy(done = it.done + ("90d" to d("2026-11-28").toEpochDay())) else it }) }
+        val again = tab(TrackerWorkbook.build(later, today).bytes, 2).first { it[0] == "Dana Okafor" }
+        assertEquals(listOf(excel("2026-11-08"), excel("2026-11-28")), again.subList(7, 9))
+    }
+
+    @Test
+    fun `sheet names and cell references`() {
+        val book = XlsxWorkbook()
+        assertEquals("ICU", book.sheet("ICU").name)
+        assertEquals("a second tab of the same name, whatever its capitals, is numbered", "icu (2)", book.sheet("icu").name)
+        assertEquals(31, book.sheet("A department with a very long name indeed, far past the limit").name.length)
+        assertEquals("Sheet", book.sheet("[]").name)
+        assertEquals("A1", XlsxWorkbook.ref(0, 0))
+        assertEquals("Z9", XlsxWorkbook.ref(8, 25))
+        assertEquals("AB5", XlsxWorkbook.ref(4, 27))
+    }
+
     /** Writes the two reports with a realistic roster so they can be opened and looked at. */
     @Test
     fun `sample reports`() {
@@ -390,6 +459,12 @@ class CheckInsTest {
         File(out, "leadership.html").writeText(CheckInReport.leadershipHtml(roster, today, sender))
         val sam = roster.filter { it.manager == "Sam Lee" }
         File(out, "manager.html").writeText(CheckInReport.managerHtml("Sam Lee", sam, today, sender))
+        val teams = CheckIns.group(roster, byManager = false).map { (dept, list) ->
+            CheckInReport.Team(dept, list.first().manager, list.firstOrNull { it.managerEmail.isNotBlank() }?.managerEmail.orEmpty(), list)
+        }
+        val built = TrackerWorkbook.build(teams, today, sender)
+        File(out, "trackers.xlsx").writeBytes(built.bytes)
+        File(out, "bulk-email.txt").writeText(CheckInReport.batchEmail(teams, "trackers.xlsx", built.tabs, today, sender, "alex@mercygeneral.org").let { "To: ${it.to}\nSubject: ${it.subject}\n\n${it.body}" })
         File(out, "email.txt").writeText(CheckInReport.managerEmail("Sam Lee", sam, today, sender).let { "To: ${it.to}\nSubject: ${it.subject}\n\n${it.body}" })
         assertEquals(12, roster.size)
     }

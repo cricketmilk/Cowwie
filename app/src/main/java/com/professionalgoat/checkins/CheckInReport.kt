@@ -30,7 +30,11 @@ object CheckInReport {
      * something is overdue, a heads-up when something is coming due, a short
      * thank-you when everything is in.
      */
-    fun managerEmail(manager: String, hires: List<Hire>, today: LocalDate, sender: Sender = Sender(), to: String? = null): EmailDraft {
+    fun managerEmail(
+        manager: String, hires: List<Hire>, today: LocalDate, sender: Sender = Sender(), to: String? = null,
+        /** What the message says is attached: the PDF "tracker", or the Excel "workbook". */
+        attachment: String = "tracker",
+    ): EmailDraft {
         // In the lists a rehire is marked, so "new hire" is not read as "first time here".
         fun who(h: Hire) = if (h.rehire) "${h.name} (rehire)" else h.name
         val overdue = CheckIns.overdue(hires, today)
@@ -70,7 +74,11 @@ object CheckInReport {
             b.append("\nNo longer with us, so nothing further is needed for ${if (left.size == 1) "this person" else "these"}:\n\n")
             left.forEach { b.append("  • ${it.name}: terminated ${it.terminatedOn!!.format(short)}\n") }
         }
-        b.append("\nThe attached tracker shows every milestone for your new ${if (hires.size == 1) "hire" else "hires"}, so you can see what is ahead.\n")
+        if (attachment == "workbook") {
+            b.append("\nThe attached workbook lists every check-in for your new ${if (hires.size == 1) "hire" else "hires"} with its due date, and shows what HR has received so far. An empty Received box is still owed; you can fill them in as you go to keep your own record.\n")
+        } else {
+            b.append("\nThe attached tracker shows every milestone for your new ${if (hires.size == 1) "hire" else "hires"}, so you can see what is ahead.\n")
+        }
         b.append("\nThank you,\n")
         b.append(listOf(sender.name, sender.organization).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Human Resources" })
         b.append("\n")
@@ -126,23 +134,25 @@ object CheckInReport {
     fun teamHtml(team: Team, today: LocalDate, sender: Sender): String = managerHtml(team.recipient, team.hires, today, sender)
 
     /**
-     * Every team's email in one message to the work inbox, with every tracker
-     * attached: one trip through the personal mail app instead of one per
-     * department. Each block is copied into a new email at work with its PDF.
-     * [attachmentNames] are the files in the same order as [teams].
+     * The cover email for the bulk send: one workbook attached, a tab per
+     * department, on its way through the work inbox. Each block below it is
+     * that department's own message, ready to copy into a new email at work.
+     * [tabs] are the workbook's tab names in the same order as [teams].
      */
-    fun batchEmail(teams: List<Team>, attachmentNames: List<String>, today: LocalDate, sender: Sender, workEmail: String): EmailDraft {
+    fun batchEmail(teams: List<Team>, workbookName: String, tabs: List<String>, today: LocalDate, sender: Sender, workEmail: String): EmailDraft {
         val b = StringBuilder()
-        b.append("${plural(teams.size, "tracker")} attached, one per list. Each message below is ready to copy into a new email with its attachment.\n")
+        b.append("Attached: $workbookName, with a Summary tab and one tab for each of ${plural(teams.size, "department")}. ")
+        b.append("It shows everything received as of ${today.format(medium)}.\n\n")
+        b.append("To send a department its own list: in Excel, right-click that tab, choose Move or Copy, pick (new book) and tick Create a copy, then save it and attach it to the message below.\n")
         teams.forEachIndexed { i, team ->
-            val d = managerEmail(team.contact, team.hires, today, sender, to = team.email)
+            val d = managerEmail(team.contact, team.hires, today, sender, to = team.email, attachment = "workbook")
             b.append("\n━━━━━━━━━━ ${i + 1} of ${teams.size} ━━━━━━━━━━\n")
             b.append("To: ${if (d.to.isBlank()) team.recipient else "${team.recipient} <${d.to}>"}\n")
             b.append("Subject: ${d.subject}\n")
-            b.append("Attach: ${attachmentNames.getOrElse(i) { "" }}\n\n")
+            b.append("Tab: ${tabs.getOrElse(i) { team.heading }}\n\n")
             b.append(d.body)
         }
-        return EmailDraft(workEmail, "New hire check-in trackers to send: ${today.format(medium)} (${plural(teams.size, "list")})", b.toString())
+        return EmailDraft(workEmail, "New hire check-in trackers to send: ${today.format(medium)} (${plural(teams.size, "department")})", b.toString())
     }
 
     /** "Okafor, Dana" and "Dr. Dana Okafor" are both Dana. */
