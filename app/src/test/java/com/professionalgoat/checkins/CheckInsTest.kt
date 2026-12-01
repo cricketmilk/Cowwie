@@ -161,6 +161,16 @@ class CheckInsTest {
         assertEquals(listOf("Dana Okafor", "Priya Shah", "Marcus Bell", "Grace Liu", "Tom Nguyen"), r.hires.map { it.name })
         assertEquals(emptyList<String>(), r.skipped)
         assertEquals("the extra column is passed over", IGNORE, r.columns.last())
+        // A header remembered from some other list does not pull the payroll sheet off course.
+        val other = listOf("Name", "Department", "Manager", "Start Date")
+        val rows = "Okafor\tDana\tICU\t11/3/2026\t\t\nShah\tPriya\tLab\t3/14/2019\t10/5/2026\t6/30/2022"
+        val r2 = HireImport.parse(rows, today, remembered = other)
+        assertEquals(listOf("Dana Okafor", "Priya Shah"), r2.hires.map { it.name })
+        assertEquals(listOf("ICU", "Lab"), r2.hires.map { it.department })
+        // Nor does a sheet where half the surnames are two words.
+        val r3 = HireImport.parse("De La Cruz\tMaria\tICU\t11/3/2026\nVan Dyke\tTom\tLab\t11/4/2026\nOkafor\tDana\tICU\t11/5/2026\nSt James\tAnn\tICU\t11/6/2026", today)
+        assertEquals(listOf("Maria De La Cruz", "Tom Van Dyke", "Dana Okafor", "Ann St James"), r3.hires.map { it.name })
+        assertEquals(listOf("ICU", "Lab", "ICU", "ICU"), r3.hires.map { it.department })
         // And with no header at all, an extra column on the end still leaves it the payroll sheet.
         val bare = HireImport.parse("Okafor\tDana\tICU\t11/3/2026\t\t\tActive\nShah\tPriya\tLab\t11/4/2026\t\t\tActive", today)
         assertEquals(listOf("Dana Okafor", "Priya Shah"), bare.hires.map { it.name })

@@ -64,6 +64,33 @@ class HireRepositoryTest {
     }
 
     @Test
+    fun `pasting again puts right the people an earlier version read the wrong way round`() {
+        val repo = HireRepository(ApplicationProvider.getApplicationContext())
+        // As an earlier version saved them from headerless rows: surname as the name, given name
+        // as the department, the department pushed along into the manager.
+        repo.addAll(listOf(
+            ParsedHire("Okafor", "Dana", "ICU", "", d("2026-11-03")),
+            ParsedHire("Shah", "Priya", "Lab", "", d("2026-11-04")),
+        ), false, today)
+        repo.setDone(repo.load().first { it.name == "Okafor" }.id, Milestone.D30, d("2026-12-03"))
+
+        // The same rows pasted now, read correctly.
+        val added = repo.addAll(HireImport.parse("Okafor\tDana\tICU\t11/3/2026\nShah\tPriya\tLab\t11/4/2026\nBell\tMarcus\tICU\t11/5/2026", today).hires, false, today)
+        assertEquals("only the one who was not there before is new", 1, added)
+        assertEquals(2, repo.repaired)
+        val all = repo.load()
+        assertEquals(listOf("Dana Okafor", "Priya Shah", "Marcus Bell"), all.map { it.name })
+        assertEquals(listOf("ICU", "Lab", "ICU"), all.map { it.department })
+        assertEquals("the stray department is gone from the manager field", listOf("", "", ""), all.map { it.manager })
+        assertEquals("what was marked received is kept", setOf("30d"), all[0].done.keys)
+        // And the other way round, as it was described: the given name as the name, the surname as the department.
+        val repo2 = HireRepository(ApplicationProvider.getApplicationContext())
+        repo2.addAll(listOf(ParsedHire("Tom", "Nguyen", "", "", d("2026-10-12"))), false, today)
+        repo2.addAll(HireImport.parse("Nguyen\tTom\tEmergency\t10/12/2026", today).hires, false, today)
+        assertEquals("Tom Nguyen" to "Emergency", repo2.load().first { it.name.contains("Nguyen") }.let { it.name to it.department })
+    }
+
+    @Test
     fun `who gets each department's list is remembered, whatever the capitals`() {
         val repo = HireRepository(ApplicationProvider.getApplicationContext())
         assertNull(repo.contact("ICU"))

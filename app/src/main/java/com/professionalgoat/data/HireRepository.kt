@@ -56,9 +56,33 @@ class HireRepository(context: Context) {
     fun addAll(parsed: List<ParsedHire>, markPastAsDone: Boolean, today: LocalDate): Int {
         val all = load().toMutableList()
         var added = 0
+        repaired = 0
         for (p in parsed) {
             val start = p.start.toEpochDay()
             val same = all.indexOfFirst { it.name.equals(p.name, ignoreCase = true) && it.startEpochDay == start }
+            // Someone saved earlier from the same row read the wrong way round: their surname or
+            // given name went in as the department. Same start day, and their name plus their
+            // "department" are exactly this person's name. Put right in place, keeping what was
+            // marked received.
+            val misread = if (same >= 0) -1 else all.indexOfFirst { h ->
+                h.startEpochDay == start && h.department.isNotBlank() &&
+                    words("${h.name} ${h.department}") == words(p.name) && !h.name.equals(p.name, ignoreCase = true)
+            }
+            if (misread >= 0) {
+                val h = all[misread]
+                all[misread] = h.copy(
+                    name = p.name,
+                    department = p.department,
+                    // The real department had been pushed along into the manager field.
+                    manager = if (h.manager.equals(p.department, ignoreCase = true)) p.manager else h.manager.ifBlank { p.manager },
+                    managerEmail = h.managerEmail.ifBlank { p.managerEmail },
+                    rehire = h.rehire || p.rehire,
+                    firstHireEpochDay = h.firstHireEpochDay ?: p.originalHire?.toEpochDay(),
+                    terminatedEpochDay = p.terminated?.toEpochDay() ?: h.terminatedEpochDay,
+                )
+                repaired++
+                continue
+            }
             val cameBack = if (same < 0 && p.rehire) {
                 all.indexOfFirst { it.name.equals(p.name, ignoreCase = true) && it.startEpochDay < start }
             } else -1
@@ -99,6 +123,13 @@ class HireRepository(context: Context) {
         save(spreadManagerEmails(all))
         return added
     }
+
+    /** How many entries the last [addAll] put right in place (see there). */
+    var repaired: Int = 0
+        private set
+
+    /** The words of a name, lower-cased and sorted: "Okafor Dana" and "Dana Okafor" are the same words. */
+    private fun words(s: String): List<String> = s.lowercase().split(Regex("[\\s,]+")).filter { it.isNotBlank() }.sorted()
 
     fun setDone(id: String, milestone: Milestone, on: LocalDate?) {
         save(load().map {

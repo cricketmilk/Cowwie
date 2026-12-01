@@ -465,7 +465,12 @@ fun CheckInsScreen(
                 importText = null
                 if (reviewingReceived) { settings.dropPending = ""; received = ""; reviewingReceived = false }
                 val already = parsed.size - added
-                toast("Added $added" + if (already > 0) " · $already already tracked" else "")
+                val fixed = repo.repaired
+                toast(listOfNotNull(
+                    "Added $added",
+                    "$fixed corrected".takeIf { fixed > 0 },
+                    "${already - fixed} already tracked".takeIf { already - fixed > 0 },
+                ).joinToString(" · "))
             },
         )
     }

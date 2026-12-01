@@ -95,9 +95,13 @@ object HireImport {
         val first = if (headerAt != null) headerAt + 1 else 0
         val body = rows.drop(first)
 
+        // With no header, the payroll export's order (last, first, department, hire date, new hire
+        // date, termination date) is what the rows are taken to be whenever they fit it. It is tried
+        // before a remembered header: that sheet is what this is for, and reading it as anything
+        // else puts a name in the department.
         val assumed = if (found != null || forced != null) null else when {
-            remembered != null && fits(remembered, body, today, strict = false) -> remembered
             fits(PAYROLL_HEADER, body, today, strict = true) -> PAYROLL_HEADER
+            remembered != null && fits(remembered, body, today, strict = false) -> remembered
             else -> null
         }
         val header = (forced ?: found ?: assumed)?.let { mapHeader(it) }
@@ -169,8 +173,10 @@ object HireImport {
         if (strict) {
             val last = cols[Col.LAST]; val first = cols[Col.FIRST]
             if (last == null || first == null) return false
-            // Mostly one-word surnames: "Okafor", not "Dana Okafor".
-            if (real.count { r -> r.getOrNull(last)?.trim()?.contains(' ') == false } < real.size * 0.6) return false
+            // Only a first column that is nearly all two-word entries ("Dana Okafor") is taken as full
+            // names, and so as some other list. Surnames like "De La Cruz" are common enough that a
+            // sheet with a good share of them must still be read as the payroll sheet.
+            if (real.count { r -> r.getOrNull(last)?.trim()?.contains(' ') == false } < real.size * 0.25) return false
         }
         return true
     }
