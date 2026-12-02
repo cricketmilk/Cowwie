@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.5.1
+ * Version: 1.6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
  *
@@ -294,11 +294,11 @@ add_action('init', function () {
     header('Referrer-Policy: no-referrer');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
-    if (isset($_GET['labels'])) {
-        // The label maker handles what must never travel, so this page is forbidden to
+    if (isset($_GET['labels']) || isset($_GET['names'])) {
+        // The label maker and the name filler handle what must never travel, so this page is forbidden to
         // connect to anything at all, this site included. The browser enforces it.
         header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-        echo strtr(file_get_contents(plugin_dir_path(__FILE__) . 'labels.html'), array('{{NONCE}}' => esc_attr($nonce)));
+        echo strtr(file_get_contents(plugin_dir_path(__FILE__) . (isset($_GET['names']) ? 'names.html' : 'labels.html')), array('{{NONCE}}' => esc_attr($nonce)));
         exit;
     }
     header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");

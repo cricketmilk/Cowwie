@@ -45,6 +45,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 #labels{--x:.819;--y:-.574;--g:"\25AD";--w:-1.3s}
 #full{--x:.819;--y:.574;--g:"\2922";--w:-2.6s}
 #forget{--x:-.819;--y:.574;--g:"\2715";--w:-3.4s}
+#note{--x:-1;--y:0;--g:"\270E";--w:-.7s}
+#names{--x:1;--y:0;--g:"Aa";--w:-2s}
+/* A note about a case, not a list: the send star turns pale to say so. */
+body[data-mode=note] #send .star{background:var(--ghost)}
 #send{position:absolute;left:50%;top:calc(50% + var(--d)*.5);width:68px;height:68px;transform:translate(-50%,-50%) scale(0);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;display:grid;place-items:center}
 #send .star{width:68px;height:68px;opacity:1;position:absolute;animation:pulse 2.2s ease-in-out infinite}
 #count{position:relative;color:#1a1200;font:700 15px/1 ui-monospace,Menlo,Consolas,monospace}
@@ -85,6 +89,8 @@ body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-even
   <button id="sound" class="point" type="button" aria-label="Sound" title="Sound" aria-pressed="true"><span class="star"></span></button>
   <a id="labels" class="point" aria-label="Labels" title="Labels"><span class="star"></span></a>
   <button id="full" class="point" type="button" aria-label="Full screen" title="Full screen"><span class="star"></span></button>
+  <button id="note" class="point" type="button" aria-label="Send as a note about a case" title="Send as a note about a case" aria-pressed="false"><span class="star"></span></button>
+  <a id="names" class="point" aria-label="Fill in names" title="Fill in names"><span class="star"></span></a>
   <button id="forget" class="point" type="button" aria-label="Forget this computer" title="Forget this computer" hidden><span class="star"></span></button>
 </div>
 <script nonce="{{NONCE}}">
@@ -95,6 +101,13 @@ body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-even
   var body = document.body, pass = el('pass'), open = el('open'), keep = el('keep');
   var t = el('t'), send = el('send'), count = el('count'), forget = el('forget');
   el('labels').href = location.pathname + location.search + '&labels';
+  el('names').href = location.pathname + location.search + '&names';
+  // A note about a case goes with a mark on its first line, so the phone files it under Cases and not as a hire list.
+  var NOTE = '#case\n', noteBtn = el('note');
+  noteBtn.addEventListener('click', function () {
+    var on = noteBtn.getAttribute('aria-pressed') !== 'true';
+    noteBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) body.dataset.mode = 'note'; else delete body.dataset.mode; t.focus();
+  });
   var utf8 = new TextEncoder();
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -261,7 +274,7 @@ body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-even
   }
   async function go() {
     if (send.disabled || body.dataset.state !== 'open') return;
-    var bytes = utf8.encode(t.value);
+    var bytes = utf8.encode((body.dataset.mode === 'note' ? NOTE : '') + t.value);
     if (bytes.length > MAX) { settle('failed', 'open', 1400); return; }
     state('sending');
     try {

@@ -58,8 +58,9 @@ read is set aside and the last good copy used.
   (check-ins past due, follow-ups due, meetings left), the next meeting with a
   countdown, the check-ins closest to or past their due date (tap the circle
   when the form comes in), today's follow-ups, anything the desk sent, and
-  tiles for Check-ins, Follow-ups, People, Add hires, the leadership report
-  and a voice note. The version is printed at the bottom.
+  tiles for Check-ins, Cases, Follow-ups, People, Add hires, the leadership
+  report and a voice note. A Cases card shows doctor visits and return dates
+  coming up. The version is printed at the bottom.
 - **Desk clock**: the always-on face, opened from Home. Keeps the screen
   awake, full-screen, pure-black OLED theme with a pixel shift every five
   minutes. Back returns to Home.
@@ -76,6 +77,9 @@ read is set aside and the last good copy used.
 - **Check-ins**: every new hire's 30, 60 and 90-day check-ins, 90-day
   evaluation, 6-month and 1-year check-ins, laid out with due dates the moment
   the hire list goes in. See *New hire check-ins* below.
+- **Cases**: leaves of absence and injury (loss prevention) cases, kept under
+  made-up placeholders instead of names and updated by typing one line. See
+  *Cases* below.
 - **People**: take a picture, say their name, add role, department and a note.
   New hires at orientation, candidates, the charge nurse you met once. Share or
   save a photo, or start a follow-up about them.
@@ -168,6 +172,44 @@ date; the 90-day evaluation falls with the 90-day check-in. The roster lives
 in `hires.json` in the app's private storage and goes nowhere except in the
 reports you choose to send.
 
+### Cases
+
+Home → **Cases**. Leaves of absence and injuries, tracked from one line typed
+whenever something happens.
+
+- **No names.** Each person is a placeholder you make up ("Maple Lantern").
+  Nothing stored, backed up, sent or exported says who a case is about; the
+  key from placeholder to person is yours to keep somewhere else, and the app
+  never asks for it. If a new placeholder matches a name on the hire list, the
+  app says so and asks for a made-up one. Placeholders hide who, not what:
+  a note that only one person could fit still points at them, and so can a
+  unit in a small department (the unit can be left off).
+- **One line.** Start with the placeholder, then say what happened:
+
+      maple lantern ICU back strain 12/3, saw dr, light duty, no lifting over 10, next dr 12/17
+      maple lantern cleared full duty 12/20
+      river stone FMLA starts 12/8, back 1/19
+
+  The app works out whether it is an injury or a leave and picks out the unit,
+  dates, treatment, lost time, work release, restrictions, temporary
+  assignment, next doctor visit, leave type and expected return. It shows what
+  it understood before anything is saved, and every field can be corrected
+  there. It is pattern matching, not a mind reader: look before you file.
+- **It keeps itself current.** A later line about the same placeholder updates
+  their open case and is added to its timeline. "Cleared" or "returned" closes
+  it. *Needs you* lists doctor visits and return dates within a week or
+  already past, and cases with no update in 30 days.
+- **From the work computer.** The paste page's pencil star sends a line as a
+  note (see `wordpress/README.md`). It waits under *From your computer* in
+  Cases until you file it.
+- **Getting it out.** *Email to work* or *Share the file* builds an Excel
+  workbook with a Loss Prevention tab and an LOA tab: open cases first, then
+  those closed in the last 45 days. It lists placeholders; the site's
+  *Fill in names* page puts the names in on the work computer.
+
+Cases live in `cases.json` in the app's private storage, sealed with a key
+held by the phone's Keystore, and ride in the encrypted backup.
+
 ### Setup
 
 1. Build: `./gradlew assembleDebug` with `JAVA_HOME` pointed at Android
@@ -196,6 +238,11 @@ app/src/main/java/com/professionalgoat/
 ├── TasksActivity.kt             # hosts TasksScreen (follow-ups)
 ├── CheckInsActivity.kt          # hosts CheckInsScreen; share target for hire lists
 ├── ReportActivity.kt            # hosts ReportScreen (preview, email, share, print)
+├── CasesActivity.kt             # hosts CasesScreen (leave and injury cases); kept out of screenshots
+├── cases/
+│   ├── Case.kt                  # a leave or an injury under a placeholder; what needs attention (unit-tested)
+│   ├── QuickLine.kt             # one typed line → what it says about a case (unit-tested)
+│   └── CasesWorkbook.kt         # the Loss Prevention and LOA tabs (unit-tested)
 ├── checkins/
 │   ├── Milestones.kt            # the six milestones, due dates, status, tallies (unit-tested)
 │   ├── HireImport.kt            # pasted rows / CSV → hires, with or without a header (unit-tested)
@@ -213,6 +260,7 @@ app/src/main/java/com/professionalgoat/
 │   ├── TaskRepository.kt        # follow-ups, JSON file
 │   ├── SafeFile.kt              # crash-safe files with a previous version and daily snapshots (unit-tested)
 │   ├── Backup.kt                # the backup in Documents/Shachiku, and restoring from one (unit-tested)
+│   ├── CaseRepository.kt        # the cases, sealed on disk (unit-tested)
 │   ├── HireRepository.kt        # new hires, what has been turned in, and who gets each department's list
 │   └── Settings.kt              # API key, model, desk pairing, bridge flags
 ├── desk/
@@ -227,6 +275,7 @@ app/src/main/java/com/professionalgoat/
 │   ├── HomeScreen.kt            # the hub: today's numbers, next meeting, urgent check-ins, tools
 │   ├── DashboardScreen.kt       # the desk clock: clock, goat, digest, briefs, follow-ups, agenda
 │   ├── TasksScreen.kt           # follow-ups list and editor
+│   ├── CasesScreen.kt           # the one-line box, what it understood, open and closed cases
 │   ├── CheckInsScreen.kt        # grouped hires, milestone boxes, import and edit dialogs
 │   ├── ReportScreen.kt          # report preview with Draft email / Share / Print
 │   ├── PeopleScreen.kt          # faces grid, details, follow up, share

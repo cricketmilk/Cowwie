@@ -29,13 +29,16 @@ in, goes red when a passphrase is wrong or a send fails, and flares when one
 lands. The small star beside the passphrase line is "remember on this
 computer".
 
-Ringed stars sit at four points around the mark. Each does one thing, and shows
+Ringed stars sit at six points around the mark. Each does one thing, and shows
 its sign when the pointer finds it:
 
 - top left: the music, off and on (the choice is remembered);
 - top right: the label maker;
+- right: fill in names (see *Fill in names* below);
 - bottom right: full screen;
-- bottom left: forget this computer (there only when it is remembered).
+- bottom left: forget this computer (there only when it is remembered);
+- left: the pencil, which sends what you type as a note about a case instead
+  of a hire list (see *A note about a case* below).
 
 **The music** is not a recording. The page makes it as it plays: a low drone,
 slow chords in one bright scale that melt into each other, and an occasional
@@ -151,6 +154,40 @@ for plain cards. The outline box, the two nudges (kept separately for each
 sheet) and the no-sending rule work exactly as for the labels. The file is
 `nameplates.docx`.
 
+## A note about a case
+
+The phone app keeps leave and injury cases under made-up placeholders, never
+names (see *Cases* in the main README). To add to one from this computer, open
+the page, click the pencil star on the left (the send star turns pale while it
+is on), type a line such as
+
+    maple lantern cleared full duty 12/20
+
+and send it. It is encrypted and collected exactly like a pasted hire list;
+the only difference is a mark on its first line, inside the encryption, that
+tells the phone to hold it under Cases for you to look over and file. Click
+the pencil again to go back to pasting hire lists. Start the line with the
+placeholder, and do not type a real name.
+
+## Fill in names
+
+The workbook the phone makes from Cases lists people under their placeholders.
+The star on the right opens a page that writes the names in, on this computer:
+
+1. Drop in the workbook (or click to choose it).
+2. Paste your key, one person to a line: the placeholder, a tab, the name.
+   Two columns copied from Excel are exactly that. A header row is ignored.
+3. Click the star. A copy called `<workbook> (names).xlsx` is downloaded with
+   every placeholder replaced, wherever it appears, in any letter case. The
+   page then says how many people it named and lists anyone still under a
+   placeholder because they were not in your key.
+
+Like the label maker, this page is served forbidden to connect to anything
+(`connect-src 'none'`): the workbook, the key and the names are read and
+written inside the tab and cannot be sent. Nothing is kept; the key is gone
+when you leave the page. The key itself lives wherever you keep it. The site
+and the phone never see it. The file is `names.html`.
+
 ## Limits
 
 One drop is at most about 200 KB of text; five may wait on a channel; five
@@ -168,6 +205,10 @@ that what arrives decrypts with that phone's key.
 `goat-drop-test/e2e-labels.js <door> <dir>` is the label maker: it pastes rows,
 downloads the Word file, and has the page try to send data out by every route
 to confirm the browser refuses each one.
+`goat-drop-test/e2e-names.js <door> <cases.xlsx> <dir>` is fill in names: it
+drops in a workbook the app really wrote (the app's `CasesTest` writes one to
+`CASES_OUT`), pastes a key, and checks that only the placeholders changed and
+that no request was made.
 
 ```bash
 # a throwaway WordPress on SQLite, served at 127.0.0.1:8088, with this folder's

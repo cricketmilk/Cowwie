@@ -45,7 +45,7 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   ok('and not through a wrong one', !/video/.test(res.headers.get('content-type') || ''));
   await page.waitForFunction(() => document.getElementById('swirl').currentTime > 0.2, null, { timeout: 8000 }).catch(() => {});
   ok('it plays behind the mark', await page.evaluate(() => { const v = document.getElementById('swirl'); return !v.paused && v.currentTime > 0.2 && v.muted; }));
-  ok('four points wait on the ring, one hidden until there is something to forget', (await page.locator('.point:visible').count()) === 3 && (await page.locator('.point').count()) === 4);
+  ok('six points wait on the ring, one hidden until there is something to forget', (await page.locator('.point:visible').count()) === 5 && (await page.locator('.point').count()) === 6);
   // Sound is made in the page; the star turns it off and on and the choice is kept.
   await page.click('#sound');
   ok('the sound star turns the music off, and remembers', (await page.getAttribute('#sound', 'aria-pressed')) === 'false' && (await page.evaluate(() => localStorage.getItem('goat-sound'))) === '0');
@@ -86,6 +86,21 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   await page.goto(`${SITE}/?d=${door}`);
   await until('open', 8000);
   ok('remembering skips the passphrase next time', (await state()) === 'open' && await page.isVisible('#forget'));
+
+  // A note for Cases: the pencil star marks what is sent, so the phone files it there and not as a hire list.
+  const note = 'maple lantern cleared full duty 12/20';
+  await page.click('#note');
+  ok('the pencil star turns on note mode', (await page.getAttribute('#note', 'aria-pressed')) === 'true' && (await page.evaluate(() => document.body.dataset.mode)) === 'note');
+  await page.fill('#t', note);
+  await page.click('#send');
+  await until('sent', 8000);
+  [s, j] = await post(`/c/${channel}/take`, { take });
+  const arrived = s === 200 && j.drops.length === 1 ? decrypt(j.drops[0].iv, j.drops[0].ct) : '';
+  ok('a note arrives marked as a note, and decrypts with the phone\'s key', arrived === '#case\n' + note, [s, arrived]);
+  ok('and what went over the wire shows neither the mark nor the note', !wire.join('\n').includes('#case') && !wire.join('\n').includes('lantern'));
+  await page.click('#note');
+  ok('the star turns it off again', (await page.getAttribute('#note', 'aria-pressed')) === 'false' && (await page.evaluate(() => document.body.dataset.mode || '')) !== 'note');
+  await until('open', 8000);
   const stored = await page.evaluate(() => localStorage.getItem('goat-drop'));
   ok('what is remembered is not the passphrase itself', stored && !passphrase.split(' ').some(w => stored.includes(' ' + w)) && stored === channel + '.' + key, stored);
   await page.click('#forget');
