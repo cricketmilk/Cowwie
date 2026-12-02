@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--ink:#0b0c1f;--gold:#d9b25f;--ghost:#f5eedd;--red:#d40000;--jade:#7fd6a8;--s:max(112vh,66vw);--d:min(40vh,58vw);--r:min(40vh,41vw)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ink)}
+body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+[hidden]{display:none!important}
+button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:1px dashed rgba(217,178,95,.7);outline-offset:6px}
+#sky{position:fixed;inset:0;width:100%;height:100%}
+/* The void: the film, square, turning behind everything and fading into the sky at its rim. */
+#swirl{position:fixed;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);object-fit:cover;pointer-events:none;
+  -webkit-mask-image:radial-gradient(circle closest-side,#000 70%,transparent 99%);mask-image:radial-gradient(circle closest-side,#000 70%,transparent 99%);transition:filter .6s}
+#stage{position:fixed;inset:0}
+/* Where what is pasted goes: the still centre, darkened only once the way is open. */
+#portal{position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;transition:width .9s cubic-bezier(.2,.8,.2,1),height .9s cubic-bezier(.2,.8,.2,1),background .9s;background:radial-gradient(circle closest-side,rgba(5,5,14,0) 60%,transparent 100%)}
+#t{position:absolute;inset:16.5%;width:67%;height:67%;background:transparent;border:0;color:var(--ghost);font:inherit;resize:none;white-space:pre;overflow:auto;tab-size:11;caret-color:var(--gold);opacity:0;pointer-events:none;transition:opacity .6s .3s,transform .7s cubic-bezier(.6,0,.9,.4),filter .7s;scrollbar-width:thin;scrollbar-color:rgba(217,178,95,.4) transparent}
+#t:focus{outline:0}
+/* The mark, in the middle of it. It steps up and aside when the void opens. */
+#open{position:absolute;left:50%;top:50%;width:calc(var(--d)*1.15);aspect-ratio:1;transform:translate(-50%,-50%);transition:top .9s cubic-bezier(.2,.8,.2,1),width .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1),filter .5s;filter:drop-shadow(0 0 30px rgba(11,12,31,.9))}
+#open img{width:100%;height:100%;display:block;pointer-events:none;user-select:none;animation:float 9s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-1.6%) scale(1.012)}}
+#gate{position:absolute;left:50%;top:calc(50% + var(--d)*.69);transform:translateX(-50%);display:flex;align-items:center;gap:14px;transition:opacity .5s}
+#pass{width:min(440px,74vw);background:rgba(11,12,31,.45);border:0;border-bottom:1px solid rgba(217,178,95,.6);border-radius:6px 6px 0 0;color:var(--ghost);font:16px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;letter-spacing:.04em;caret-color:var(--gold);padding:6px 4px}
+#pass:focus{outline:0;border-bottom-color:var(--gold)}
+.star{display:block;width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.45;transition:opacity .3s,transform .3s,background .3s}
+.star:hover{opacity:.9}
+#keep[aria-pressed=true]{opacity:1;transform:rotate(45deg) scale(1.15)}
+/* Points on the ring. Each is a star that does one thing; its sign shows when the pointer finds it. */
+.point{position:absolute;left:calc(50% + var(--r)*var(--x));top:calc(50% + var(--r)*var(--y));width:44px;height:44px;margin:-22px;display:grid;place-items:center;text-decoration:none;filter:drop-shadow(0 0 7px rgba(217,178,95,.85))}
+.point .star{width:30px;height:30px;opacity:.9;background:#f3dda0;animation:glint 4.6s ease-in-out infinite;animation-delay:var(--w,0s)}
+.point:hover .star,.point:focus-visible .star{animation:none;transform:scale(1.45) rotate(45deg);opacity:1}
+.point::after{content:var(--g);position:absolute;top:100%;left:50%;transform:translateX(-50%);color:var(--gold);font:15px/1 "Segoe UI Symbol","Apple Symbols",sans-serif;opacity:0;transition:opacity .3s;pointer-events:none}
+.point:hover::after,.point:focus-visible::after{opacity:1}
+.point::before{content:"";position:absolute;inset:0;border:1px solid rgba(217,178,95,.5);border-radius:50%;transition:transform .3s,border-color .3s}
+.point:hover::before,.point:focus-visible::before{transform:scale(1.25);border-color:var(--gold)}
+.point[aria-pressed=false]{filter:none}
+.point[aria-pressed=false] .star{background:rgba(245,238,221,.4);animation:none}
+@keyframes glint{0%,100%{transform:scale(.8);opacity:.55}50%{transform:scale(1.12) rotate(12deg);opacity:1}}
+#sound{--x:-.819;--y:-.574;--g:"\266A"}
+#labels{--x:.819;--y:-.574;--g:"\25AD";--w:-1.3s}
+#full{--x:.819;--y:.574;--g:"\2922";--w:-2.6s}
+#forget{--x:-.819;--y:.574;--g:"\2715";--w:-3.4s}
+#send{position:absolute;left:50%;top:calc(50% + var(--d)*.5);width:68px;height:68px;transform:translate(-50%,-50%) scale(0);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;display:grid;place-items:center}
+#send .star{width:68px;height:68px;opacity:1;position:absolute;animation:pulse 2.2s ease-in-out infinite}
+#count{position:relative;color:#1a1200;font:700 15px/1 ui-monospace,Menlo,Consolas,monospace}
+@keyframes pulse{50%{transform:scale(1.14) rotate(8deg)}}
+@keyframes shake{20%,60%{margin-left:-12px}40%,80%{margin-left:12px}}
+
+body[data-state=open],body[data-state=sending],body[data-state=sent],body[data-state=failed]{--d:min(70vh,86vw)}
+body[data-state=open] #portal,body[data-state=sending] #portal,body[data-state=sent] #portal,body[data-state=failed] #portal{background:radial-gradient(circle closest-side,rgba(5,5,14,.84) 62%,rgba(5,5,14,.5) 82%,transparent 100%)}
+body[data-state=open] #open,body[data-state=sending] #open,body[data-state=sent] #open,body[data-state=failed] #open{top:0;width:130px;transform:translate(-50%,-4%);pointer-events:none}
+body[data-state=open] #gate,body[data-state=sending] #gate,body[data-state=sent] #gate,body[data-state=failed] #gate{opacity:0;pointer-events:none}
+body[data-state=open] #t,body[data-state=failed] #t{opacity:1;pointer-events:auto}
+body[data-state=open][data-rows]:not([data-rows="0"]) #send{transform:translate(-50%,-50%) scale(1)}
+/* Sent: what was pasted falls into the middle and is gone. */
+body[data-state=sending] #t,body[data-state=sent] #t{opacity:0;transform:scale(.02) rotate(200deg);filter:blur(3px);transition:opacity .7s,transform .7s cubic-bezier(.6,0,.9,.4),filter .7s}
+body[data-state=denied] #stage,body[data-state=failed] #stage{animation:shake .45s}
+body[data-state=denied] #open,body[data-state=failed] #open{filter:drop-shadow(0 0 26px var(--red)) saturate(1.5)}
+body[data-state=denied] #swirl,body[data-state=failed] #swirl{filter:sepia(1) hue-rotate(-55deg) saturate(3) brightness(.8)}
+body[data-state=checking] #open{filter:brightness(.7)}
+body[data-state=checking] #swirl,body[data-state=sending] #swirl{filter:brightness(1.3) saturate(1.3)}
+body[data-state=sent] #open{filter:drop-shadow(0 0 22px var(--jade))}
+body[data-state=sent] #swirl{filter:brightness(1.45)}
+body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body data-state="locked" data-rows="0">
+<canvas id="sky" aria-hidden="true"></canvas>
+<video id="swirl" aria-hidden="true" muted loop playsinline autoplay preload="auto" tabindex="-1"></video>
+<div id="stage">
+  <div id="portal">
+    <textarea id="t" aria-label="Rows to send" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+  </div>
+  <button id="open" type="button" aria-label="Unlock"><img alt="" src="{{LOGO}}"></button>
+  <div id="gate">
+    <input id="pass" type="text" aria-label="Passphrase" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">
+    <button id="keep" class="star" type="button" aria-label="Remember on this computer" title="Remember on this computer" aria-pressed="false"></button>
+  </div>
+  <button id="send" type="button" aria-label="Send to phone" disabled><span class="star"></span><span id="count"></span></button>
+  <button id="sound" class="point" type="button" aria-label="Sound" title="Sound" aria-pressed="true"><span class="star"></span></button>
+  <a id="labels" class="point" aria-label="Labels" title="Labels"><span class="star"></span></a>
+  <button id="full" class="point" type="button" aria-label="Full screen" title="Full screen"><span class="star"></span></button>
+  <button id="forget" class="point" type="button" aria-label="Forget this computer" title="Forget this computer" hidden><span class="star"></span></button>
+</div>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  var API = {{API}}, DOOR = {{DOOR}}, MAX = {{MAX}}, ROUNDS = 600000, STORE = 'goat-drop';
+  var el = function (id) { return document.getElementById(id); };
+  var body = document.body, pass = el('pass'), open = el('open'), keep = el('keep');
+  var t = el('t'), send = el('send'), count = el('count'), forget = el('forget');
+  el('labels').href = location.pathname + location.search + '&labels';
+  var utf8 = new TextEncoder();
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The page says nothing in words. Its state is on <body>, for the styles and the stars to follow:
+  //   locked · checking · denied · open · sending · sent · failed · gone
+  function state(s) { body.dataset.state = s; }
+  function settle(s, back, ms) { state(s); setTimeout(function () { if (body.dataset.state === s) state(back); }, ms); }
+
+  function fromB64(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a;
+  }
+  function toB64(a) {
+    var s = ''; for (var i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function post(path, data) {
+    return fetch(API + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', cache: 'no-store',
+      referrerPolicy: 'no-referrer', body: JSON.stringify(data)
+    });
+  }
+
+  // ------------------------------------------------------------------ the sky and the void
+  var sky = el('sky'), swirl = el('swirl'), sc = sky.getContext('2d');
+  var stars = [], last = 0;
+  swirl.src = location.pathname + location.search + '&v';
+  if (calm) { swirl.removeAttribute('autoplay'); swirl.pause(); }
+  function sparkle(c, x, y, r, a, col) {
+    c.globalAlpha = a; c.fillStyle = col; c.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var ang = Math.PI * i / 4 - Math.PI / 2, rr = i % 2 ? r * 0.26 : r;
+      c[i ? 'lineTo' : 'moveTo'](x + rr * Math.cos(ang), y + rr * Math.sin(ang));
+    }
+    c.closePath(); c.fill();
+  }
+  function size() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    sky.width = innerWidth * dpr; sky.height = innerHeight * dpr;
+    stars = [];
+    var n = Math.round(innerWidth * innerHeight / 11000);
+    for (var i = 0; i < n; i++) stars.push({ x: Math.random(), y: Math.random(), r: Math.random() < 0.1 ? 3 + Math.random() * 4 : 0.6 + Math.random() * 1.2, p: Math.random() * 6.3, s: 0.4 + Math.random() * 1.4, g: Math.random() < 0.7 });
+  }
+  function frame(now) {
+    last = now;
+    var dpr = sky.width / innerWidth;
+    sc.clearRect(0, 0, sky.width, sky.height);
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i], tw = 0.35 + 0.65 * Math.abs(Math.sin(now / 1000 * s.s + s.p));
+      var col = s.g ? 'rgb(217,178,95)' : 'rgb(245,238,221)';
+      if (s.r > 3) sparkle(sc, s.x * sky.width, s.y * sky.height, s.r * dpr, tw * 0.8, col);
+      else { sc.globalAlpha = tw * 0.7; sc.fillStyle = col; sc.beginPath(); sc.arc(s.x * sky.width, s.y * sky.height, s.r * dpr, 0, 6.3); sc.fill(); }
+    }
+    if (!calm && !document.hidden) requestAnimationFrame(frame);
+  }
+  size();
+  addEventListener('resize', size);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !calm) requestAnimationFrame(frame); });
+  requestAnimationFrame(frame);
+
+  // ------------------------------------------------------------------ the sound of it
+  // Nothing is downloaded: the music is made here, as it plays, and never comes round the same
+  // way twice. A low drone, slow chords that melt into one another, and now and then a bell,
+  // all in one bright scale and washed through a long made-up room. Browsers allow sound only
+  // after a first click or key, so that is when it begins, quietly.
+  var SOUND = 'goat-sound', soundBtn = el('sound'), audio = null, master = null, room = null, timers = [];
+  var wantSound = true; try { wantSound = localStorage.getItem(SOUND) !== '0'; } catch (e) {}
+  soundBtn.setAttribute('aria-pressed', wantSound ? 'true' : 'false');
+  var D = 73.42; // D2
+  function hz(semi) { return D * Math.pow(2, semi / 12); }
+  // D lydian, as semitones above D2: open, weightless, never quite landing.
+  var CHORDS = [[12, 19, 26, 30], [9, 16, 24, 31], [7, 14, 23, 30], [14, 21, 28, 33], [4, 16, 23, 28]];
+  var BELLS = [36, 38, 40, 43, 45, 48, 50, 52, 55];
+  function voice(freq, type, peak, attack, hold, release, pan, cutoff) {
+    var now = audio.currentTime, g = audio.createGain(), f = audio.createBiquadFilter(), p = audio.createStereoPanner();
+    f.type = 'lowpass'; f.frequency.value = cutoff; p.pan.value = pan;
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(peak, now + attack);
+    g.gain.setValueAtTime(peak, now + attack + hold); g.gain.exponentialRampToValueAtTime(0.0001, now + attack + hold + release);
+    [-5, 6].forEach(function (cents) {
+      var o = audio.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = cents;
+      o.connect(f); o.start(now); o.stop(now + attack + hold + release + 0.1);
+    });
+    f.connect(g); g.connect(p); p.connect(master); p.connect(room);
+  }
+  function bell(semi, peak) {
+    if (!audio) return;
+    voice(hz(semi), 'sine', peak || 0.05, 0.02, 0, 5.5, Math.random() * 1.6 - 0.8, 6000);
+  }
+  function startSound() {
+    if (audio || !wantSound) return;
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    audio = new AC();
+    var out = audio.createGain(); out.gain.setValueAtTime(0, audio.currentTime); out.gain.linearRampToValueAtTime(1.5, audio.currentTime + 5);
+    out.connect(audio.destination);
+    master = audio.createGain(); master.gain.value = 0.55; master.connect(out);
+    // The room: five seconds of fading noise, used as an echo.
+    var len = audio.sampleRate * 5, buf = audio.createBuffer(2, len, audio.sampleRate);
+    for (var ch = 0; ch < 2; ch++) { var d = buf.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    room = audio.createConvolver(); room.buffer = buf;
+    var wet = audio.createGain(); wet.gain.value = 0.9; room.connect(wet); wet.connect(out);
+    // The drone: a root and its fifth, breathing.
+    [0, 7].forEach(function (semi, i) {
+      var o = audio.createOscillator(), g = audio.createGain(), l = audio.createOscillator(), lg = audio.createGain();
+      o.type = 'sine'; o.frequency.value = hz(semi); g.gain.value = i ? 0.035 : 0.06;
+      l.frequency.value = 0.05 + i * 0.03; lg.gain.value = 0.02; l.connect(lg); lg.connect(g.gain);
+      o.connect(g); g.connect(master); g.connect(room); o.start(); l.start();
+    });
+    var step = 0;
+    function chord() {
+      if (!audio) return;
+      CHORDS[step++ % CHORDS.length].forEach(function (semi, i) { voice(hz(semi), i % 2 ? 'sine' : 'triangle', 0.028, 5, 4, 8, (i - 1.5) / 2.2, 1100); });
+    }
+    function chime() {
+      if (!audio) return;
+      bell(BELLS[Math.floor(Math.random() * BELLS.length)]);
+      if (Math.random() < 0.35) setTimeout(function () { bell(BELLS[Math.floor(Math.random() * BELLS.length)], 0.03); }, 700);
+      timers[1] = setTimeout(chime, 2500 + Math.random() * 6000);
+    }
+    chord(); timers[0] = setInterval(chord, 11000); timers[1] = setTimeout(chime, 3000);
+  }
+  function stopSound() {
+    if (!audio) return;
+    clearInterval(timers[0]); clearTimeout(timers[1]);
+    var a = audio; audio = null; try { a.close(); } catch (e) {}
+  }
+  function firstTouch(e) {
+    if (e.target && e.target.closest && e.target.closest('#sound')) return; // that star decides for itself
+    startSound(); removeEventListener('pointerdown', firstTouch, true); removeEventListener('keydown', firstTouch, true);
+  }
+  addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
+  document.addEventListener('visibilitychange', function () { if (audio) { if (document.hidden) audio.suspend(); else audio.resume(); } });
+  soundBtn.addEventListener('click', function () {
+    wantSound = !wantSound;
+    if (wantSound) startSound(); else stopSound();
+    soundBtn.setAttribute('aria-pressed', wantSound ? 'true' : 'false');
+    try { localStorage.setItem(SOUND, wantSound ? '1' : '0'); } catch (e) {}
+  });
+  el('full').addEventListener('click', function () {
+    if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+  });
+  // The void answers what happens: it turns faster as something goes in, and rings when it has gone.
+  new MutationObserver(function () {
+    var st = body.dataset.state;
+    try { swirl.playbackRate = st === 'sending' ? 3 : st === 'checking' ? 2 : st === 'locked' || st === 'gone' ? 0.75 : 1; } catch (e) {}
+    if (st === 'sent') { bell(36, 0.07); setTimeout(function () { bell(43, 0.07); }, 160); setTimeout(function () { bell(48, 0.07); }, 320); }
+    if (st === 'open' && audio) bell(24, 0.06);
+    if ((st === 'denied' || st === 'failed') && audio) voice(hz(-11), 'triangle', 0.12, 0.02, 0, 1.2, 0, 400);
+  }).observe(body, { attributes: true, attributeFilter: ['data-state'] });
+  try { swirl.playbackRate = 0.75; } catch (e) {}
+
+  if (!window.crypto || !crypto.subtle) { state('gone'); return; }
+
+  // ------------------------------------------------------------------ what is pasted
+  var channel = null, key = null;
+  function rows() { return t.value.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; }).length; }
+  function refresh() {
+    var n = rows();
+    body.dataset.rows = n; count.textContent = n ? n : ''; send.disabled = n === 0;
+  }
+  async function start(ch, keyBytes) {
+    channel = ch;
+    key = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+    state('open'); refresh(); setTimeout(function () { t.focus(); }, 500);
+  }
+  async function go() {
+    if (send.disabled || body.dataset.state !== 'open') return;
+    var bytes = utf8.encode(t.value);
+    if (bytes.length > MAX) { settle('failed', 'open', 1400); return; }
+    state('sending');
+    try {
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: utf8.encode(channel), tagLength: 128 }, key, bytes);
+      var res = await post(channel, { iv: toB64(iv), ct: toB64(new Uint8Array(ct)) });
+      body.dataset.status = res.status;
+      if (res.ok) {
+        body.dataset.sent = rows();
+        setTimeout(function () { t.value = ''; refresh(); }, 650);
+        setTimeout(function () { settle('sent', 'open', 1800); }, 700);
+      } else if (res.status === 404) {
+        // No phone answers to this any more: forget it and shut.
+        try { localStorage.removeItem(STORE); } catch (x) {}
+        settle('failed', 'locked', 1400);
+      } else { settle('failed', 'open', 1400); }
+    } catch (e) { body.dataset.status = 0; settle('failed', 'open', 1400); }
+  }
+  t.addEventListener('input', refresh);
+  // After a paste the caret sits at the far end of the last row; show the rows from their beginning.
+  t.addEventListener('paste', function () { setTimeout(function () { t.scrollLeft = 0; t.scrollTop = 0; }, 0); });
+  t.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); go(); } });
+  send.addEventListener('click', go);
+
+  // ------------------------------------------------------------------ the passphrase
+  // Lower case, single spaces: "Apple  River-stone" and "apple river stone" are the same passphrase.
+  function tidy(s) { return s.toLowerCase().replace(/[^a-z]+/g, ' ').trim(); }
+  // 48 bytes from the passphrase: the first 32 are the key, the last 16 name the channel.
+  async function derive(phrase) {
+    var base = await crypto.subtle.importKey('raw', utf8.encode(phrase), 'PBKDF2', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf8.encode('goat-drop/v1/' + DOOR), iterations: ROUNDS }, base, 384);
+    var all = new Uint8Array(bits);
+    return { key: all.slice(0, 32), channel: toB64(all.slice(32, 48)) };
+  }
+  function saved() { try { return localStorage.getItem(STORE); } catch (e) { return null; } }
+  async function tryOpen() {
+    var phrase = tidy(pass.value);
+    if (body.dataset.state !== 'locked' && body.dataset.state !== 'denied') return;
+    if (phrase.split(' ').length < 4) { settle('denied', 'locked', 1100); return; }
+    state('checking');
+    try {
+      var d = await derive(phrase);
+      var res = await post(d.channel + '/check', {});
+      body.dataset.status = res.status;
+      if (res.ok) {
+        if (keep.getAttribute('aria-pressed') === 'true') { try { localStorage.setItem(STORE, d.channel + '.' + toB64(d.key)); forget.hidden = false; } catch (e) {} }
+        pass.value = '';
+        await start(d.channel, d.key);
+      } else { settle('denied', 'locked', 1100); }
+    } catch (e) { body.dataset.status = 0; settle('denied', 'locked', 1100); }
+  }
+  pass.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tryOpen(); } });
+  open.addEventListener('click', tryOpen);
+  keep.addEventListener('click', function () { keep.setAttribute('aria-pressed', keep.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); pass.focus(); });
+  forget.addEventListener('click', function () {
+    try { localStorage.removeItem(STORE); } catch (x) {}
+    history.replaceState(null, '', location.pathname + location.search);
+    location.reload();
+  });
+
+  // ------------------------------------------------------------------ which way in
+  // A link carries "<channel>.<key>" after the #, which browsers never send. Failing that, what
+  // this computer was asked to remember. Failing that, the passphrase.
+  var shape = /^([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/;
+  var m = shape.exec(location.hash.slice(1));
+  var kept = m ? null : shape.exec(saved() || '');
+  if (m) { start(m[1], fromB64(m[2])); }
+  else if (kept) { forget.hidden = false; start(kept[1], fromB64(kept[2])); }
+  else { pass.focus(); }
+})();
+</script>
+</body></html>

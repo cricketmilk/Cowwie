@@ -35,7 +35,7 @@ class PersonRepository(private val context: Context) {
     fun load(): List<Person> {
         if (!indexFile.exists()) return emptyList()
         return try {
-            val array = JSONArray(indexFile.readText())
+            val array = JSONArray(Vault.open(indexFile.readText()))
             (0 until array.length()).mapNotNull { i ->
                 val obj = array.getJSONObject(i)
                 val photo = File(obj.getString("photo"))

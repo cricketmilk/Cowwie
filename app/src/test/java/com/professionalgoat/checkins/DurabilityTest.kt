@@ -98,4 +98,83 @@ class DurabilityTest {
         assertTrue(wrong.contains("isn't a Shachiku backup"))
         assertEquals("a wrong file changes nothing", 2, HireRepository(context).load().size)
     }
+
+    // ------------------------------------------------------------ encryption
+
+    /** A key of our own for the test: the phone's secure hardware is not here. */
+    private fun withKey(block: () -> Unit) {
+        val before = com.professionalgoat.data.Vault.keySource
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(32) { (it * 7 + 3).toByte() }, "AES")
+        com.professionalgoat.data.Vault.keySource = { key }
+        try { block() } finally { com.professionalgoat.data.Vault.keySource = before }
+    }
+
+    @Test
+    fun `what is stored on the phone is sealed, and files from before are still read`() {
+        // Saved by an earlier version, in the clear.
+        val repo = roster()
+        val file = File(context.filesDir, "hires.json")
+        assertTrue("written before there was a key: plain", file.readText().contains("Dana Okafor"))
+
+        withKey {
+            // Read as it is, then sealed by the next save.
+            assertEquals(listOf("Dana Okafor", "Priya Shah"), HireRepository(context).load().map { it.name })
+            HireRepository(context).setDone(repo.load()[0].id, Milestone.D30, today)
+            val onDisk = file.readText()
+            assertTrue(onDisk, onDisk.startsWith("SHK1:"))
+            assertFalse("no name is readable in the file", onDisk.contains("Okafor") || onDisk.contains("Dana"))
+            assertFalse("nor in the copy kept of the previous version, once it has turned over", File(context.filesDir, "backups/hires.json.prev").let { f ->
+                HireRepository(context).setDone(repo.load()[0].id, Milestone.D60, today); f.readText().contains("Okafor")
+            })
+            val back = HireRepository(context).load()
+            assertEquals(listOf("Dana Okafor", "Priya Shah"), back.map { it.name })
+            assertEquals(setOf("30d", "60d"), back[0].done.keys)
+            // Two saves of the same list do not look alike on disk.
+            val a = com.professionalgoat.data.Vault.seal("same"); val b = com.professionalgoat.data.Vault.seal("same")
+            assertFalse(a == b); assertEquals("same", com.professionalgoat.data.Vault.open(b))
+        }
+
+        // Nothing from before is left in the clear either: not the live file, not any kept copy.
+        val everything = context.filesDir.walkTopDown().filter { it.isFile }.toList()
+        assertTrue(everything.size >= 3)
+        assertTrue(everything.joinToString { it.name }, everything.none { it.readText().contains("Okafor") })
+
+        // Without the key (another phone, or the files copied off this one) nothing can be read,
+        // and the unreadable file is kept, not overwritten with an empty list.
+        val sealed = file.readText()
+        assertTrue(HireRepository(context).load().isEmpty())
+        assertTrue(context.filesDir.listFiles()!!.any { it.name.startsWith("hires.json.corrupt-") && it.readText() == sealed })
+    }
+
+    @Test
+    fun `the backup that leaves the app is sealed with the passphrase`() {
+        val repo = roster()
+        repo.setDone(repo.load()[0].id, Milestone.D30, today)
+        TaskRepository(context).add("Call Kim back", today)
+        assertNull("no passphrase, no backup outside the app", Backup.sealedBundle(context))
+        assertFalse(Backup.protected(context))
+
+        Backup.setPassphrase(context, "correct horse battery")
+        assertTrue(Backup.protected(context))
+        val file = Backup.sealedBundle(context)!!
+        assertTrue(Backup.isSealed(file))
+        assertFalse("nothing readable in the file", file.contains("Okafor") || file.contains("Kim") || file.contains("hires"))
+        assertFalse("each backup is sealed afresh", file == Backup.sealedBundle(context))
+
+        // A new phone: nothing on it, and none of this phone's keys.
+        context.filesDir.listFiles()!!.forEach { it.deleteRecursively() }
+        context.getSharedPreferences("cowwie", 0).edit().clear().commit()
+
+        val missing = try { Backup.restore(context, file); "restored" } catch (e: Backup.NeedsPassphrase) { "asks" }
+        assertEquals("asks", missing)
+        val wrong = try { Backup.restore(context, file, "not the passphrase"); "" } catch (e: IllegalArgumentException) { e.message.orEmpty() }
+        assertTrue(wrong, wrong.contains("doesn't open"))
+        assertTrue("a wrong passphrase changes nothing", HireRepository(context).load().isEmpty())
+        val tampered = try { Backup.restore(context, file.replaceFirst("\"ct\": \"", "\"ct\": \"A"), "correct horse battery"); "" } catch (e: IllegalArgumentException) { e.message.orEmpty() }
+        assertTrue("an altered file is refused", tampered.isNotEmpty())
+
+        val r = Backup.restore(context, file, "correct horse battery")
+        assertEquals(2, r.hires); assertEquals(1, r.followUps)
+        assertEquals(setOf("30d"), HireRepository(context).load().first { it.name == "Dana Okafor" }.done.keys)
+    }
 }

@@ -18,11 +18,13 @@
         </intent>
     </queries>
 
-    <!-- allowBackup: the roster and follow-ups ride along with the phone's own
-         backup (Google One / device transfer) and come back on a reinstall or
-         a new phone. Backup.kt keeps a second copy in Documents/Shachiku. -->
+    <!-- allowBackup off: the app's files are sealed with a key that never
+         leaves this phone, so a copy in the phone's cloud backup could not be
+         read anywhere else, and the settings it would also carry are not
+         sealed. What moves to a new phone is the passphrase-sealed file
+         Backup.kt keeps in Documents/Shachiku. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

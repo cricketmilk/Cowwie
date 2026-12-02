@@ -161,4 +161,13 @@ class ScreenshotTest {
         tap("Paste from my computer")
         screenShot("drop-link")
     }
+
+    @Test
+    fun importColumns() {
+        // Rows as copied from the payroll sheet, without their header.
+        pairDropForShow("Okafor\tDana\tICU\t11/3/2026\t\t\nShah\tPriya\tICU\t3/14/2019\t10/5/2026\t6/30/2022\nBell\tMarcus\tPharmacy\t9/8/2026\t\t11/20/2026")
+        compose.setContent { GoatTheme { CheckInsScreen(onBack = {}) } }
+        tap("3 new hires received from your computer")
+        screenShot("import-columns")
+    }
 }

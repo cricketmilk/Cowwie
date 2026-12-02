@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--ink:#0b0c17;--gold:#d9b25f;--ghost:#f5eedd;--red:#d40000}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--ink)}
+body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:grid;grid-template-columns:minmax(280px,1fr) auto;gap:28px;padding:26px 30px}
+[hidden]{display:none!important}
+button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:1px dashed rgba(217,178,95,.7);outline-offset:4px}
+#left{display:flex;flex-direction:column;gap:14px;min-height:0}
+#t{flex:1;min-height:220px;width:100%;background:rgba(245,238,221,.04);border:1px solid rgba(217,178,95,.3);border-radius:10px;color:var(--ghost);font:inherit;padding:14px 16px;resize:none;white-space:pre;overflow:auto;tab-size:14;caret-color:var(--gold);scrollbar-width:thin;scrollbar-color:rgba(217,178,95,.4) transparent}
+#t:focus{outline:0;border-color:var(--gold)}
+#t::placeholder{color:rgba(245,238,221,.32)}
+#bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+#bar label{display:flex;align-items:center;gap:7px;color:rgba(245,238,221,.6)}
+#bar input[type=number]{width:74px;background:transparent;border:0;border-bottom:1px solid rgba(217,178,95,.45);color:var(--ghost);font:inherit;padding:3px 2px;text-align:right}
+#bar input[type=checkbox]{accent-color:var(--gold);width:15px;height:15px}
+#count{color:var(--gold);min-width:3ch}
+#bad{color:#ff8d8d}
+.star{display:block;width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.35;transition:opacity .3s,transform .3s}
+.star:hover{opacity:.8}
+#make{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--gold);font-weight:700;letter-spacing:.08em;opacity:.3;pointer-events:none;transition:opacity .3s}
+#make .star{width:44px;height:44px;opacity:1}
+body[data-rows]:not([data-rows="0"]) #make{opacity:1;pointer-events:auto}
+body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.14) rotate(8deg)}}
+#sheets{overflow:auto;display:flex;flex-direction:column;gap:18px;padding-right:6px;scrollbar-width:thin;scrollbar-color:rgba(217,178,95,.4) transparent}
+/* One sheet, at 80 px to the inch: 4 in x 6 in. Black Calibri on white, as it prints. */
+.sheet{position:relative;flex:none;width:320px;height:480px;background:#fff;color:#111;border-radius:3px;font:11.7px/1.2 Calibri,Carlito,"Segoe UI",Arial,sans-serif}
+.label{position:absolute;display:grid;grid-template-columns:1fr auto;align-content:center;row-gap:2px;padding:0 6px;outline:1px dashed #c9c9c9;border-radius:4px;white-space:nowrap;overflow:hidden}
+.label .r{text-align:right}
+.label .empty{min-width:74px;height:13px;border-bottom:1px dotted #b9b9b9}
+#top{display:flex;justify-content:space-between;align-items:center}
+@media (max-width:760px){body{grid-template-columns:1fr}#sheets{flex-direction:row}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body data-rows="0">
+<div id="left">
+  <div id="top">
+    <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
+    <span><span id="count">0</span> <span id="bad"></span></span>
+  </div>
+  <textarea id="t" aria-label="Rows copied from Excel" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
+    placeholder="EMPLOYEE #&#9;LAST&#9;FIRST&#9;SSN&#9;HIRE DATE&#10;&#10;or, to add the SSN in Word yourself:&#10;&#10;EMPLOYEE #&#9;LAST&#9;FIRST&#9;HIRE DATE"></textarea>
+  <div id="bar">
+    <label title="Move everything down (+) or up (-), in inches. Remembered on this computer.">&#8597; <input id="dy" type="number" step="0.01" min="-0.4" max="0.4" value="0" aria-label="Move down, inches"></label>
+    <label title="Move everything right (+) or left (-), in inches. Remembered on this computer.">&#8596; <input id="dx" type="number" step="0.01" min="-0.25" max="0.25" value="0" aria-label="Move right, inches"></label>
+    <label title="Draw the label outlines, for a test print on plain paper"><input id="lines" type="checkbox"> &#9645;</label>
+    <button id="make" type="button" aria-label="Make the Word file" title="Make the Word file"><span>.docx</span><span class="star"></span></button>
+  </div>
+</div>
+<div id="sheets" aria-label="Preview"></div>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  // Nothing on this page talks to anything. It is served with connect-src 'none',
+  // so the browser itself refuses any request this script could make; the Word
+  // file is built here, in memory, and handed straight to the download folder.
+
+  // Avery 5216 (and 5202, 5215): a 4 x 6 in sheet of seven labels, each
+  // 3-7/16 x 2/3 in, touching, centred on the sheet. In twips (1/1440 in).
+  var PAGE_W = 5760, PAGE_H = 8640, LABEL_W = 4950, LABEL_H = 960, PER = 7;
+  var TOP = (PAGE_H - PER * LABEL_H) / 2, SIDE = (PAGE_W - LABEL_W) / 2;
+  var RIGHT_W = 1750, PAD = 115, STORE = 'goat-labels';
+
+  var el = function (id) { return document.getElementById(id); };
+  var t = el('t'), dy = el('dy'), dx = el('dx'), lines = el('lines'), sheets = el('sheets');
+
+  try {
+    var kept = JSON.parse(localStorage.getItem(STORE) || 'null'); // two offsets, never a row
+    if (kept) { dy.value = clamp(+kept.dy, -0.4, 0.4); dx.value = clamp(+kept.dx, -0.25, 0.25); }
+  } catch (e) {}
+
+  function clamp(n, lo, hi) { return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : 0; }
+
+  // ------------------------------------------------------------ reading rows
+
+  var HEADER = /^(emp(loyee)?\s*(#|no\.?|num(ber)?|id)?|last(\s*name)?|first(\s*name)?|name\s*-\s*(last|first)|ssn|social.*|(new\s*)?hire\s*date|date)$/i;
+
+  function ssn(s) {
+    var d = s.replace(/[\s-]/g, '');
+    if (!/^\d{1,9}$/.test(d)) return s;          // masked or odd: leave exactly as given
+    d = ('000000000' + d).slice(-9);             // Excel drops leading zeros from a number
+    return d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5);
+  }
+
+  function date(s) {
+    if (/^\d{5}$/.test(s)) {                     // an Excel date that lost its format
+      var d = new Date(Date.UTC(1899, 11, 30) + (+s) * 86400000);
+      return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '/' + d.getUTCFullYear();
+    }
+    return s.replace(/\s+0?0:00(:00)?(\s*[AP]M)?$/i, '');
+  }
+
+  function parse(text) {
+    var rows = [], bad = 0;
+    text.split(/\r?\n/).forEach(function (line) {
+      if (!line.trim()) return;
+      var c = line.indexOf('\t') >= 0 ? line.split('\t') : line.indexOf(',') >= 0 ? line.split(',') : line.trim().split(/\s{2,}/);
+      c = c.map(function (x) { return x.trim().replace(/^"(.*)"$/, '$1'); });
+      while (c.length > 4 && c[c.length - 1] === '') c.pop();
+      if (c.filter(function (x) { return HEADER.test(x); }).length >= 2) return;
+      var r;
+      if (c.length === 5) r = { emp: c[0], last: c[1], first: c[2], ssn: c[3] ? ssn(c[3]) : '', date: date(c[4]) };
+      else if (c.length === 4) r = { emp: c[0], last: c[1], first: c[2], ssn: '', date: date(c[3]) };
+      else { bad++; return; }
+      if (!r.last && !r.first) { bad++; return; }
+      r.name = r.last && r.first ? r.last + ', ' + r.first : r.last || r.first;
+      rows.push(r);
+    });
+    return { rows: rows, bad: bad };
+  }
+
+  // ------------------------------------------------------------ the preview
+
+  function node(cls, text) { var d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = text; return d; }
+
+  function draw() {
+    var p = parse(t.value), px = 80 / 1440;
+    var top = TOP + clamp(+dy.value, -0.4, 0.4) * 1440, left = SIDE + clamp(+dx.value, -0.25, 0.25) * 1440;
+    document.body.dataset.rows = p.rows.length;
+    el('count').textContent = p.rows.length;
+    el('bad').textContent = p.bad ? '(' + p.bad + ' ?)' : '';
+    el('bad').title = p.bad ? p.bad + ' line(s) did not have four or five columns and were left out' : '';
+    sheets.textContent = '';
+    for (var i = 0; i < Math.max(1, Math.ceil(p.rows.length / PER)); i++) {
+      var s = node('sheet');
+      for (var k = 0; k < PER; k++) {
+        var r = p.rows[i * PER + k], l = node('label');
+        l.style.cssText = 'left:' + left * px + 'px;top:' + (top + k * LABEL_H) * px + 'px;width:' + LABEL_W * px + 'px;height:' + LABEL_H * px + 'px';
+        if (r) {
+          var n = node('', r.name); n.style.fontSize = size(r.name) / 2 * 80 / 72 + 'px';
+          l.appendChild(n); l.appendChild(node('r', r.emp));
+          l.appendChild(r.ssn ? node('', r.ssn) : node('empty')); l.appendChild(node('r', r.date));
+        }
+        s.appendChild(l);
+      }
+      sheets.appendChild(s);
+    }
+    return p.rows;
+  }
+
+  /** Half-points for a name, shrunk so that a long one still fits its label on one line. */
+  function size(name) {
+    var room = (LABEL_W - RIGHT_W - PAD) / 20, need = name.length * 0.56; // points available; em-widths needed
+    return Math.max(14, Math.min(22, Math.floor(room / need * 2)));
+  }
+
+  // ------------------------------------------------------------ the Word file
+
+  function esc(s) { return String(s).replace(/[^\x09\x20-퟿-�]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  function para(text, half, right) {
+    var rpr = '<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:noProof/><w:sz w:val="' + half + '"/><w:szCs w:val="' + half + '"/></w:rPr>';
+    return '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="270" w:lineRule="exact"/>' +
+      '<w:ind w:left="' + (right ? 0 : PAD) + '" w:right="' + (right ? PAD : 0) + '"/>' + (right ? '<w:jc w:val="right"/>' : '') + rpr + '</w:pPr>' +
+      (text ? '<w:r>' + rpr + '<w:t xml:space="preserve">' + esc(text) + '</w:t></w:r>' : '') + '</w:p>';
+  }
+
+  function cell(width, a, b) {
+    return '<w:tc><w:tcPr><w:tcW w:w="' + width + '" w:type="dxa"/><w:noWrap/><w:vAlign w:val="center"/></w:tcPr>' + a + b + '</w:tc>';
+  }
+
+  function documentXml(rows, top, left, outline) {
+    var edge = function (n) { return '<w:' + n + ' w:val="' + (outline ? 'single' : 'nil') + '" w:sz="4" w:space="0" w:color="999999"/>'; };
+    var body = rows.map(function (r) {
+      return '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="' + LABEL_H + '" w:hRule="exact"/></w:trPr>' +
+        cell(LABEL_W - RIGHT_W, para(r.name, size(r.name)), para(r.ssn, 22)) +
+        cell(RIGHT_W, para(r.emp, 22, true), para(r.date, 22, true)) + '</w:tr>';
+    }).join('');
+    // What is left under the seventh label, less a sliver for the paragraph Word insists must end a document.
+    var bottom = Math.max(0, PAGE_H - top - PER * LABEL_H - 100);
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+      '<w:tbl><w:tblPr><w:tblW w:w="' + LABEL_W + '" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/>' +
+      '<w:tblBorders>' + edge('top') + edge('left') + edge('bottom') + edge('right') + edge('insideH') + '<w:insideV w:val="nil"/></w:tblBorders>' +
+      '<w:tblLayout w:type="fixed"/>' +
+      '<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>' +
+      '</w:tblPr><w:tblGrid><w:gridCol w:w="' + (LABEL_W - RIGHT_W) + '"/><w:gridCol w:w="' + RIGHT_W + '"/></w:tblGrid>' + body + '</w:tbl>' +
+      '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>' +
+      '<w:sectPr><w:pgSz w:w="' + PAGE_W + '" w:h="' + PAGE_H + '"/>' +
+      '<w:pgMar w:top="' + top + '" w:right="' + Math.max(0, PAGE_W - left - LABEL_W) + '" w:bottom="' + bottom + '" w:left="' + left + '" w:header="0" w:footer="0" w:gutter="0"/>' +
+      '</w:sectPr></w:body></w:document>';
+  }
+
+  var PARTS = {
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    'word/_rels/document.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>',
+    'word/settings.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'
+  };
+
+  var CRC = (function () { var t = [], n, c, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+  /** A zip with nothing compressed: a .docx is only that, and this needs no library. */
+  function zip(files) {
+    var enc = new TextEncoder(), chunks = [], central = [], at = 0;
+    var u16 = function (n) { return [n & 255, n >>> 8 & 255]; }, u32 = function (n) { return [n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255]; };
+    Object.keys(files).forEach(function (name) {
+      var n = enc.encode(name), d = enc.encode(files[name]);
+      var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc(d)), u32(d.length), u32(d.length), u16(n.length), u16(0));
+      var local = new Uint8Array([0x50, 0x4B, 3, 4].concat(common));
+      central.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(at))), n);
+      chunks.push(local, n, d); at += local.length + n.length + d.length;
+    });
+    var size = central.reduce(function (a, c) { return a + c.length; }, 0), count = central.length / 2;
+    return new Blob(chunks.concat(central, [new Uint8Array([0x50, 0x4B, 5, 6].concat(u16(0), u16(0), u16(count), u16(count), u32(size), u32(at), u16(0)))]),
+      { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  function build() {
+    var rows = draw();
+    if (!rows.length) return null;
+    var top = Math.round(TOP + clamp(+dy.value, -0.4, 0.4) * 1440), left = Math.round(SIDE + clamp(+dx.value, -0.25, 0.25) * 1440);
+    var files = {}; Object.keys(PARTS).forEach(function (k) { files[k] = PARTS[k]; });
+    files['word/document.xml'] = documentXml(rows, top, left, lines.checked);
+    return zip(files);
+  }
+
+  el('make').addEventListener('click', function () {
+    var blob = build(); if (!blob) return;
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'labels.docx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  });
+
+  [dy, dx].forEach(function (i) { i.addEventListener('input', function () {
+    try { localStorage.setItem(STORE, JSON.stringify({ dy: clamp(+dy.value, -0.4, 0.4), dx: clamp(+dx.value, -0.25, 0.25) })); } catch (e) {}
+    draw();
+  }); });
+  t.addEventListener('input', draw);
+  el('back').addEventListener('click', function () {
+    if (history.length > 1) history.back();
+    else location.search = location.search.replace(/[?&]labels\b=?/, function (m) { return m.charAt(0) === '?' ? '?' : ''; }).replace(/^\?&/, '?');
+  });
+  // Leaving wipes what was pasted, so a restored tab or the back button brings none of it back.
+  window.addEventListener('pagehide', function () { t.value = ''; });
+  window.__labels = { build: build }; // for the tests
+  draw();
+})();
+</script>
+</body></html>

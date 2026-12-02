@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -131,6 +132,10 @@ fun CheckInsScreen(
     // The bulk workbook, built and waiting to be sent one way or the other.
     var workbookReady by remember { mutableStateOf<Pair<java.io.File, com.professionalgoat.checkins.EmailDraft>?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    // Backup encryption: whether a passphrase is set, the sheet that sets one, and a sealed backup waiting for its passphrase.
+    var backupProtected by remember { mutableStateOf(Backup.protected(context)) }
+    var askPassphrase by remember { mutableStateOf(false) }
+    var sealedRestore by remember { mutableStateOf<String?>(null) }
     // The paste page: what it sent that has not been looked at yet, and its setup sheet.
     var received by remember { mutableStateOf(settings.dropPending) }
     var reviewingReceived by remember { mutableStateOf(false) }
@@ -159,10 +164,15 @@ fun CheckInsScreen(
         if (uri != null) {
             try {
                 val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-                val r = Backup.restore(context, text)
-                refresh()
-                showDetails = false
-                toast("Restored ${r.hires} ${if (r.hires == 1) "hire" else "hires"} and ${r.followUps} ${if (r.followUps == 1) "follow-up" else "follow-ups"}.")
+                if (Backup.isSealed(text)) {
+                    // Sealed: it is opened once its passphrase has been typed.
+                    sealedRestore = text
+                } else {
+                    val r = Backup.restore(context, text)
+                    refresh()
+                    showDetails = false
+                    toast("Restored ${r.hires} ${if (r.hires == 1) "hire" else "hires"} and ${r.followUps} ${if (r.followUps == 1) "follow-up" else "follow-ups"}.")
+                }
             } catch (e: Exception) {
                 toast(e.message?.takeIf { it.length < 120 } ?: "Couldn't read that backup.")
             }
@@ -170,9 +180,12 @@ fun CheckInsScreen(
     }
     /** Hands the backup file to the share sheet: email it to yourself, or save it to Drive. */
     fun shareBackup() {
+        // Only ever a sealed copy leaves the app.
+        val sealed = Backup.sealedBundle(context)
+        if (sealed == null) { askPassphrase = true; return }
         try {
             val file = ReportActivity.reportFile(context, "shachiku-backup-$today", "json")
-            file.writeText(Backup.bundle(context))
+            file.writeText(sealed)
             val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             context.startActivity(Intent.createChooser(
                 Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)
@@ -285,6 +298,15 @@ fun CheckInsScreen(
                     })
                 }
             }
+        }
+
+        if (hires.isNotEmpty() && !backupProtected) {
+            Text(
+                text = "Backup is off until you set a passphrase · Set it",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable { askPassphrase = true }.padding(vertical = 4.dp),
+            )
         }
 
         if (received.isNotBlank()) {
@@ -456,6 +478,8 @@ fun CheckInsScreen(
             onOpenFile = { pickFile.launch(listMimeTypes) },
             onDismiss = { importText = null; reviewingReceived = false },
             remembered = settings.hireHeader,
+            savedColumns = settings.hireColumns,
+            onColumns = { settings.hireColumns = it },
             onHeader = { settings.hireHeader = it },
             onAdd = { parsed, markPast ->
                 val added = repo.addAll(parsed, markPast, today)
@@ -463,13 +487,97 @@ fun CheckInsScreen(
                 importText = null
                 if (reviewingReceived) { settings.dropPending = ""; received = ""; reviewingReceived = false }
                 val already = parsed.size - added
-                toast("Added $added" + if (already > 0) " · $already already tracked" else "")
+                val fixed = repo.repaired
+                toast(listOfNotNull(
+                    "Added $added",
+                    "$fixed corrected".takeIf { fixed > 0 },
+                    "${already - fixed} already tracked".takeIf { already - fixed > 0 },
+                ).joinToString(" · "))
             },
         )
     }
 
     if (showDrop) {
         DropDialog(settings = settings, onDismiss = { showDrop = false })
+    }
+
+    if (askPassphrase) {
+        val scope = rememberCoroutineScope()
+        var first by remember { mutableStateOf("") }
+        var second by remember { mutableStateOf("") }
+        var working by remember { mutableStateOf(false) }
+        val ok = first.length >= 8 && first == second
+        AlertDialog(
+            onDismissRequest = { if (!working) askPassphrase = false },
+            title = { Text("Backup passphrase") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The backup kept outside the app is encrypted with this. You will need it to restore, on this phone or a new one.", fontSize = 14.sp)
+                    Text("It cannot be recovered or reset. If it is forgotten, the backup cannot be opened.", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+                    OutlinedTextField(
+                        value = first, onValueChange = { first = it }, singleLine = true, label = { Text("Passphrase (8 or more characters)") },
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = second, onValueChange = { second = it }, singleLine = true, label = { Text("Again") },
+                        isError = second.isNotEmpty() && second != first,
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = ok && !working, onClick = {
+                    working = true
+                    scope.launch {
+                        withContext(Dispatchers.IO) { Backup.setPassphrase(context, first) }
+                        backupProtected = Backup.protected(context)
+                        working = false; askPassphrase = false
+                        toast(if (backupProtected) "Backup is on, and encrypted." else "Couldn't set the passphrase.")
+                    }
+                }) { Text(if (working) "Setting…" else "Set") }
+            },
+            dismissButton = { TextButton(enabled = !working, onClick = { askPassphrase = false }) { Text("Cancel") } },
+        )
+    }
+
+    sealedRestore?.let { text ->
+        val scope = rememberCoroutineScope()
+        var pass by remember { mutableStateOf("") }
+        var wrong by remember { mutableStateOf<String?>(null) }
+        var working by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!working) sealedRestore = null },
+            title = { Text("Open the backup") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This backup is encrypted. Enter the passphrase it was made with. What is on the phone now is replaced.", fontSize = 14.sp)
+                    OutlinedTextField(
+                        value = pass, onValueChange = { pass = it; wrong = null }, singleLine = true, label = { Text("Passphrase") },
+                        isError = wrong != null, supportingText = { wrong?.let { Text(it) } },
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = pass.isNotEmpty() && !working, onClick = {
+                    working = true
+                    scope.launch {
+                        try {
+                            val r = withContext(Dispatchers.IO) { Backup.restore(context, text, pass) }
+                            refresh(); sealedRestore = null; showDetails = false
+                            toast("Restored ${r.hires} ${if (r.hires == 1) "hire" else "hires"} and ${r.followUps} ${if (r.followUps == 1) "follow-up" else "follow-ups"}.")
+                        } catch (e: Exception) {
+                            wrong = e.message?.takeIf { it.length < 120 } ?: "Couldn't open that backup."
+                        }
+                        working = false
+                    }
+                }) { Text(if (working) "Opening…" else "Restore") }
+            },
+            dismissButton = { TextButton(enabled = !working, onClick = { sealedRestore = null }) { Text("Cancel") } },
+        )
     }
 
     workbookReady?.let { (file, draft) ->
@@ -617,9 +725,15 @@ fun CheckInsScreen(
                     Spacer(Modifier.height(10.dp))
                     Text("Backup", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
                     Text(
-                        "Saved automatically after every change to Documents › Shachiku on this phone, where uninstalling the app does not erase it.",
+                        text = if (backupProtected) {
+                            "Encrypted with your passphrase and saved after every change to Documents › Shachiku on this phone, where uninstalling the app does not erase it."
+                        } else {
+                            "Off. Set a passphrase and an encrypted backup is kept in Documents › Shachiku on this phone, where uninstalling the app does not erase it."
+                        },
                         fontSize = 13.sp,
+                        color = if (backupProtected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                     )
+                    TextButton(onClick = { askPassphrase = true }) { Text(if (backupProtected) "Change the passphrase" else "Set a backup passphrase") }
                     Row {
                         TextButton(onClick = { shareBackup() }) { Text("Send a copy") }
                         TextButton(onClick = { pickBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("Restore") }
@@ -832,13 +946,24 @@ private fun ImportDialog(
     onOpenFile: () -> Unit,
     onDismiss: () -> Unit,
     remembered: List<String>?,
+    savedColumns: List<String>?,
+    onColumns: (List<String>?) -> Unit,
     onHeader: (List<String>) -> Unit,
     onAdd: (List<ParsedHire>, Boolean) -> Unit,
 ) {
     var text by remember(initial) { mutableStateOf(initial) }
     var markPast by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    val result = remember(text) { HireImport.parse(text, today, remembered) }
+    // Columns set by hand in this sheet; null until one is changed.
+    var picked by remember { mutableStateOf<List<String>?>(null) }
+    // Set once "Detect again" is pressed, to stop obeying what was saved from an earlier list.
+    var ignoreSaved by remember { mutableStateOf(false) }
+    val auto = remember(text) { HireImport.parse(text, today, remembered) }
+    // Columns saved from an earlier list are obeyed when this one has the same number of them.
+    val saved = savedColumns?.takeIf { !ignoreSaved && it.size == auto.columns.size && auto.columns.isNotEmpty() }
+    val forced = picked?.takeIf { it.size == auto.columns.size } ?: saved
+    val result = remember(text, forced) { if (forced == null) auto else HireImport.parse(text, today, remembered, forced) }
+    var menuFor by remember { mutableStateOf(-1) }
     val anyPast = result.hires.any { Milestone.D30.dueOn(it.start).isBefore(today) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -907,12 +1032,52 @@ private fun ImportDialog(
                     }
                 }
             }
-            result.assumedHeader?.let { assumed ->
-                Spacer(Modifier.height(10.dp))
+            if (result.columns.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text("HOW EACH COLUMN IS READ", fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(
-                    "No header row, so the columns were read in this order: ${assumed.joinToString(", ")}. If the names above look wrong, copy the header row along with the rows.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+                    "The first row is shown as an example. If a column is wrong, tap what it is read as and pick the right one. It is remembered for next time.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary,
                 )
+                result.columns.forEachIndexed { i, role ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = result.sample.getOrElse(i) { "" }.ifBlank { "(blank)" },
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (role == HireImport.IGNORE) 0.45f else 1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box {
+                            Text(
+                                text = "$role ▾",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (role == HireImport.IGNORE) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .clickable { menuFor = i }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                            DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = -1 }) {
+                                HireImport.ROLES.forEach { option ->
+                                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                                        // One column per role: the column that held this role before gives it up.
+                                        picked = result.columns.mapIndexed { k, r -> if (k == i) option else if (r == option && option != HireImport.IGNORE) HireImport.IGNORE else r }
+                                        menuFor = -1
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+                if (forced != null) {
+                    TextButton(onClick = { picked = null; ignoreSaved = true }) { Text("Detect the columns again") }
+                }
             }
             if (result.skipped.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
@@ -942,7 +1107,12 @@ private fun ImportDialog(
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
                 Button(
                     enabled = result.hires.isNotEmpty(),
-                    onClick = { result.header?.let(onHeader); onAdd(result.hires, markPast) },
+                    onClick = {
+                        // What was set by hand is kept for next time; so is a header row, when the list had one.
+                        if (picked != null) onColumns(picked) else if (ignoreSaved) onColumns(null)
+                        result.header?.let(onHeader)
+                        onAdd(result.hires, markPast)
+                    },
                     modifier = Modifier.weight(1.4f),
                 ) { Text(if (result.hires.isEmpty()) "Add" else "Add ${result.hires.size}") }
             }

@@ -18,6 +18,40 @@ without the site (or anyone else) being able to read it.
    it and shows the usual "Add new hires" preview. The site deletes it as it is
    handed over.
 
+## What the page looks like
+
+No words. A film of a turning field of stars fills the page, with the mark in
+the middle of it; under it is a line to type the passphrase on. Press Enter, or
+click the mark. The centre darkens and what you paste shows inside it; a gold
+star at its foot counts the rows, and clicking it (or Ctrl+Enter) sends them,
+which pulls them into the middle. The film turns faster while something goes
+in, goes red when a passphrase is wrong or a send fails, and flares when one
+lands. The small star beside the passphrase line is "remember on this
+computer".
+
+Ringed stars sit at four points around the mark. Each does one thing, and shows
+its sign when the pointer finds it:
+
+- top left: the music, off and on (the choice is remembered);
+- top right: the label maker;
+- bottom right: full screen;
+- bottom left: forget this computer (there only when it is remembered).
+
+**The music** is not a recording. The page makes it as it plays: a low drone,
+slow chords in one bright scale that melt into each other, and an occasional
+bell, through a long echo. It never repeats exactly and adds nothing to
+download. Browsers allow sound only after a first click or key press, so it
+fades in then. A bell rings when the void opens and three when a paste lands.
+
+**The film** is `void.mp4` (five seconds, cut to loop without a seam). It is
+sent through the page's own secret address (`&v`), not from the plugin's
+folder, and the page may load media from nowhere else.
+
+For tools that cannot see: every control has a label for screen readers, and
+`<body data-state>` is one of `locked`, `checking`, `denied`, `open`,
+`sending`, `sent`, `failed`, `gone`. The page is `page.html`, filled in by
+`goat-drop.php`; the logo is sent inside it, so apart from the film it loads nothing at all.
+
 ## The passphrase door
 
 The link is long because it carries the key. If you would rather type than
@@ -63,6 +97,39 @@ under `goat-drop/v1` need to be allowed.
 *Unpair everything* on the settings screen retires every link and moves the
 page to a new address. Deleting the plugin removes everything it stored.
 
+## The label maker
+
+The small outlined tag at the bottom left of the paste page opens a second page
+(the same address with `&labels` on the end) that turns rows copied from Excel
+into a Word file for Avery 5216 file-folder labels: 4 x 6 in sheets of seven,
+each label 3-7/16 x 2/3 in. (5202 and 5215 are the same sheet.)
+
+Paste columns in this order, with or without the header row:
+
+    EMPLOYEE #   LAST   FIRST   SSN   HIRE DATE
+    EMPLOYEE #   LAST   FIRST   HIRE DATE          (SSN left open, to type or paste in Word)
+
+Each label reads `LAST, FIRST` over the SSN on the left, and the employee
+number over the hire date on the right. The star makes `labels.docx`.
+
+- **Nothing is sent.** The file is built by the page's own script and handed to
+  the browser's download folder. The page is served with
+  `Content-Security-Policy: connect-src 'none'`, so the browser refuses any
+  request the page could make, to this site or any other. The site never
+  receives, holds or logs a row. Leaving the page clears the box.
+- **Why it lines up.** The file is one table with fixed column widths, rows of
+  exactly 2/3 in that cannot grow, split or wrap, zero cell padding and zero
+  paragraph spacing, on a 4 x 6 in page whose margins put the first row where
+  the first label is. Nothing in it depends on Word's defaults.
+- **Print at 100 %** ("Actual size", never "Fit"), paper size 4 x 6.
+- **Nudge once.** Printers feed small sheets a little differently. Tick the
+  outline box, print on plain paper, hold it against a label sheet to the
+  light, and move it with the two arrows (inches; + is down / right). The two
+  numbers are remembered on that computer; they are the only thing that is.
+- The sheet is assumed centred: 2/3 in above the first label, 9/32 in each
+  side. That is derived from the label and sheet sizes, not read from an Avery
+  specification, which is what the plain-paper test is for.
+
 ## Limits
 
 One drop is at most about 200 KB of text; five may wait on a channel; five
@@ -77,6 +144,9 @@ the key appears in any request or anywhere in the site's database.
 `goat-drop-test/e2e-passphrase.js` is the door: it types the passphrase a
 really-paired phone holds (written out by the app's `DropLiveTest`) and checks
 that what arrives decrypts with that phone's key.
+`goat-drop-test/e2e-labels.js <door> <dir>` is the label maker: it pastes rows,
+downloads the Word file, and has the page try to send data out by every route
+to confirm the browser refuses each one.
 
 ```bash
 # a throwaway WordPress on SQLite, served at 127.0.0.1:8088, with this folder's
