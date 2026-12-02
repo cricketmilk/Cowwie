@@ -4,69 +4,88 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <title>&#10022;</title>
 <style nonce="{{NONCE}}">
-:root{--ink:#0b0c17;--gold:#d9b25f;--ghost:#f5eedd;--red:#d40000;--jade:#7fd6a8;--d:min(40vh,62vw);--y:37%}
+:root{--ink:#0b0c1f;--gold:#d9b25f;--ghost:#f5eedd;--red:#d40000;--jade:#7fd6a8;--s:max(112vh,66vw);--d:min(40vh,58vw);--r:min(40vh,41vw)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--ink)}
 body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 [hidden]{display:none!important}
 button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:1px dashed rgba(217,178,95,.7);outline-offset:6px}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:1px dashed rgba(217,178,95,.7);outline-offset:6px}
 #sky{position:fixed;inset:0;width:100%;height:100%}
+/* The void: the film, square, turning behind everything and fading into the sky at its rim. */
+#swirl{position:fixed;left:50%;top:50%;width:var(--s);height:var(--s);transform:translate(-50%,-50%);object-fit:cover;pointer-events:none;
+  -webkit-mask-image:radial-gradient(circle closest-side,#000 70%,transparent 99%);mask-image:radial-gradient(circle closest-side,#000 70%,transparent 99%);transition:filter .6s}
 #stage{position:fixed;inset:0}
-/* The void. It is the ring behind the goat until the way is open; then it widens to take what is pasted. */
-#portal{position:absolute;left:50%;top:var(--y);width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;transition:width .9s cubic-bezier(.2,.8,.2,1),height .9s cubic-bezier(.2,.8,.2,1),top .9s cubic-bezier(.2,.8,.2,1)}
-#swirl{position:absolute;inset:-14%;width:128%;height:128%}
+/* Where what is pasted goes: the still centre, darkened only once the way is open. */
+#portal{position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);transform:translate(-50%,-50%);border-radius:50%;transition:width .9s cubic-bezier(.2,.8,.2,1),height .9s cubic-bezier(.2,.8,.2,1),background .9s;background:radial-gradient(circle closest-side,rgba(5,5,14,0) 60%,transparent 100%)}
 #t{position:absolute;inset:16.5%;width:67%;height:67%;background:transparent;border:0;color:var(--ghost);font:inherit;resize:none;white-space:pre;overflow:auto;tab-size:11;caret-color:var(--gold);opacity:0;pointer-events:none;transition:opacity .6s .3s,transform .7s cubic-bezier(.6,0,.9,.4),filter .7s;scrollbar-width:thin;scrollbar-color:rgba(217,178,95,.4) transparent}
 #t:focus{outline:0}
-/* The goat stands before the ring, as in the mark; it steps up and aside when the void opens. */
-#open{position:absolute;left:50%;top:var(--y);width:calc(var(--d)*1.78);aspect-ratio:1;transform:translate(-54.2%,-42.8%);transition:top .9s cubic-bezier(.2,.8,.2,1),width .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1),filter .5s}
-#open img{width:100%;height:100%;display:block;pointer-events:none;user-select:none}
-#gate{position:absolute;left:50%;top:calc(var(--y) + var(--d)*1.1);transform:translateX(-50%);display:flex;align-items:center;gap:14px;transition:opacity .5s}
-#pass{width:min(440px,74vw);background:transparent;border:0;border-bottom:1px solid rgba(217,178,95,.55);color:var(--ghost);font:16px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;letter-spacing:.04em;caret-color:var(--gold);padding:6px 4px}
+/* The mark, in the middle of it. It steps up and aside when the void opens. */
+#open{position:absolute;left:50%;top:50%;width:calc(var(--d)*1.15);aspect-ratio:1;transform:translate(-50%,-50%);transition:top .9s cubic-bezier(.2,.8,.2,1),width .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1),filter .5s;filter:drop-shadow(0 0 30px rgba(11,12,31,.9))}
+#open img{width:100%;height:100%;display:block;pointer-events:none;user-select:none;animation:float 9s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-1.6%) scale(1.012)}}
+#gate{position:absolute;left:50%;top:calc(50% + var(--d)*.69);transform:translateX(-50%);display:flex;align-items:center;gap:14px;transition:opacity .5s}
+#pass{width:min(440px,74vw);background:rgba(11,12,31,.45);border:0;border-bottom:1px solid rgba(217,178,95,.6);border-radius:6px 6px 0 0;color:var(--ghost);font:16px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;letter-spacing:.04em;caret-color:var(--gold);padding:6px 4px}
 #pass:focus{outline:0;border-bottom-color:var(--gold)}
-.star{width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.3;transition:opacity .3s,transform .3s,background .3s}
-.star:hover{opacity:.7}
+.star{display:block;width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.45;transition:opacity .3s,transform .3s,background .3s}
+.star:hover{opacity:.9}
 #keep[aria-pressed=true]{opacity:1;transform:rotate(45deg) scale(1.15)}
-#forget{position:absolute;right:26px;top:24px;opacity:.85}
-#labels{position:absolute;left:26px;bottom:24px;width:34px;height:15px;border:1.5px solid var(--gold);border-radius:4px;opacity:.3;transition:opacity .3s}
-#labels:hover{opacity:.8}
-#send{position:absolute;left:50%;top:calc(var(--y) + var(--d)*.5);width:68px;height:68px;transform:translate(-50%,-50%) scale(0);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;display:grid;place-items:center}
+/* Points on the ring. Each is a star that does one thing; its sign shows when the pointer finds it. */
+.point{position:absolute;left:calc(50% + var(--r)*var(--x));top:calc(50% + var(--r)*var(--y));width:44px;height:44px;margin:-22px;display:grid;place-items:center;text-decoration:none;filter:drop-shadow(0 0 7px rgba(217,178,95,.85))}
+.point .star{width:30px;height:30px;opacity:.9;background:#f3dda0;animation:glint 4.6s ease-in-out infinite;animation-delay:var(--w,0s)}
+.point:hover .star,.point:focus-visible .star{animation:none;transform:scale(1.45) rotate(45deg);opacity:1}
+.point::after{content:var(--g);position:absolute;top:100%;left:50%;transform:translateX(-50%);color:var(--gold);font:15px/1 "Segoe UI Symbol","Apple Symbols",sans-serif;opacity:0;transition:opacity .3s;pointer-events:none}
+.point:hover::after,.point:focus-visible::after{opacity:1}
+.point::before{content:"";position:absolute;inset:0;border:1px solid rgba(217,178,95,.5);border-radius:50%;transition:transform .3s,border-color .3s}
+.point:hover::before,.point:focus-visible::before{transform:scale(1.25);border-color:var(--gold)}
+.point[aria-pressed=false]{filter:none}
+.point[aria-pressed=false] .star{background:rgba(245,238,221,.4);animation:none}
+@keyframes glint{0%,100%{transform:scale(.8);opacity:.55}50%{transform:scale(1.12) rotate(12deg);opacity:1}}
+#sound{--x:-.819;--y:-.574;--g:"\266A"}
+#labels{--x:.819;--y:-.574;--g:"\25AD";--w:-1.3s}
+#full{--x:.819;--y:.574;--g:"\2922";--w:-2.6s}
+#forget{--x:-.819;--y:.574;--g:"\2715";--w:-3.4s}
+#send{position:absolute;left:50%;top:calc(50% + var(--d)*.5);width:68px;height:68px;transform:translate(-50%,-50%) scale(0);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;display:grid;place-items:center}
 #send .star{width:68px;height:68px;opacity:1;position:absolute;animation:pulse 2.2s ease-in-out infinite}
 #count{position:relative;color:#1a1200;font:700 15px/1 ui-monospace,Menlo,Consolas,monospace}
 @keyframes pulse{50%{transform:scale(1.14) rotate(8deg)}}
 @keyframes shake{20%,60%{margin-left:-12px}40%,80%{margin-left:12px}}
 
-body[data-state=open],body[data-state=sending],body[data-state=sent],body[data-state=failed]{--d:min(74vh,88vw)}
-body[data-state=open] #portal,body[data-state=sending] #portal,body[data-state=sent] #portal,body[data-state=failed] #portal{top:52%}
-body[data-state=open] #open,body[data-state=sending] #open,body[data-state=sent] #open,body[data-state=failed] #open{top:0;width:150px;transform:translate(-50%,-6%);pointer-events:none}
+body[data-state=open],body[data-state=sending],body[data-state=sent],body[data-state=failed]{--d:min(70vh,86vw)}
+body[data-state=open] #portal,body[data-state=sending] #portal,body[data-state=sent] #portal,body[data-state=failed] #portal{background:radial-gradient(circle closest-side,rgba(5,5,14,.84) 62%,rgba(5,5,14,.5) 82%,transparent 100%)}
+body[data-state=open] #open,body[data-state=sending] #open,body[data-state=sent] #open,body[data-state=failed] #open{top:0;width:130px;transform:translate(-50%,-4%);pointer-events:none}
 body[data-state=open] #gate,body[data-state=sending] #gate,body[data-state=sent] #gate,body[data-state=failed] #gate{opacity:0;pointer-events:none}
 body[data-state=open] #t,body[data-state=failed] #t{opacity:1;pointer-events:auto}
 body[data-state=open][data-rows]:not([data-rows="0"]) #send{transform:translate(-50%,-50%) scale(1)}
-body[data-state=open] #send,body[data-state=sending] #send,body[data-state=sent] #send,body[data-state=failed] #send{top:calc(52% + var(--d)*.5)}
 /* Sent: what was pasted falls into the middle and is gone. */
 body[data-state=sending] #t,body[data-state=sent] #t{opacity:0;transform:scale(.02) rotate(200deg);filter:blur(3px);transition:opacity .7s,transform .7s cubic-bezier(.6,0,.9,.4),filter .7s}
 body[data-state=denied] #stage,body[data-state=failed] #stage{animation:shake .45s}
 body[data-state=denied] #open,body[data-state=failed] #open{filter:drop-shadow(0 0 26px var(--red)) saturate(1.5)}
+body[data-state=denied] #swirl,body[data-state=failed] #swirl{filter:sepia(1) hue-rotate(-55deg) saturate(3) brightness(.8)}
 body[data-state=checking] #open{filter:brightness(.7)}
+body[data-state=checking] #swirl,body[data-state=sending] #swirl{filter:brightness(1.3) saturate(1.3)}
 body[data-state=sent] #open{filter:drop-shadow(0 0 22px var(--jade))}
+body[data-state=sent] #swirl{filter:brightness(1.45)}
 body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body data-state="locked" data-rows="0">
 <canvas id="sky" aria-hidden="true"></canvas>
+<video id="swirl" aria-hidden="true" muted loop playsinline autoplay preload="auto" tabindex="-1"></video>
 <div id="stage">
   <div id="portal">
-    <canvas id="swirl" aria-hidden="true"></canvas>
     <textarea id="t" aria-label="Rows to send" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
   </div>
   <button id="open" type="button" aria-label="Unlock"><img alt="" src="{{LOGO}}"></button>
   <div id="gate">
     <input id="pass" type="text" aria-label="Passphrase" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">
-    <button id="keep" class="star" type="button" aria-label="Remember on this computer" aria-pressed="false"></button>
+    <button id="keep" class="star" type="button" aria-label="Remember on this computer" title="Remember on this computer" aria-pressed="false"></button>
   </div>
   <button id="send" type="button" aria-label="Send to phone" disabled><span class="star"></span><span id="count"></span></button>
-  <button id="forget" class="star" type="button" aria-label="Forget this computer" hidden></button>
-  <a id="labels" aria-label="Labels" title="Labels"></a>
+  <button id="sound" class="point" type="button" aria-label="Sound" title="Sound" aria-pressed="true"><span class="star"></span></button>
+  <a id="labels" class="point" aria-label="Labels" title="Labels"><span class="star"></span></a>
+  <button id="full" class="point" type="button" aria-label="Full screen" title="Full screen"><span class="star"></span></button>
+  <button id="forget" class="point" type="button" aria-label="Forget this computer" title="Forget this computer" hidden><span class="star"></span></button>
 </div>
 <script nonce="{{NONCE}}">
 (function () {
@@ -100,8 +119,10 @@ body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-even
   }
 
   // ------------------------------------------------------------------ the sky and the void
-  var sky = el('sky'), swirl = el('swirl'), sc = sky.getContext('2d'), wc = swirl.getContext('2d');
-  var stars = [], motes = [], spin = 0, last = 0;
+  var sky = el('sky'), swirl = el('swirl'), sc = sky.getContext('2d');
+  var stars = [], last = 0;
+  swirl.src = location.pathname + location.search + '&v';
+  if (calm) { swirl.removeAttribute('autoplay'); swirl.pause(); }
   function sparkle(c, x, y, r, a, col) {
     c.globalAlpha = a; c.fillStyle = col; c.beginPath();
     for (var i = 0; i < 8; i++) {
@@ -113,21 +134,13 @@ body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-even
   function size() {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     sky.width = innerWidth * dpr; sky.height = innerHeight * dpr;
-    var r = swirl.getBoundingClientRect();
-    swirl.width = Math.max(2, r.width * dpr); swirl.height = Math.max(2, r.height * dpr);
     stars = [];
-    var n = Math.round(innerWidth * innerHeight / 9000);
-    for (var i = 0; i < n; i++) stars.push({ x: Math.random(), y: Math.random(), r: Math.random() < 0.12 ? 3 + Math.random() * 5 : 0.6 + Math.random() * 1.2, p: Math.random() * 6.3, s: 0.4 + Math.random() * 1.4, g: Math.random() < 0.7 });
-    if (!motes.length) for (var k = 0; k < 150; k++) motes.push({ a: Math.random() * 6.283, d: Math.random(), w: 0.4 + Math.random() * 1.6, g: Math.random() });
+    var n = Math.round(innerWidth * innerHeight / 11000);
+    for (var i = 0; i < n; i++) stars.push({ x: Math.random(), y: Math.random(), r: Math.random() < 0.1 ? 3 + Math.random() * 4 : 0.6 + Math.random() * 1.2, p: Math.random() * 6.3, s: 0.4 + Math.random() * 1.4, g: Math.random() < 0.7 });
   }
   function frame(now) {
-    var dt = Math.min(50, now - last || 16) / 1000; last = now;
-    var st = body.dataset.state, dpr = sky.width / innerWidth;
-    // How hard the void pulls: idle when shut, steady when open, a rush when something is going in.
-    var pull = st === 'sending' ? 5 : st === 'checking' ? 2.6 : st === 'sent' ? 1.6 : st === 'locked' || st === 'gone' ? 0.55 : 1;
-    var hue = st === 'denied' || st === 'failed' ? '212,0,0' : st === 'sent' ? '127,214,168' : '217,178,95';
-    spin += dt * pull * 0.5;
-
+    last = now;
+    var dpr = sky.width / innerWidth;
     sc.clearRect(0, 0, sky.width, sky.height);
     for (var i = 0; i < stars.length; i++) {
       var s = stars[i], tw = 0.35 + 0.65 * Math.abs(Math.sin(now / 1000 * s.s + s.p));
@@ -135,42 +148,102 @@ body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-even
       if (s.r > 3) sparkle(sc, s.x * sky.width, s.y * sky.height, s.r * dpr, tw * 0.8, col);
       else { sc.globalAlpha = tw * 0.7; sc.fillStyle = col; sc.beginPath(); sc.arc(s.x * sky.width, s.y * sky.height, s.r * dpr, 0, 6.3); sc.fill(); }
     }
-
-    var W = swirl.width, c = W / 2, R = W / 2 / 1.28; // the ring sits at the edge of #portal; the canvas runs a little past it
-    wc.clearRect(0, 0, W, W);
-    // The dark itself.
-    var g = wc.createRadialGradient(c, c, R * 0.05, c, c, R * 1.02);
-    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.72, 'rgba(6,6,14,.98)'); g.addColorStop(0.93, 'rgba(20,21,42,.9)'); g.addColorStop(1, 'rgba(20,21,42,0)');
-    wc.globalAlpha = 1; wc.fillStyle = g; wc.beginPath(); wc.arc(c, c, R * 1.02, 0, 6.3); wc.fill();
-    // Motes falling in along a spiral.
-    for (var k = 0; k < motes.length; k++) {
-      var m = motes[k];
-      m.d -= dt * pull * 0.11 * m.w; if (m.d < 0.04) { m.d = 1; m.a = Math.random() * 6.283; }
-      var ang = m.a + spin * (1.4 + (1 - m.d) * 3) , rad = R * (0.08 + 0.94 * m.d);
-      var x = c + rad * Math.cos(ang), y = c + rad * Math.sin(ang);
-      var tail = 0.10 + (1 - m.d) * 0.25;
-      wc.globalAlpha = Math.min(1, m.d * 1.3) * (0.25 + 0.6 * m.g);
-      wc.strokeStyle = 'rgb(' + (m.g > 0.8 ? '245,238,221' : hue) + ')';
-      wc.lineWidth = (0.6 + m.w * 0.9) * dpr * (0.5 + m.d);
-      wc.beginPath(); wc.arc(c, c, rad, ang - tail, ang); wc.stroke();
-      if (m.g > 0.93) sparkle(wc, x, y, (3 + m.w * 3) * dpr, wc.globalAlpha, 'rgb(' + hue + ')');
-    }
-    // The ring: a few loose passes of a brush, turning against each other.
-    var passes = [[1.0, 5, 0.9, 1, 5.2], [0.985, 2, 0.55, -1.3, 4.4], [1.02, 1.4, 0.4, 0.7, 3.6], [0.965, 1, 0.3, -0.5, 2.9]];
-    for (var p = 0; p < passes.length; p++) {
-      var q = passes[p], a0 = spin * 0.35 * q[3] + p * 1.7;
-      wc.globalAlpha = q[2]; wc.strokeStyle = 'rgb(' + (p === 1 ? '245,238,221' : hue) + ')'; wc.lineCap = 'round'; wc.lineWidth = q[1] * dpr;
-      wc.beginPath(); wc.arc(c, c, R * q[0], a0, a0 + q[4]); wc.stroke();
-    }
-    wc.globalAlpha = 1;
     if (!calm && !document.hidden) requestAnimationFrame(frame);
   }
   size();
   addEventListener('resize', size);
-  // The portal changes size as it opens; keep its canvas sharp as it does.
-  if (window.ResizeObserver) new ResizeObserver(size).observe(el('portal'));
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !calm) requestAnimationFrame(frame); });
   requestAnimationFrame(frame);
+
+  // ------------------------------------------------------------------ the sound of it
+  // Nothing is downloaded: the music is made here, as it plays, and never comes round the same
+  // way twice. A low drone, slow chords that melt into one another, and now and then a bell,
+  // all in one bright scale and washed through a long made-up room. Browsers allow sound only
+  // after a first click or key, so that is when it begins, quietly.
+  var SOUND = 'goat-sound', soundBtn = el('sound'), audio = null, master = null, room = null, timers = [];
+  var wantSound = true; try { wantSound = localStorage.getItem(SOUND) !== '0'; } catch (e) {}
+  soundBtn.setAttribute('aria-pressed', wantSound ? 'true' : 'false');
+  var D = 73.42; // D2
+  function hz(semi) { return D * Math.pow(2, semi / 12); }
+  // D lydian, as semitones above D2: open, weightless, never quite landing.
+  var CHORDS = [[12, 19, 26, 30], [9, 16, 24, 31], [7, 14, 23, 30], [14, 21, 28, 33], [4, 16, 23, 28]];
+  var BELLS = [36, 38, 40, 43, 45, 48, 50, 52, 55];
+  function voice(freq, type, peak, attack, hold, release, pan, cutoff) {
+    var now = audio.currentTime, g = audio.createGain(), f = audio.createBiquadFilter(), p = audio.createStereoPanner();
+    f.type = 'lowpass'; f.frequency.value = cutoff; p.pan.value = pan;
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(peak, now + attack);
+    g.gain.setValueAtTime(peak, now + attack + hold); g.gain.exponentialRampToValueAtTime(0.0001, now + attack + hold + release);
+    [-5, 6].forEach(function (cents) {
+      var o = audio.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = cents;
+      o.connect(f); o.start(now); o.stop(now + attack + hold + release + 0.1);
+    });
+    f.connect(g); g.connect(p); p.connect(master); p.connect(room);
+  }
+  function bell(semi, peak) {
+    if (!audio) return;
+    voice(hz(semi), 'sine', peak || 0.05, 0.02, 0, 5.5, Math.random() * 1.6 - 0.8, 6000);
+  }
+  function startSound() {
+    if (audio || !wantSound) return;
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    audio = new AC();
+    var out = audio.createGain(); out.gain.setValueAtTime(0, audio.currentTime); out.gain.linearRampToValueAtTime(1.5, audio.currentTime + 5);
+    out.connect(audio.destination);
+    master = audio.createGain(); master.gain.value = 0.55; master.connect(out);
+    // The room: five seconds of fading noise, used as an echo.
+    var len = audio.sampleRate * 5, buf = audio.createBuffer(2, len, audio.sampleRate);
+    for (var ch = 0; ch < 2; ch++) { var d = buf.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    room = audio.createConvolver(); room.buffer = buf;
+    var wet = audio.createGain(); wet.gain.value = 0.9; room.connect(wet); wet.connect(out);
+    // The drone: a root and its fifth, breathing.
+    [0, 7].forEach(function (semi, i) {
+      var o = audio.createOscillator(), g = audio.createGain(), l = audio.createOscillator(), lg = audio.createGain();
+      o.type = 'sine'; o.frequency.value = hz(semi); g.gain.value = i ? 0.035 : 0.06;
+      l.frequency.value = 0.05 + i * 0.03; lg.gain.value = 0.02; l.connect(lg); lg.connect(g.gain);
+      o.connect(g); g.connect(master); g.connect(room); o.start(); l.start();
+    });
+    var step = 0;
+    function chord() {
+      if (!audio) return;
+      CHORDS[step++ % CHORDS.length].forEach(function (semi, i) { voice(hz(semi), i % 2 ? 'sine' : 'triangle', 0.028, 5, 4, 8, (i - 1.5) / 2.2, 1100); });
+    }
+    function chime() {
+      if (!audio) return;
+      bell(BELLS[Math.floor(Math.random() * BELLS.length)]);
+      if (Math.random() < 0.35) setTimeout(function () { bell(BELLS[Math.floor(Math.random() * BELLS.length)], 0.03); }, 700);
+      timers[1] = setTimeout(chime, 2500 + Math.random() * 6000);
+    }
+    chord(); timers[0] = setInterval(chord, 11000); timers[1] = setTimeout(chime, 3000);
+  }
+  function stopSound() {
+    if (!audio) return;
+    clearInterval(timers[0]); clearTimeout(timers[1]);
+    var a = audio; audio = null; try { a.close(); } catch (e) {}
+  }
+  function firstTouch(e) {
+    if (e.target && e.target.closest && e.target.closest('#sound')) return; // that star decides for itself
+    startSound(); removeEventListener('pointerdown', firstTouch, true); removeEventListener('keydown', firstTouch, true);
+  }
+  addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
+  document.addEventListener('visibilitychange', function () { if (audio) { if (document.hidden) audio.suspend(); else audio.resume(); } });
+  soundBtn.addEventListener('click', function () {
+    wantSound = !wantSound;
+    if (wantSound) startSound(); else stopSound();
+    soundBtn.setAttribute('aria-pressed', wantSound ? 'true' : 'false');
+    try { localStorage.setItem(SOUND, wantSound ? '1' : '0'); } catch (e) {}
+  });
+  el('full').addEventListener('click', function () {
+    if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+  });
+  // The void answers what happens: it turns faster as something goes in, and rings when it has gone.
+  new MutationObserver(function () {
+    var st = body.dataset.state;
+    try { swirl.playbackRate = st === 'sending' ? 3 : st === 'checking' ? 2 : st === 'locked' || st === 'gone' ? 0.75 : 1; } catch (e) {}
+    if (st === 'sent') { bell(36, 0.07); setTimeout(function () { bell(43, 0.07); }, 160); setTimeout(function () { bell(48, 0.07); }, 320); }
+    if (st === 'open' && audio) bell(24, 0.06);
+    if ((st === 'denied' || st === 'failed') && audio) voice(hz(-11), 'triangle', 0.12, 0.02, 0, 1.2, 0, 400);
+  }).observe(body, { attributes: true, attributeFilter: ['data-state'] });
+  try { swirl.playbackRate = 0.75; } catch (e) {}
 
   if (!window.crypto || !crypto.subtle) { state('gone'); return; }
 

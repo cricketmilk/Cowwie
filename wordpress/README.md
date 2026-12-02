@@ -20,19 +20,37 @@ without the site (or anyone else) being able to read it.
 
 ## What the page looks like
 
-No words. A goat stands before a turning ring of stars; under it is a line to
-type the passphrase on. Press Enter, or click the goat. The ring widens into a
-void and what you paste shows inside it; a gold star at its foot counts the
-rows, and clicking it (or Ctrl+Enter) sends them, which pulls them into the
-middle. The ring flashes red when a passphrase is wrong or a send fails, and
-green when one lands. The small star beside the passphrase line is "remember
-on this computer"; once lit, a star in the top corner forgets it again.
+No words. A film of a turning field of stars fills the page, with the mark in
+the middle of it; under it is a line to type the passphrase on. Press Enter, or
+click the mark. The centre darkens and what you paste shows inside it; a gold
+star at its foot counts the rows, and clicking it (or Ctrl+Enter) sends them,
+which pulls them into the middle. The film turns faster while something goes
+in, goes red when a passphrase is wrong or a send fails, and flares when one
+lands. The small star beside the passphrase line is "remember on this
+computer".
+
+Ringed stars sit at four points around the mark. Each does one thing, and shows
+its sign when the pointer finds it:
+
+- top left: the music, off and on (the choice is remembered);
+- top right: the label maker;
+- bottom right: full screen;
+- bottom left: forget this computer (there only when it is remembered).
+
+**The music** is not a recording. The page makes it as it plays: a low drone,
+slow chords in one bright scale that melt into each other, and an occasional
+bell, through a long echo. It never repeats exactly and adds nothing to
+download. Browsers allow sound only after a first click or key press, so it
+fades in then. A bell rings when the void opens and three when a paste lands.
+
+**The film** is `void.mp4` (five seconds, cut to loop without a seam). It is
+sent through the page's own secret address (`&v`), not from the plugin's
+folder, and the page may load media from nowhere else.
 
 For tools that cannot see: every control has a label for screen readers, and
 `<body data-state>` is one of `locked`, `checking`, `denied`, `open`,
 `sending`, `sent`, `failed`, `gone`. The page is `page.html`, filled in by
-`goat-drop.php`; the logo is sent inside it, so it still loads nothing from
-anywhere.
+`goat-drop.php`; the logo is sent inside it, so apart from the film it loads nothing at all.
 
 ## The passphrase door
 

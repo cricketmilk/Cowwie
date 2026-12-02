@@ -37,6 +37,21 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   ok('the page shows no words at all', (await page.evaluate(() => document.body.innerText.trim())) === '');
   await page.screenshot({ path: shots + '/drop-door.png' });
 
+  // The film is behind the same door as the page, and nowhere else.
+  res = await fetch(`${SITE}/?d=${door}&v`, { headers: { Range: 'bytes=0-99' } });
+  ok('the film is served through the door, in ranges', res.status === 206 && res.headers.get('content-type') === 'video/mp4' && (await res.arrayBuffer()).byteLength === 100);
+  res = await fetch(`${SITE}/?d=${door.slice(0, -1)}${door.endsWith('x') ? 'y' : 'x'}&v`);
+  await res.arrayBuffer();
+  ok('and not through a wrong one', !/video/.test(res.headers.get('content-type') || ''));
+  await page.waitForFunction(() => document.getElementById('swirl').currentTime > 0.2, null, { timeout: 8000 }).catch(() => {});
+  ok('it plays behind the mark', await page.evaluate(() => { const v = document.getElementById('swirl'); return !v.paused && v.currentTime > 0.2 && v.muted; }));
+  ok('four points wait on the ring, one hidden until there is something to forget', (await page.locator('.point:visible').count()) === 3 && (await page.locator('.point').count()) === 4);
+  // Sound is made in the page; the star turns it off and on and the choice is kept.
+  await page.click('#sound');
+  ok('the sound star turns the music off, and remembers', (await page.getAttribute('#sound', 'aria-pressed')) === 'false' && (await page.evaluate(() => localStorage.getItem('goat-sound'))) === '0');
+  await page.click('#sound');
+  ok('and on again', (await page.getAttribute('#sound', 'aria-pressed')) === 'true' && (await page.evaluate(() => localStorage.getItem('goat-sound'))) === '1');
+
   await page.fill('#pass', 'wrong words entirely not the phrase');
   await page.keyboard.press('Enter');
   await until('denied');

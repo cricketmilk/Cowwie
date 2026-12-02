@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
  *
@@ -283,6 +283,9 @@ add_action('init', function () {
     if (!$by_slug && !$by_door) {
         return;
     }
+    if (isset($_GET['v'])) {
+        goat_drop_film();
+    }
     $nonce = base64_encode(random_bytes(18));
     nocache_headers();
     header('Content-Type: text/html; charset=utf-8');
@@ -298,10 +301,56 @@ add_action('init', function () {
         echo strtr(file_get_contents(plugin_dir_path(__FILE__) . 'labels.html'), array('{{NONCE}}' => esc_attr($nonce)));
         exit;
     }
-    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     echo goat_drop_page($nonce, esc_url_raw(rest_url(GOAT_DROP_NS . '/c/')), goat_drop_door());
     exit;
 }, 0);
+
+/**
+ * The film behind the page, sent through the same secret address rather than
+ * from the plugin's folder, so nothing about the page can be found by its
+ * files. Answers byte ranges, which some browsers insist on for video.
+ */
+function goat_drop_film() {
+    $file = plugin_dir_path(__FILE__) . 'void.mp4';
+    $size = @filesize($file);
+    if (!$size) {
+        status_header(404);
+        exit;
+    }
+    $from = 0;
+    $to = $size - 1;
+    $range = isset($_SERVER['HTTP_RANGE']) ? $_SERVER['HTTP_RANGE'] : '';
+    if (preg_match('/^bytes=(\d*)-(\d*)$/', trim($range), $m) && ($m[1] !== '' || $m[2] !== '')) {
+        if ($m[1] === '') {
+            $from = max(0, $size - (int) $m[2]);
+        } else {
+            $from = (int) $m[1];
+            $to = $m[2] === '' ? $to : min($to, (int) $m[2]);
+        }
+        if ($from > $to || $from >= $size) {
+            status_header(416);
+            header("Content-Range: bytes */$size");
+            exit;
+        }
+        status_header(206);
+        header("Content-Range: bytes $from-$to/$size");
+    }
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    header('Content-Type: video/mp4');
+    header('Accept-Ranges: bytes');
+    header('Content-Length: ' . ($to - $from + 1));
+    header('Cache-Control: private, max-age=604800');
+    header('X-Robots-Tag: noindex, nofollow, noarchive');
+    header('X-Content-Type-Options: nosniff');
+    $h = fopen($file, 'rb');
+    fseek($h, $from);
+    echo fread($h, $to - $from + 1);
+    fclose($h);
+    exit;
+}
 
 /**
  * The page is `page.html` beside this file, with five things filled in. It
