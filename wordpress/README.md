@@ -21,8 +21,8 @@ without the site (or anyone else) being able to read it.
 ## What the page looks like
 
 No words. It is laid out like the title screen of a game: pure black, the mark
-in the middle over a slowly turning ring of ink, and five cut-out stickers
-around it at the points of a star turned on its head. Under the mark is a line
+in the middle over a slowly turning ring of ink, and six cut-out stickers
+around it: a star turned on its head, with a flame over it. Under the mark is a line
 to type the passphrase on; press Enter, or click the mark.
 
 Each sticker opens one thing. They carry a number and nothing that says what
@@ -35,6 +35,7 @@ they are for:
 | `0x03` | grimoire | a hire list, pasted and sent to the phone (sealed until the passphrase is given) |
 | `0x04` | hand | the label maker, on the 5871 nameplate sheet |
 | `0x05` | key | fill in names |
+| `0x06` | flame | lock, and forget this computer (sealed until the passphrase is given) |
 
 Point at one and it stops still and lights crimson, a glow breathes behind it,
 its number shows, and a ribbon of gold dust runs out to it from the centre. Click it and the camera falls into it until the ink closes
@@ -80,9 +81,9 @@ rustles on the way in and out, a bell rings when the door opens and three when
 a send lands. Browsers allow sound only after a first click or key press, so
 it fades in then.
 
-**The drawings** are in `art/` (the five stickers as three-frame strips, the
+**The drawings** are in `art/` (the six stickers as three-frame strips, the
 ring of ink, the controls). They are sent through the page's own secret
-address (`&a=<name>`), not from the plugin's folder, and only those seven
+address (`&a=<name>`), not from the plugin's folder, and only those eight
 names are answered. The page may load images from nowhere else.
 
 For tools that cannot see: every control has a label for screen readers.

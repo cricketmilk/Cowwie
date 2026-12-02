@@ -71,7 +71,7 @@ function decrypt(key, channel, iv, ct) { const c = Buffer.from(ct, 'base64url');
 
   // --- a page with no key shows nothing
   const bare = await ctx.newPage(); await bare.goto(`${SITE}/?goat-drop=${slug}`);
-  ok('without the key the page stays shut: only the passphrase line', (await bare.evaluate(() => document.body.dataset.state)) === 'locked' && (await bare.evaluate(() => getComputedStyle(document.getElementById('t')).pointerEvents)) === 'none' && (await bare.locator('.relic.sealed').count()) === 2);
+  ok('without the key the page stays shut: only the passphrase line', (await bare.evaluate(() => document.body.dataset.state)) === 'locked' && (await bare.evaluate(() => getComputedStyle(document.getElementById('t')).pointerEvents)) === 'none' && (await bare.locator('.relic.sealed').count()) === 3);
 
   // --- what the site is holding
   const stored = execSync(`php -r 'define("WP_USE_THEMES",false); require "${process.argv[2]}/wordpress/wp-load.php"; echo json_encode(get_transient("goat_drop_q_${channel}"));'`).toString();

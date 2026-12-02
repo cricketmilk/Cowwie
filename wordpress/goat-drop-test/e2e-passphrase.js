@@ -48,7 +48,7 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   ok('nor anything but the drawings', res.status === 404);
   await page.waitForFunction(() => /scale/.test(document.getElementById('world').style.transform) && getComputedStyle(document.documentElement).getPropertyValue('--boil').includes('#b'), null, { timeout: 8000 }).catch(() => {});
   ok('the void is drawn and the lines boil', await page.evaluate(() => { const c = document.getElementById('void'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] + d[i + 1] + d[i + 2] > 40) lit++; return lit > 20 && getComputedStyle(document.documentElement).getPropertyValue('--boil').includes('#b'); }));
-  ok('five relics stand on the star, the two that send sealed', (await page.locator('.relic:visible').count()) === 5 && (await page.locator('.relic.sealed').count()) === 2 && await page.isHidden('#forget'));
+  ok('six relics stand in the ring, the three that need the key sealed', (await page.locator('.relic:visible').count()) === 6 && (await page.locator('.relic.sealed').count()) === 3 && await page.isHidden('#forget'));
   const frames = await page.evaluate(async () => { const f = document.querySelector('#seal i'), seen = new Set(); for (let i = 0; i < 12; i++) { seen.add(f.style.backgroundPosition); await new Promise(r => setTimeout(r, 90)); } return seen.size; });
   ok('each sticker steps through its three drawings', frames === 3, frames);
   await page.click('#tome', { force: true });
@@ -83,7 +83,7 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   await until('open');
   ok('the phone\'s passphrase opens the void', (await state()) === 'open', await state());
 
-  ok('and unseals the relics, with a lock to shut it again', (await page.locator('.relic.sealed').count()) === 0 && await page.isVisible('#forget'));
+  ok('and unseals the relics, with a lock to shut it again', (await page.locator('.relic.sealed').count()) === 0 && !(await page.locator('#flame.sealed').count()));
   await page.keyboard.press('3'); // the grimoire, by its number
   await until2('rite');
   await page.waitForFunction(() => document.activeElement.id === 't', null, { timeout: 3000 }).catch(() => {});
@@ -107,7 +107,7 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   // Remembered: next visit goes straight to the paste box, no typing.
   await page.goto(`${SITE}/?d=${door}`);
   await until('open', 8000);
-  ok('remembering skips the passphrase next time', (await state()) === 'open' && await page.isVisible('#forget'));
+  ok('remembering skips the passphrase next time', (await state()) === 'open' && !(await page.locator('#flame.sealed').count()));
 
   // A note for Cases: what goes in through the moth is marked, so the phone files it there and not as a hire list.
   const note = 'maple lantern cleared full duty 12/20';
@@ -127,7 +127,7 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   ok('Escape comes back out to the star', (await page.evaluate(() => document.body.dataset.view)) === 'void');
   const stored = await page.evaluate(() => localStorage.getItem('goat-drop'));
   ok('what is remembered is not the passphrase itself', stored && !passphrase.split(' ').some(w => stored.includes(' ' + w)) && stored === channel + '.' + key, stored);
-  await page.click('#forget');
+  await page.click('#flame', { force: true });
   await until('locked', 8000);
   ok('the lock shuts it again', (await state()) === 'locked' && (await page.evaluate(() => localStorage.getItem('goat-drop'))) === null);
 
