@@ -48,7 +48,7 @@ function decrypt(iv, ct) { const c = Buffer.from(ct, 'base64url'); const d = cry
   ok('nor anything but the drawings', res.status === 404);
   await page.waitForFunction(() => /scale/.test(document.getElementById('world').style.transform) && getComputedStyle(document.documentElement).getPropertyValue('--boil').includes('#b'), null, { timeout: 8000 }).catch(() => {});
   ok('the void is drawn and the lines boil', await page.evaluate(() => { const c = document.getElementById('void'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] + d[i + 1] + d[i + 2] > 40) lit++; return lit > 20 && getComputedStyle(document.documentElement).getPropertyValue('--boil').includes('#b'); }));
-  ok('six relics stand in the ring, the three that need the key sealed', (await page.locator('.relic:visible').count()) === 6 && (await page.locator('.relic.sealed').count()) === 3 && await page.isHidden('#forget'));
+  ok('seven relics stand in the ring, the three that need the key sealed', (await page.locator('.relic:visible').count()) === 7 && (await page.locator('.relic.sealed').count()) === 3 && await page.isHidden('#forget'));
   const frames = await page.evaluate(async () => { const f = document.querySelector('#seal i'), seen = new Set(); for (let i = 0; i < 12; i++) { seen.add(f.style.backgroundPosition); await new Promise(r => setTimeout(r, 90)); } return seen.size; });
   ok('each sticker steps through its three drawings', frames === 3, frames);
   await page.click('#tome', { force: true });

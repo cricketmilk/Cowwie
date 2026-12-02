@@ -107,6 +107,9 @@ Dashboard → **📋 Check-ins**.
   deletes it when the phone collects it. Set up once under Add → *Set up paste
   from computer*; the app then shows a short address on your site and a
   six-word passphrase to type there (or a link to bookmark instead).
+- **Without the phone.** The same tracking can be done entirely on the work
+  computer from the Goat Drop page: a workbook kept there is the record, and
+  the emails come out as Outlook drafts. See `wordpress/README.md`.
 - **Open with.** A spreadsheet tapped in mail or Files offers Shachiku.
 - **The payroll export.** The sheet this is built around has the columns
   `Name - Last`, `Name - First`, `Department Desc`, `Hire Date`,

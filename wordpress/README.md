@@ -21,8 +21,8 @@ without the site (or anyone else) being able to read it.
 ## What the page looks like
 
 No words. It is laid out like the title screen of a game: pure black, the mark
-in the middle over a slowly turning ring of ink, and six cut-out stickers
-around it: a star turned on its head, with a flame over it. Under the mark is a line
+in the middle over a slowly turning ring of ink, and seven cut-out stickers
+in a ring around it, a flame at the top. Under the mark is a line
 to type the passphrase on; press Enter, or click the mark.
 
 Each sticker opens one thing. They carry a number and nothing that says what
@@ -35,6 +35,7 @@ they are for:
 | `0x03` | grimoire | a hire list, pasted and sent to the phone (sealed until the passphrase is given) |
 | `0x04` | hand | the label maker, on the 5871 nameplate sheet |
 | `0x05` | key | fill in names |
+| `0x07` | hourglass | new hire check-ins, kept in a workbook on this computer |
 | `0x06` | flame | lock, and forget this computer (sealed until the passphrase is given) |
 
 Point at one and it stops still and lights crimson, a glow breathes behind it,
@@ -81,9 +82,9 @@ rustles on the way in and out, a bell rings when the door opens and three when
 a send lands. Browsers allow sound only after a first click or key press, so
 it fades in then.
 
-**The drawings** are in `art/` (the six stickers as three-frame strips, the
+**The drawings** are in `art/` (the seven stickers as three-frame strips, the
 ring of ink, the controls). They are sent through the page's own secret
-address (`&a=<name>`), not from the plugin's folder, and only those eight
+address (`&a=<name>`), not from the plugin's folder, and only those nine
 names are answered. The page may load images from nowhere else.
 
 For tools that cannot see: every control has a label for screen readers.
@@ -226,6 +227,49 @@ written inside the tab and cannot be sent. Nothing is kept; the key is gone
 when you leave the page. The key itself lives wherever you keep it. The site
 and the phone never see it. The file is `names.html`.
 
+## New hire check-ins, without the phone
+
+The hourglass (`0x07`) opens a page that does on the work computer what the
+app's Check-ins screen does on the phone. The roster lives in **one Excel
+workbook that you keep on that computer**; the page is only the tool that reads
+it and writes it. Nothing is stored in the browser and nothing touches the
+website: like the label maker, the page is served forbidden to connect to
+anything.
+
+- **First time.** Paste the hire list (the payroll export's rows, with the
+  header row if you can), press *Add to the roster*, then *Save workbook*. Keep
+  the file somewhere safe on the work computer: it is the only record. If the
+  list is of people already well into their first year, tick *everything due
+  before today is already in* before adding.
+- **Each time after.** Drop the workbook on the page (or click and choose it).
+  Click a box when its form comes in (click again to undo); red is past due,
+  gold is due within 14 days, green is in. Paste the week's export again to
+  pick up new hires, terminations and rehires: nobody is added twice. Then
+  *Save workbook*. Opened by clicking or dropping in Edge or Chrome, the file
+  is written back in place (the browser asks once); if it is open in Excel at
+  that moment, or in another browser, the updated workbook lands in Downloads
+  to put in its place.
+- **Moving over from the phone.** The workbook the app makes with *Send all
+  departments as one Excel workbook* can be dropped in as the starting point:
+  everyone, what has been received, and who each department goes to come with
+  it.
+- **The workbook.** A Summary tab, a **Roster** tab, a Setup tab, then a tab
+  per department laid out like the phone's trackers. The Roster tab is the
+  record; every other tab is rebuilt from it on each save. A date typed under
+  a check-in on the Roster tab in Excel counts as received that day.
+- **Drafts for Outlook.** *Draft email* on a department (or *Draft every
+  department*) puts a `.eml` file in Downloads. Opened in classic desktop
+  Outlook it is an unsent message from your own account: addressed to whoever
+  the department goes to (typed once on its heading, kept in the workbook),
+  with the subject, the nudge, heads-up or thank-you that fits where the team
+  stands, and that department's own tracker attached as a one-tab workbook. No
+  other department is in the attachment. *Draft leadership report* does the
+  same with the report attached; *Print report* lays it out for paper or PDF.
+- *As of* at the top sets the day everything is counted from (today unless
+  changed).
+
+The file is `checkins.html`.
+
 ## Limits
 
 One drop is at most about 200 KB of text; five may wait on a channel; five
@@ -247,6 +291,10 @@ to confirm the browser refuses each one.
 drops in a workbook the app really wrote (the app's `CasesTest` writes one to
 `CASES_OUT`), pastes a key, and checks that only the placeholders changed and
 that no request was made.
+`goat-drop-test/e2e-checkins.js <door> <dir> [tracker.xlsx from the app]` is the
+check-in tracker: it pastes a payroll export, saves the workbook, opens it
+again (also after another program has re-saved it), and checks the Outlook
+drafts and that no request was made.
 
 ```bash
 # a throwaway WordPress on SQLite, served at 127.0.0.1:8088, with this folder's

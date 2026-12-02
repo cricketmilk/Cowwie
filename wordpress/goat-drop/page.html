@@ -138,6 +138,7 @@ body[data-state=gone] #open,body[data-state=gone] #gate,body[data-state=gone] .r
   <button id="tome" class="relic sealed" type="button" data-x="0x03" aria-label="A hire list, to the phone"><i></i><b></b></button>
   <a id="hand" class="relic" data-x="0x04" aria-label="Nameplates"><i></i></a>
   <a id="key" class="relic" data-x="0x05" aria-label="Fill in names"><i></i></a>
+  <a id="glass" class="relic" data-x="0x07" aria-label="Check-ins"><i></i></a>
   <button id="flame" class="relic sealed" type="button" data-x="0x06" aria-label="Lock, and forget this computer"><i></i><b></b></button>
 </div>
 <div id="vig"></div>
@@ -279,15 +280,16 @@ body[data-state=gone] #open,body[data-state=gone] #gate,body[data-state=gone] .r
   }
 
   // ------------------------------------------------------------------ the relics
-  // Six stickers in a ring: a star turned on its head, and a flame over it. The mark in the middle. What each
+  // Seven stickers in a ring, the flame at the top. The mark in the middle. What each
   // one opens is nobody's business: they carry a number and nothing else.
   var RELICS = [
-    { id: 'moth', w: 420, h: 372, x: -0.86, y: -0.62, t: 7, tilt: 1.5, go: 'note' },
-    { id: 'seal', w: 378, h: 420, x: 0.86, y: -0.62, t: 9.5, tilt: 1.2, go: '&labels#5216' },
-    { id: 'tome', w: 368, h: 420, x: 0.68, y: 0.5, t: 11, tilt: 1.6, go: 'list' },
-    { id: 'hand', w: 288, h: 420, x: 0, y: 0.96, t: 8.2, tilt: 1, go: '&labels#5871' },
-    { id: 'key', w: 361, h: 420, x: -0.68, y: 0.5, t: 10.3, tilt: 1.8, go: '&names' },
-    { id: 'flame', w: 341, h: 420, x: 0, y: -0.85, t: 8.8, tilt: 1.3, go: 'burn' }
+    { id: 'moth', w: 420, h: 372, x: -0.8, y: -0.6, t: 7, tilt: 1.5, go: 'note' },
+    { id: 'seal', w: 378, h: 420, x: 0.8, y: -0.6, t: 9.5, tilt: 1.2, go: '&labels#5216' },
+    { id: 'tome', w: 368, h: 420, x: 0.93, y: 0.2, t: 11, tilt: 1.6, go: 'list' },
+    { id: 'hand', w: 288, h: 420, x: -0.43, y: 0.94, t: 8.2, tilt: 1, go: '&labels#5871' },
+    { id: 'key', w: 361, h: 420, x: -0.93, y: 0.2, t: 10.3, tilt: 1.8, go: '&names' },
+    { id: 'flame', w: 341, h: 420, x: 0, y: -0.85, t: 8.8, tilt: 1.3, go: 'burn' },
+    { id: 'glass', w: 269, h: 420, x: 0.43, y: 0.94, t: 9.1, tilt: 1.4, go: '&checkins' }
   ];
   var world = el('world'), ink = el('ink'), home = el('home'), veil = el('veil'), crest = el('crest');
   var view = 'void', chosen = null;
@@ -571,12 +573,12 @@ body[data-state=gone] #open,body[data-state=gone] #gate,body[data-state=gone] .r
   el('full').addEventListener('click', function () {
     if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
   });
-  // Keys, as a menu wants them: 1 to 6 choose, the arrows walk the star, Escape comes back.
+  // Keys, as a menu wants them: 1 to 7 choose, the arrows walk the star, Escape comes back.
   addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { if (body.dataset.veil) setVeil(false); else if (view === 'rite') surface(); else if (document.activeElement) document.activeElement.blur(); return; }
     var typing = e.target === pass || e.target === t;
     if (typing || e.ctrlKey || e.metaKey || e.altKey || view !== 'void') return;
-    if (e.key >= '1' && e.key <= '6') { e.preventDefault(); dive(RELICS[+e.key - 1]); }
+    if (e.key >= '1' && e.key <= '7') { e.preventDefault(); dive(RELICS[+e.key - 1]); }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault();
       var at = RELICS.map(function (r) { return r.el; }).indexOf(document.activeElement), step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
