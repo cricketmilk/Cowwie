@@ -36,9 +36,8 @@ they are for:
 | `0x04` | hand | the label maker, on the 5871 nameplate sheet |
 | `0x05` | key | fill in names |
 
-Point at one and it stops still and lights crimson, a ring of marks turns
-behind it, its two edges of the star wake, and a thread of dust runs out to it
-from the centre. Click it and the camera falls into it until the ink closes
+Point at one and it stops still and lights crimson, a glow breathes behind it,
+its number shows, and a ribbon of gold dust runs out to it from the centre. Click it and the camera falls into it until the ink closes
 over; on the other side is what it keeps. Escape, or the small star in the
 corner of the frame, comes back out. The two that send to the phone open on an
 inked frame: paste or type into it, and the gold star at its foot counts the
@@ -49,10 +48,12 @@ star, Enter goes in, Escape comes back, and Home (or `0`) recentres.
 
 **The void** has no edge. Drag the dark to move through it, and it keeps
 drifting after you let go; the pointer alone leans the view a little. From far
-to near there are gold stars, great rings of ink, mist at two depths sliding
-against each other, the turning centre, threads hanging from above with a
-small charm on each, and dust close to the eye, each moving at its own speed.
-All of it is drawn by the page as it runs, so there is nothing to loop.
+to near there are gold stars in three depths, rings of ink as soft washes,
+mist streaking along one slow current that turns about the centre and drifts
+inward, the turning ring behind the mark, and a little dust close to the eye,
+each moving at its own speed. Now and then a star falls. All of it is drawn by
+the page as it runs, so there is nothing to loop. The page comes up out of
+black when it loads: the void, then the mark, then the stickers one by one.
 The centre turns faster while something is going in, flares gold when it
 lands, and reddens when a passphrase is wrong or a send fails.
 
