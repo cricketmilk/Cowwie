@@ -36,9 +36,9 @@ const bare = '10482\tALVAREZ\tROSA\t12/7/2026\n10483\tCHEN\tWEI\t12/7/2026';
   ok('and never cached', /no-store/.test(res.headers.get('cache-control') || ''));
 
   await page.goto(`${SITE}/?d=${door}`);
-  await page.click('#labels');
+  await page.click('#seal', { force: true });
   await page.waitForSelector('#make');
-  ok('the portal leads to it', page.url().endsWith('&labels'));
+  ok('the seal relic leads to it, on the label sheet', page.url().endsWith('&labels#5216') && (await page.evaluate(() => document.body.dataset.mode)) === '5216');
   wire.length = 0;
 
   await page.evaluate(t => navigator.clipboard.writeText(t), full);
@@ -112,6 +112,10 @@ const bare = '10482\tALVAREZ\tROSA\t12/7/2026\n10483\tCHEN\tWEI\t12/7/2026';
   await page.evaluate(() => localStorage.clear());
 
   ok('no page errors', errors.length === 0, errors);
+  await page.goto(`${SITE}/?d=${door}`);
+  await page.click('#hand', { force: true });
+  await page.waitForSelector('#make');
+  ok('the hand relic leads to the nameplates', page.url().endsWith('&labels#5871') && (await page.evaluate(() => document.body.dataset.mode)) === '5871');
   await browser.close();
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails ? 1 : 0);

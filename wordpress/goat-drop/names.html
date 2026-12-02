@@ -9,6 +9,9 @@
 html,body{height:100%;margin:0;background:var(--ink)}
 body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;flex-direction:column;gap:14px;padding:26px 30px;max-width:980px;margin:0 auto}
 [hidden]{display:none!important}
+/* Arriving out of the ink the hub closed over. */
+body{animation:arrive .7s cubic-bezier(.2,.8,.2,1)}@keyframes arrive{from{opacity:0;transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
 button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
 button:focus-visible,textarea:focus-visible,label:focus-within{outline:1px dashed rgba(217,178,95,.7);outline-offset:4px}
 #top{display:flex;justify-content:space-between;align-items:center}

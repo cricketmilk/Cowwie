@@ -9,6 +9,9 @@
 html,body{height:100%;margin:0;background:var(--ink)}
 body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:grid;grid-template-columns:minmax(280px,1fr) auto;gap:28px;padding:26px 30px}
 [hidden]{display:none!important}
+/* Arriving out of the ink the hub closed over. */
+body{animation:arrive .7s cubic-bezier(.2,.8,.2,1)}@keyframes arrive{from{opacity:0;transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
 button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:1px dashed rgba(217,178,95,.7);outline-offset:4px}
 #left{display:flex;flex-direction:column;gap:14px;min-height:0}
@@ -429,9 +432,10 @@ body[data-mode="5216"] .only5871,body[data-mode="5871"] .only5216{display:none!i
   starry.addEventListener('change', draw);
   ['5216', '5871'].forEach(function (m) { el('m' + m).addEventListener('click', function () {
     if (m === mode) return;
-    t.value = ''; setMode(m); keep(function (k) { k.mode = m; }); draw(); t.focus();
+    t.value = ''; setMode(m); keep(function (k) { k.mode = m; }); try { history.replaceState(null, '', location.pathname + location.search + '#' + m); } catch (e) {} draw(); t.focus();
   }); });
-  setMode(kept().mode);
+  // The hub's two relics for this page each name their sheet after the #.
+  setMode(location.hash === '#5871' ? '5871' : location.hash === '#5216' ? '5216' : kept().mode);
   el('back').addEventListener('click', function () {
     if (history.length > 1) history.back();
     else location.search = location.search.replace(/[?&]labels\b=?/, function (m) { return m.charAt(0) === '?' ? '?' : ''; }).replace(/^\?&/, '?');

@@ -20,40 +20,76 @@ without the site (or anyone else) being able to read it.
 
 ## What the page looks like
 
-No words. A film of a turning field of stars fills the page, with the mark in
-the middle of it; under it is a line to type the passphrase on. Press Enter, or
-click the mark. The centre darkens and what you paste shows inside it; a gold
-star at its foot counts the rows, and clicking it (or Ctrl+Enter) sends them,
-which pulls them into the middle. The film turns faster while something goes
-in, goes red when a passphrase is wrong or a send fails, and flares when one
-lands. The small star beside the passphrase line is "remember on this
-computer".
+No words. It is laid out like the title screen of a game: pure black, the mark
+in the middle over a slowly turning ring of ink, and five cut-out stickers
+around it at the points of a star turned on its head. Under the mark is a line
+to type the passphrase on; press Enter, or click the mark.
 
-Ringed stars sit at six points around the mark. Each does one thing, and shows
-its sign when the pointer finds it:
+Each sticker opens one thing. They carry a number and nothing that says what
+they are for:
 
-- top left: the music, off and on (the choice is remembered);
-- top right: the label maker;
-- right: fill in names (see *Fill in names* below);
-- bottom right: full screen;
-- bottom left: forget this computer (there only when it is remembered);
-- left: the pencil, which sends what you type as a note about a case instead
-  of a hire list (see *A note about a case* below).
+| | Sticker | Opens |
+|---|---|---|
+| `0x01` | moth | a note about a case, sent to the phone (sealed until the passphrase is given) |
+| `0x02` | eye seal | the label maker, on the 5216 label sheet |
+| `0x03` | grimoire | a hire list, pasted and sent to the phone (sealed until the passphrase is given) |
+| `0x04` | hand | the label maker, on the 5871 nameplate sheet |
+| `0x05` | key | fill in names |
+
+Point at one and it stops still and lights crimson, a ring of marks turns
+behind it, its two edges of the star wake, and a thread of dust runs out to it
+from the centre. Click it and the camera falls into it until the ink closes
+over; on the other side is what it keeps. Escape, or the small star in the
+corner of the frame, comes back out. The two that send to the phone open on an
+inked frame: paste or type into it, and the gold star at its foot counts the
+rows and sends them (Ctrl+Enter also sends).
+
+From the keyboard: `1` to `5` choose a sticker, the arrow keys walk round the
+star, Enter goes in, Escape comes back, and Home (or `0`) recentres.
+
+**The void** has no edge. Drag the dark to move through it, and it keeps
+drifting after you let go; the pointer alone leans the view a little. From far
+to near there are gold stars, great rings of ink, mist at two depths sliding
+against each other, the turning centre, threads hanging from above with a
+small charm on each, and dust close to the eye, each moving at its own speed.
+All of it is drawn by the page as it runs, so there is nothing to loop.
+The centre turns faster while something is going in, flares gold when it
+lands, and reddens when a passphrase is wrong or a send fails.
+
+**The stickers move like cardboard, on purpose.** Each is three drawings of
+the same thing, stepped about six times a second, so its lines boil the way
+hand-drawn animation does while it bobs slowly on its own clock. The mark, the
+frame and the controls have their lines shifted on the same beat.
+
+**The controls** sit at the bottom edge:
+
+- bottom left, the compass: brings the camera back to the centre. When you
+  have wandered it turns to point the way home and shows how far.
+- the bell: the music, off and on (remembered).
+- the corners: full screen.
+- the eye: the veil. One click hides everything but the dark and hushes the
+  music; click the closed eye, or press Escape, to bring it back.
+- the padlock (there once the passphrase is given): shuts the page again and
+  forgets this computer.
 
 **The music** is not a recording. The page makes it as it plays: a low drone,
 slow chords in one bright scale that melt into each other, and an occasional
-bell, through a long echo. It never repeats exactly and adds nothing to
-download. Browsers allow sound only after a first click or key press, so it
-fades in then. A bell rings when the void opens and three when a paste lands.
+bell, through a long echo. Each sticker rings its own note when found, paper
+rustles on the way in and out, a bell rings when the door opens and three when
+a send lands. Browsers allow sound only after a first click or key press, so
+it fades in then.
 
-**The film** is `void.mp4` (five seconds, cut to loop without a seam). It is
-sent through the page's own secret address (`&v`), not from the plugin's
-folder, and the page may load media from nowhere else.
+**The drawings** are in `art/` (the five stickers as three-frame strips, the
+ring of ink, the controls). They are sent through the page's own secret
+address (`&a=<name>`), not from the plugin's folder, and only those seven
+names are answered. The page may load images from nowhere else.
 
-For tools that cannot see: every control has a label for screen readers, and
+For tools that cannot see: every control has a label for screen readers.
 `<body data-state>` is one of `locked`, `checking`, `denied`, `open`,
-`sending`, `sent`, `failed`, `gone`. The page is `page.html`, filled in by
-`goat-drop.php`; the logo is sent inside it, so apart from the film it loads nothing at all.
+`sending`, `sent`, `failed`, `gone`, and `<body data-view>` is `void` (the
+star), `dive` (falling in) or `rite` (inside a frame). With "reduce motion"
+set in the system, nothing drifts or boils. The page is `page.html`, filled in
+by `goat-drop.php`; the mark is sent inside it.
 
 ## The passphrase door
 
@@ -102,7 +138,7 @@ page to a new address. Deleting the plugin removes everything it stored.
 
 ## The label maker
 
-The small outlined tag at the bottom left of the paste page opens a second page
+The eye seal (`0x02`) opens a second page
 (the same address with `&labels` on the end) that turns rows copied from Excel
 into a Word file for Avery 5216 file-folder labels: 4 x 6 in sheets of seven,
 each label 3-7/16 x 2/3 in. (5202 and 5215 are the same sheet.)
@@ -135,7 +171,8 @@ number over the hire date on the right. The star makes `labels.docx`.
 
 ### Nameplates (Avery 5871)
 
-The `5871` button at the top of the label maker switches to nameplate cards:
+The hand (`0x04`) opens the label maker on nameplate cards (the `5871` button
+at its top switches to them too):
 a letter sheet of ten, each 3.5 x 2 in (5371 and 8371 are the same sheet).
 Paste three columns, with or without the header row:
 
@@ -158,21 +195,20 @@ sheet) and the no-sending rule work exactly as for the labels. The file is
 
 The phone app keeps leave and injury cases under made-up placeholders, never
 names (see *Cases* in the main README). To add to one from this computer, open
-the page, click the pencil star on the left (the send star turns pale while it
-is on), type a line such as
+the page, give the passphrase, click the moth (`0x01`), and type a line such as
 
     maple lantern cleared full duty 12/20
 
 and send it. It is encrypted and collected exactly like a pasted hire list;
 the only difference is a mark on its first line, inside the encryption, that
-tells the phone to hold it under Cases for you to look over and file. Click
-the pencil again to go back to pasting hire lists. Start the line with the
-placeholder, and do not type a real name.
+tells the phone to hold it under Cases for you to look over and file. Hire
+lists go in through the grimoire instead. Start the line with the placeholder,
+and do not type a real name.
 
 ## Fill in names
 
 The workbook the phone makes from Cases lists people under their placeholders.
-The star on the right opens a page that writes the names in, on this computer:
+The key (`0x05`) opens a page that writes the names in, on this computer:
 
 1. Drop in the workbook (or click to choose it).
 2. Paste your key, one person to a line: the placeholder, a tab, the name.

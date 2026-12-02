@@ -46,9 +46,9 @@ const key = 'Placeholder\tName\nmaple  lantern\tOkafor, Dana\nRiver Stone\tShah 
   ok('and never cached', /no-store/.test(res.headers.get('cache-control') || ''));
 
   await page.goto(`${SITE}/?d=${door}`);
-  await page.click('#names');
+  await page.click('#key', { force: true });
   await page.waitForSelector('#make');
-  ok('the star on the ring leads here', /[?&]names\b/.test(page.url()));
+  ok('the key relic leads here', /[?&]names\b/.test(page.url()));
   const ready = () => page.evaluate(() => document.body.dataset.ready);
   ok('nothing to do until there is a workbook and a key', (await ready()) === '0');
 

@@ -199,7 +199,7 @@ whenever something happens.
   their open case and is added to its timeline. "Cleared" or "returned" closes
   it. *Needs you* lists doctor visits and return dates within a week or
   already past, and cases with no update in 30 days.
-- **From the work computer.** The paste page's pencil star sends a line as a
+- **From the work computer.** The moth on the site's page sends a line as a
   note (see `wordpress/README.md`). It waits under *From your computer* in
   Cases until you file it.
 - **Getting it out.** *Email to work* or *Share the file* builds an Excel

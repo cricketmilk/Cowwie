@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.6.0
+ * Version: 1.7.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
  *
@@ -283,8 +283,8 @@ add_action('init', function () {
     if (!$by_slug && !$by_door) {
         return;
     }
-    if (isset($_GET['v'])) {
-        goat_drop_film();
+    if (isset($_GET['a'])) {
+        goat_drop_art($_GET['a']);
     }
     $nonce = base64_encode(random_bytes(18));
     nocache_headers();
@@ -301,61 +301,40 @@ add_action('init', function () {
         echo strtr(file_get_contents(plugin_dir_path(__FILE__) . (isset($_GET['names']) ? 'names.html' : 'labels.html')), array('{{NONCE}}' => esc_attr($nonce)));
         exit;
     }
-    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     echo goat_drop_page($nonce, esc_url_raw(rest_url(GOAT_DROP_NS . '/c/')), goat_drop_door());
     exit;
 }, 0);
 
 /**
- * The film behind the page, sent through the same secret address rather than
- * from the plugin's folder, so nothing about the page can be found by its
- * files. Answers byte ranges, which some browsers insist on for video.
+ * The page's drawings (the stickers, the vortex, the controls), sent through
+ * the same secret address rather than from the plugin's folder, so nothing
+ * about the page can be found by its files. Only the names listed are served.
  */
-function goat_drop_film() {
-    $file = plugin_dir_path(__FILE__) . 'void.mp4';
-    $size = @filesize($file);
+function goat_drop_art($name) {
+    $known = array('moth', 'seal', 'tome', 'hand', 'key', 'vortex', 'hud');
+    $file = is_string($name) && in_array($name, $known, true) ? plugin_dir_path(__FILE__) . 'art/' . $name . '.webp' : '';
+    $size = $file === '' ? 0 : @filesize($file);
     if (!$size) {
         status_header(404);
         exit;
     }
-    $from = 0;
-    $to = $size - 1;
-    $range = isset($_SERVER['HTTP_RANGE']) ? $_SERVER['HTTP_RANGE'] : '';
-    if (preg_match('/^bytes=(\d*)-(\d*)$/', trim($range), $m) && ($m[1] !== '' || $m[2] !== '')) {
-        if ($m[1] === '') {
-            $from = max(0, $size - (int) $m[2]);
-        } else {
-            $from = (int) $m[1];
-            $to = $m[2] === '' ? $to : min($to, (int) $m[2]);
-        }
-        if ($from > $to || $from >= $size) {
-            status_header(416);
-            header("Content-Range: bytes */$size");
-            exit;
-        }
-        status_header(206);
-        header("Content-Range: bytes $from-$to/$size");
-    }
     while (ob_get_level()) {
         ob_end_clean();
     }
-    header('Content-Type: video/mp4');
-    header('Accept-Ranges: bytes');
-    header('Content-Length: ' . ($to - $from + 1));
+    header('Content-Type: image/webp');
+    header('Content-Length: ' . $size);
     header('Cache-Control: private, max-age=604800');
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     header('X-Content-Type-Options: nosniff');
-    $h = fopen($file, 'rb');
-    fseek($h, $from);
-    echo fread($h, $to - $from + 1);
-    fclose($h);
+    readfile($file);
     exit;
 }
 
 /**
  * The page is `page.html` beside this file, with five things filled in. It
- * shows no words at all: a goat before a turning void, a line to type the
- * passphrase on, and stars for buttons. What it is doing is carried in
+ * shows no words at all: the mark over a turning void, a line to type the
+ * passphrase on, and five stickers around it that each open something. What it is doing is carried in
  * `data-state` on its body. The logo is sent inside the page (a data: address)
  * so the page still loads nothing from anywhere.
  */
