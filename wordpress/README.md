@@ -71,8 +71,8 @@ frame and the controls have their lines shifted on the same beat.
 - the corners: full screen.
 - the eye: the veil. One click hides everything but the dark and hushes the
   music; click the closed eye, or press Escape, to bring it back.
-- the padlock (there once the passphrase is given): shuts the page again and
-  forgets this computer.
+
+To shut the page again and forget this computer, click the flame (`0x06`).
 
 **The music** is not a recording. The page makes it as it plays: a low drone,
 slow chords in one bright scale that melt into each other, and an occasional
