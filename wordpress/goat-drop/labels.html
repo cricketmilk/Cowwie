@@ -146,9 +146,18 @@ body[data-mode="5216"] .only5871,body[data-mode="5871"] .only5216{display:none!i
     var s = seed, rnd = function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     var unit = w / 8.5, n = 120;
     ctx.clearRect(0, 0, w, h); ctx.lineJoin = 'round';
+    // Each star keeps clear of every other: one that would touch or crowd a neighbour is tried
+    // elsewhere, and dropped if it finds no room.
+    var placed = [];
     for (var i = 0; i < n; i++) {
-      var x = rnd() * w, y = rnd() * h, big = rnd() < 0.18, r = unit * (big ? 0.16 + rnd() * 0.12 : 0.04 + rnd() * 0.07);
+      var big = rnd() < 0.18, r = unit * (big ? 0.16 + rnd() * 0.12 : 0.04 + rnd() * 0.07), x = 0, y = 0, free = false;
+      for (var tries = 0; tries < 40 && !free; tries++) {
+        x = rnd() * w; y = rnd() * h;
+        free = placed.every(function (q) { var dx = q.x - x, dy = q.y - y, gap = (q.r + r) * 1.35 + unit * 0.05; return dx * dx + dy * dy > gap * gap; });
+      }
       var turn = rnd() * Math.PI / 2, a = 0.22 + rnd() * 0.23, waist = 0.2 + rnd() * 0.1;
+      if (!free) continue;
+      placed.push({ x: x, y: y, r: r });
       ctx.beginPath();
       for (var k = 0; k < 8; k++) {
         var ang = turn + Math.PI * k / 4, rr = k % 2 ? r * waist : r;
@@ -158,6 +167,7 @@ body[data-mode="5216"] .only5871,body[data-mode="5871"] .only5216{display:none!i
       ctx.fillStyle = 'rgba(201,162,74,' + (a * 0.3).toFixed(3) + ')'; ctx.fill();
       ctx.strokeStyle = 'rgba(201,162,74,' + a.toFixed(3) + ')'; ctx.lineWidth = Math.max(1, unit * 0.007); ctx.stroke();
     }
+    return placed;
   }
   function starsPng() {
     return new Promise(function (done) {
@@ -428,7 +438,7 @@ body[data-mode="5216"] .only5871,body[data-mode="5871"] .only5216{display:none!i
   });
   // Leaving wipes what was pasted, so a restored tab or the back button brings none of it back.
   window.addEventListener('pagehide', function () { t.value = ''; });
-  window.__labels = { build: build }; // for the tests
+  window.__labels = { build: build, scatter: scatter }; // for the tests
   draw();
 })();
 </script>
