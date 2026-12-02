@@ -28,6 +28,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:1px dash
 .star:hover{opacity:.7}
 #keep[aria-pressed=true]{opacity:1;transform:rotate(45deg) scale(1.15)}
 #forget{position:absolute;right:26px;top:24px;opacity:.85}
+#labels{position:absolute;left:26px;bottom:24px;width:34px;height:15px;border:1.5px solid var(--gold);border-radius:4px;opacity:.3;transition:opacity .3s}
+#labels:hover{opacity:.8}
 #send{position:absolute;left:50%;top:calc(var(--y) + var(--d)*.5);width:68px;height:68px;transform:translate(-50%,-50%) scale(0);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;display:grid;place-items:center}
 #send .star{width:68px;height:68px;opacity:1;position:absolute;animation:pulse 2.2s ease-in-out infinite}
 #count{position:relative;color:#1a1200;font:700 15px/1 ui-monospace,Menlo,Consolas,monospace}
@@ -64,6 +66,7 @@ body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-even
   </div>
   <button id="send" type="button" aria-label="Send to phone" disabled><span class="star"></span><span id="count"></span></button>
   <button id="forget" class="star" type="button" aria-label="Forget this computer" hidden></button>
+  <a id="labels" aria-label="Labels" title="Labels"></a>
 </div>
 <script nonce="{{NONCE}}">
 (function () {
@@ -72,6 +75,7 @@ body[data-state=gone] #open,body[data-state=gone] #gate{opacity:.25;pointer-even
   var el = function (id) { return document.getElementById(id); };
   var body = document.body, pass = el('pass'), open = el('open'), keep = el('keep');
   var t = el('t'), send = el('send'), count = el('count'), forget = el('forget');
+  el('labels').href = location.pathname + location.search + '&labels';
   var utf8 = new TextEncoder();
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 

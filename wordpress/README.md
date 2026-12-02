@@ -79,6 +79,39 @@ under `goat-drop/v1` need to be allowed.
 *Unpair everything* on the settings screen retires every link and moves the
 page to a new address. Deleting the plugin removes everything it stored.
 
+## The label maker
+
+The small outlined tag at the bottom left of the paste page opens a second page
+(the same address with `&labels` on the end) that turns rows copied from Excel
+into a Word file for Avery 5216 file-folder labels: 4 x 6 in sheets of seven,
+each label 3-7/16 x 2/3 in. (5202 and 5215 are the same sheet.)
+
+Paste columns in this order, with or without the header row:
+
+    EMPLOYEE #   LAST   FIRST   SSN   HIRE DATE
+    EMPLOYEE #   LAST   FIRST   HIRE DATE          (SSN left open, to type or paste in Word)
+
+Each label reads `LAST, FIRST` over the SSN on the left, and the employee
+number over the hire date on the right. The star makes `labels.docx`.
+
+- **Nothing is sent.** The file is built by the page's own script and handed to
+  the browser's download folder. The page is served with
+  `Content-Security-Policy: connect-src 'none'`, so the browser refuses any
+  request the page could make, to this site or any other. The site never
+  receives, holds or logs a row. Leaving the page clears the box.
+- **Why it lines up.** The file is one table with fixed column widths, rows of
+  exactly 2/3 in that cannot grow, split or wrap, zero cell padding and zero
+  paragraph spacing, on a 4 x 6 in page whose margins put the first row where
+  the first label is. Nothing in it depends on Word's defaults.
+- **Print at 100 %** ("Actual size", never "Fit"), paper size 4 x 6.
+- **Nudge once.** Printers feed small sheets a little differently. Tick the
+  outline box, print on plain paper, hold it against a label sheet to the
+  light, and move it with the two arrows (inches; + is down / right). The two
+  numbers are remembered on that computer; they are the only thing that is.
+- The sheet is assumed centred: 2/3 in above the first label, 9/32 in each
+  side. That is derived from the label and sheet sizes, not read from an Avery
+  specification, which is what the plain-paper test is for.
+
 ## Limits
 
 One drop is at most about 200 KB of text; five may wait on a channel; five
@@ -93,6 +126,9 @@ the key appears in any request or anywhere in the site's database.
 `goat-drop-test/e2e-passphrase.js` is the door: it types the passphrase a
 really-paired phone holds (written out by the app's `DropLiveTest`) and checks
 that what arrives decrypts with that phone's key.
+`goat-drop-test/e2e-labels.js <door> <dir>` is the label maker: it pastes rows,
+downloads the Word file, and has the page try to send data out by every route
+to confirm the browser refuses each one.
 
 ```bash
 # a throwaway WordPress on SQLite, served at 127.0.0.1:8088, with this folder's
