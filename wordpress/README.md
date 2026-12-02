@@ -130,6 +130,27 @@ number over the hire date on the right. The star makes `labels.docx`.
   side. That is derived from the label and sheet sizes, not read from an Avery
   specification, which is what the plain-paper test is for.
 
+### Nameplates (Avery 5871)
+
+The `5871` button at the top of the label maker switches to nameplate cards:
+a letter sheet of ten, each 3.5 x 2 in (5371 and 8371 are the same sheet).
+Paste three columns, with or without the header row:
+
+    NAME   POSITION   DEPARTMENT
+
+Each card is centred both ways: the name large and bold, the position in
+italics under it, the department in small spaced capitals at the foot. Every
+line is measured in the browser with the real typeface (Georgia) and brought
+down only as far as it must to fit on one line with room either side, so short
+names are set large and long ones still fit.
+
+The star box scatters faint, thinly drawn gold four-pointed stars across the
+whole sheet, each turned its own way; the scatter is new each visit. They sit
+in the page header behind the text, so they never move the cards. Untick it
+for plain cards. The outline box, the two nudges (kept separately for each
+sheet) and the no-sending rule work exactly as for the labels. The file is
+`nameplates.docx`.
+
 ## Limits
 
 One drop is at most about 200 KB of text; five may wait on a channel; five
