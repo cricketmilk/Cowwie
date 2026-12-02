@@ -62,6 +62,12 @@
             android:name=".TasksActivity"
             android:exported="false" />
 
+        <!-- Cases: injury cases and leaves of absence, under placeholders. -->
+        <activity
+            android:name=".CasesActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Check-ins: new hires and their 30/60/90-day, 6-month and 1-year
              check-ins. Exported so a list can be shared straight into it: a
              spreadsheet from mail or Files, or text copied out of one. -->

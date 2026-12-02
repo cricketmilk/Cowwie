@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
  * Everything worth keeping, in one file, kept somewhere that outlives the app.
  *
  * App storage is erased when an app is uninstalled, and a phone can be lost.
- * So after every change the roster, the follow-ups, who gets each list and
+ * So after every change the roster, the follow-ups, the cases, who gets each list and
  * your details are also written to `Documents/Shachiku/shachiku-backup.json`
  * on the phone's shared storage, which uninstalling does not touch. *Restore
  * from a backup* reads such a file back. (The app's own files are sealed with
@@ -77,13 +77,15 @@ object Backup {
             .put("hires", array("hires.json"))
             .put("contacts", obj("department-contacts.json"))
             .put("tasks", array("tasks.json"))
+            .put("cases", array(CaseRepository.FILE))
             .put("details", JSONObject().put("name", settings.senderName).put("organization", settings.senderOrg).put("workEmail", settings.workEmail))
             .toString(2)
     }
 
     /** True when there is anything to back up: an empty app must never replace a good backup. */
     fun hasData(context: Context): Boolean =
-        (file(context, "hires.json").raw()?.length ?: 0) > 2 || (file(context, "tasks.json").raw()?.length ?: 0) > 2
+        (file(context, "hires.json").raw()?.length ?: 0) > 2 || (file(context, "tasks.json").raw()?.length ?: 0) > 2 ||
+            (file(context, CaseRepository.FILE).raw()?.length ?: 0) > 2
 
     /**
      * Replaces what is on the phone with [text], a backup file. A sealed
@@ -108,6 +110,8 @@ object Backup {
         val tasks = o.optJSONArray("tasks") ?: JSONArray()
         file(context, "hires.json").write(hires.toString())
         file(context, "tasks.json").write(tasks.toString())
+        // Older backups have no cases: leave what is on the phone alone rather than erase it.
+        o.optJSONArray("cases")?.let { file(context, CaseRepository.FILE).write(it.toString()) }
         o.optJSONObject("contacts")?.let { file(context, "department-contacts.json").write(it.toString()) }
         o.optJSONObject("details")?.let { d ->
             val settings = Settings(context)

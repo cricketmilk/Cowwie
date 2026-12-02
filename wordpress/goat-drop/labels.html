@@ -9,6 +9,9 @@
 html,body{height:100%;margin:0;background:var(--ink)}
 body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:grid;grid-template-columns:minmax(280px,1fr) auto;gap:28px;padding:26px 30px}
 [hidden]{display:none!important}
+/* Arriving out of the ink the hub closed over. */
+body{animation:arrive .7s cubic-bezier(.2,.8,.2,1)}@keyframes arrive{from{opacity:0;transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
 button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:1px dashed rgba(217,178,95,.7);outline-offset:4px}
 #left{display:flex;flex-direction:column;gap:14px;min-height:0}
@@ -34,14 +37,27 @@ body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-ou
 .label{position:absolute;display:grid;grid-template-columns:1fr auto;align-content:center;row-gap:2px;padding:0 6px;outline:1px dashed #c9c9c9;border-radius:4px;white-space:nowrap;overflow:hidden}
 .label .r{text-align:right}
 .label .empty{min-width:74px;height:13px;border-bottom:1px dotted #b9b9b9}
-#top{display:flex;justify-content:space-between;align-items:center}
+#top{display:flex;justify-content:space-between;align-items:center;gap:16px}
+#modes{display:flex;gap:6px;margin-right:auto;margin-left:10px}
+#modes button{padding:4px 12px;border:1px solid rgba(217,178,95,.3);border-radius:999px;color:rgba(245,238,221,.55);letter-spacing:.06em}
+#modes button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:rgba(217,178,95,.1)}
+body[data-mode="5216"] .only5871,body[data-mode="5871"] .only5216{display:none!important}
+/* Letter sheet of ten cards, at 44 px to the inch. */
+.sheet.cards{width:374px;height:484px;font-family:Georgia,"Times New Roman",serif}
+.sheet.cards canvas{position:absolute;inset:0;width:100%;height:100%}
+.card{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;outline:1px dashed #cfcfcf;white-space:nowrap;overflow:hidden;line-height:1.2}
+.card .n{font-weight:700}.card .p{font-style:italic;color:#444}.card .d{color:#8a6a1e;text-transform:uppercase}
 @media (max-width:760px){body{grid-template-columns:1fr}#sheets{flex-direction:row}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head>
-<body data-rows="0">
+<body data-rows="0" data-mode="5216">
 <div id="left">
   <div id="top">
     <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
+    <div id="modes" role="group" aria-label="Which sheet">
+      <button id="m5216" type="button" aria-pressed="true" title="Avery 5216: file-folder labels, 7 to a 4 x 6 sheet">5216</button>
+      <button id="m5871" type="button" aria-pressed="false" title="Avery 5871: nameplate cards, 10 to a letter sheet">5871</button>
+    </div>
     <span><span id="count">0</span> <span id="bad"></span></span>
   </div>
   <textarea id="t" aria-label="Rows copied from Excel" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
@@ -50,6 +66,7 @@ body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-ou
     <label title="Move everything down (+) or up (-), in inches. Remembered on this computer.">&#8597; <input id="dy" type="number" step="0.01" min="-0.4" max="0.4" value="0" aria-label="Move down, inches"></label>
     <label title="Move everything right (+) or left (-), in inches. Remembered on this computer.">&#8596; <input id="dx" type="number" step="0.01" min="-0.25" max="0.25" value="0" aria-label="Move right, inches"></label>
     <label title="Draw the label outlines, for a test print on plain paper"><input id="lines" type="checkbox"> &#9645;</label>
+    <label class="only5871" title="Scatter faint gold stars across the sheet"><input id="starry" type="checkbox" checked> &#10022;</label>
     <button id="make" type="button" aria-label="Make the Word file" title="Make the Word file"><span>.docx</span><span class="star"></span></button>
   </div>
 </div>
@@ -67,17 +84,101 @@ body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-ou
   var TOP = (PAGE_H - PER * LABEL_H) / 2, SIDE = (PAGE_W - LABEL_W) / 2;
   var RIGHT_W = 1750, PAD = 115, STORE = 'goat-labels';
 
-  var el = function (id) { return document.getElementById(id); };
-  var t = el('t'), dy = el('dy'), dx = el('dx'), lines = el('lines'), sheets = el('sheets');
+  // Avery 5871 (and 5371, 8371): a letter sheet of ten cards, 3.5 x 2 in, two across
+  // and five down, touching, half an inch from the top and three quarters from each side.
+  var CARD = { pageW: 12240, pageH: 15840, w: 5040, h: 2880, top: 720, side: 1080, cols: 2, rows: 5, per: 10 };
 
-  try {
-    var kept = JSON.parse(localStorage.getItem(STORE) || 'null'); // two offsets, never a row
-    if (kept) { dy.value = clamp(+kept.dy, -0.4, 0.4); dx.value = clamp(+kept.dx, -0.25, 0.25); }
-  } catch (e) {}
+  var el = function (id) { return document.getElementById(id); };
+  var t = el('t'), dy = el('dy'), dx = el('dx'), lines = el('lines'), sheets = el('sheets'), starry = el('starry');
+  var mode = '5216', seed = (Math.random() * 1e9) | 0;
+  var HINT = {
+    '5216': t.placeholder,
+    '5871': 'NAME\tPOSITION\tDEPARTMENT\n\nEmployee-of-the-month nameplates: ten cards to a letter sheet,\nname over position over department, centred and sized to fit.'
+  };
+
+  // Remembered: the sheet last used and each sheet's two offsets. Never a row.
+  function kept() { try { return JSON.parse(localStorage.getItem(STORE) || 'null') || {}; } catch (e) { return {}; } }
+  function keep(change) { try { var k = kept(); change(k); localStorage.setItem(STORE, JSON.stringify(k)); } catch (e) {} }
+  function setMode(m) {
+    mode = m === '5871' ? '5871' : '5216';
+    document.body.dataset.mode = mode;
+    el('m5216').setAttribute('aria-pressed', mode === '5216'); el('m5871').setAttribute('aria-pressed', mode === '5871');
+    t.placeholder = HINT[mode];
+    var k = kept(), o = mode === '5216' ? k : (k.cards || {});
+    dy.value = clamp(+o.dy || 0, -0.4, 0.4); dx.value = clamp(+o.dx || 0, -0.25, 0.25);
+  }
 
   function clamp(n, lo, hi) { return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : 0; }
 
   // ------------------------------------------------------------ reading rows
+
+  var HEADER3 = /^((employee\s*)?(full\s*)?name|position|(job\s*)?title|role|dep(artmen)?t\.?(\s*desc)?)$/i;
+  function parseCards(text) {
+    var rows = [], bad = 0;
+    text.split(/\r?\n/).forEach(function (line) {
+      if (!line.trim()) return;
+      var c = (line.indexOf('\t') >= 0 ? line.split('\t') : line.trim().split(/\s{2,}/)).map(function (x) { return x.trim().replace(/^"(.*)"$/, '$1'); });
+      while (c.length > 3 && c[c.length - 1] === '') c.pop();
+      if (c.filter(function (x) { return HEADER3.test(x); }).length >= 2) return;
+      if (c.length < 1 || c.length > 3 || !c[0]) { bad++; return; }
+      rows.push({ name: c[0], position: c[1] || '', department: c[2] || '' });
+    });
+    return { rows: rows, bad: bad };
+  }
+
+  // Sizes that fit. Each line starts at its best size and comes down only as far as it must to
+  // sit on one line inside the card with room either side; measured with the real typeface.
+  var ruler = document.createElement('canvas').getContext('2d');
+  function fitted(text, style, most, least, tracking) {
+    var room = (CARD.w - 2 * 430) / 20; // points, with 0.3 in clear each side
+    ruler.font = style + ' 100px Georgia, "Times New Roman", serif';
+    var per = ruler.measureText(text).width / 100 + (tracking || 0) * text.length; // width in points, per point of size
+    var best = Math.floor(room * 0.96 / Math.max(per, 0.01) * 2) / 2; // a little under, for printers' and typefaces' small differences
+    return Math.max(least, Math.min(most, best));
+  }
+  function sized(r) {
+    return {
+      name: fitted(r.name, 'bold', 30, 8), position: fitted(r.position, 'italic', 15, 6),
+      department: fitted(r.department.toUpperCase(), '', 11, 5, 0.12)
+    };
+  }
+
+  // The stars: four-pointed, each turned its own way, drawn in thin gold line with the faintest
+  // wash inside. The same scatter is used for the preview and the file, and changes each visit.
+  function scatter(ctx, w, h) {
+    var s = seed, rnd = function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    var unit = w / 8.5, n = 120;
+    ctx.clearRect(0, 0, w, h); ctx.lineJoin = 'round';
+    // Each star keeps clear of every other: one that would touch or crowd a neighbour is tried
+    // elsewhere, and dropped if it finds no room.
+    var placed = [];
+    for (var i = 0; i < n; i++) {
+      var big = rnd() < 0.18, r = unit * (big ? 0.16 + rnd() * 0.12 : 0.04 + rnd() * 0.07), x = 0, y = 0, free = false;
+      for (var tries = 0; tries < 40 && !free; tries++) {
+        x = rnd() * w; y = rnd() * h;
+        free = placed.every(function (q) { var dx = q.x - x, dy = q.y - y, gap = (q.r + r) * 1.35 + unit * 0.05; return dx * dx + dy * dy > gap * gap; });
+      }
+      var turn = rnd() * Math.PI / 2, a = 0.22 + rnd() * 0.23, waist = 0.2 + rnd() * 0.1;
+      if (!free) continue;
+      placed.push({ x: x, y: y, r: r });
+      ctx.beginPath();
+      for (var k = 0; k < 8; k++) {
+        var ang = turn + Math.PI * k / 4, rr = k % 2 ? r * waist : r;
+        ctx[k ? 'lineTo' : 'moveTo'](x + rr * Math.cos(ang), y + rr * Math.sin(ang));
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(201,162,74,' + (a * 0.3).toFixed(3) + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(201,162,74,' + a.toFixed(3) + ')'; ctx.lineWidth = Math.max(1, unit * 0.007); ctx.stroke();
+    }
+    return placed;
+  }
+  function starsPng() {
+    return new Promise(function (done) {
+      var c = document.createElement('canvas'); c.width = 1700; c.height = 2200; // 200 to the inch
+      scatter(c.getContext('2d'), c.width, c.height);
+      c.toBlob(function (b) { b.arrayBuffer().then(function (a) { done(new Uint8Array(a)); }); }, 'image/png');
+    });
+  }
 
   var HEADER = /^(emp(loyee)?\s*(#|no\.?|num(ber)?|id)?|last(\s*name)?|first(\s*name)?|name\s*-\s*(last|first)|ssn|social.*|(new\s*)?hire\s*date|date)$/i;
 
@@ -119,14 +220,43 @@ body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-ou
 
   function node(cls, text) { var d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = text; return d; }
 
-  function draw() {
-    var p = parse(t.value), px = 80 / 1440;
-    var top = TOP + clamp(+dy.value, -0.4, 0.4) * 1440, left = SIDE + clamp(+dx.value, -0.25, 0.25) * 1440;
+  function nudge() { return { y: Math.round(clamp(+dy.value, -0.4, 0.4) * 1440), x: Math.round(clamp(+dx.value, -0.25, 0.25) * 1440) }; }
+
+  function tally(p) {
     document.body.dataset.rows = p.rows.length;
     el('count').textContent = p.rows.length;
     el('bad').textContent = p.bad ? '(' + p.bad + ' ?)' : '';
-    el('bad').title = p.bad ? p.bad + ' line(s) did not have four or five columns and were left out' : '';
+    el('bad').title = p.bad ? p.bad + ' line(s) did not have the right number of columns and were left out' : '';
     sheets.textContent = '';
+  }
+
+  function drawCards() {
+    var p = parseCards(t.value), px = 44 / 1440, n = nudge();
+    tally(p);
+    for (var i = 0; i < Math.max(1, Math.ceil(p.rows.length / CARD.per)); i++) {
+      var s = node('sheet cards');
+      if (starry.checked) { var c = document.createElement('canvas'); c.width = 748; c.height = 968; scatter(c.getContext('2d'), 748, 968); s.appendChild(c); }
+      for (var k = 0; k < CARD.per; k++) {
+        var r = p.rows[i * CARD.per + k], card = node('card');
+        card.style.cssText = 'left:' + (CARD.side + n.x + (k % CARD.cols) * CARD.w) * px + 'px;top:' + (CARD.top + n.y + Math.floor(k / CARD.cols) * CARD.h) * px + 'px;width:' + CARD.w * px + 'px;height:' + CARD.h * px + 'px';
+        if (r) {
+          var z = sized(r), f = 44 / 72;
+          var a = node('n', r.name); a.style.fontSize = z.name * f + 'px'; card.appendChild(a);
+          if (r.position) { var b = node('p', r.position); b.style.cssText = 'font-size:' + z.position * f + 'px;margin-top:' + 4 * f + 'px'; card.appendChild(b); }
+          if (r.department) { var d = node('d', r.department); d.style.cssText = 'font-size:' + z.department * f + 'px;letter-spacing:.12em;margin-top:' + 7 * f + 'px'; card.appendChild(d); }
+        }
+        s.appendChild(card);
+      }
+      sheets.appendChild(s);
+    }
+    return p.rows;
+  }
+
+  function draw() {
+    if (mode === '5871') return drawCards();
+    var p = parse(t.value), px = 80 / 1440;
+    var top = TOP + clamp(+dy.value, -0.4, 0.4) * 1440, left = SIDE + clamp(+dx.value, -0.25, 0.25) * 1440;
+    tally(p);
     for (var i = 0; i < Math.max(1, Math.ceil(p.rows.length / PER)); i++) {
       var s = node('sheet');
       for (var k = 0; k < PER; k++) {
@@ -187,6 +317,54 @@ body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-ou
       '</w:sectPr></w:body></w:document>';
   }
 
+  // ---- the nameplate sheet
+  function line(text, half, o) {
+    var rpr = '<w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>' + (o.bold ? '<w:b/><w:bCs/>' : '') + (o.italic ? '<w:i/><w:iCs/>' : '') +
+      (o.caps ? '<w:caps/>' : '') + '<w:noProof/><w:color w:val="' + o.color + '"/>' + (o.track ? '<w:spacing w:val="' + Math.round(half * 10 * 0.12) + '"/>' : '') +
+      '<w:sz w:val="' + half + '"/><w:szCs w:val="' + half + '"/></w:rPr>';
+    return '<w:p><w:pPr><w:spacing w:before="' + (o.before || 0) + '" w:after="0" w:line="' + Math.round(half * 12) + '" w:lineRule="exact"/><w:jc w:val="center"/>' + rpr + '</w:pPr>' +
+      (text ? '<w:r>' + rpr + '<w:t xml:space="preserve">' + esc(text) + '</w:t></w:r>' : '') + '</w:p>';
+  }
+  function cardCell(r) {
+    var inner;
+    if (!r) inner = line('', 4, { color: '000000' });
+    else {
+      var z = sized(r);
+      inner = line(r.name, Math.round(z.name * 2), { bold: true, color: '1A1A1A' }) +
+        (r.position ? line(r.position, Math.round(z.position * 2), { italic: true, color: '444444', before: 80 }) : '') +
+        (r.department ? line(r.department, Math.round(z.department * 2), { caps: true, track: true, color: '8A6A1E', before: 140 }) : '');
+    }
+    return '<w:tc><w:tcPr><w:tcW w:w="' + CARD.w + '" w:type="dxa"/><w:noWrap/><w:vAlign w:val="center"/></w:tcPr>' + inner + '</w:tc>';
+  }
+  var NS = ' xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  function cardsXml(rows, top, left, outline, stars) {
+    var edge = function (n) { return '<w:' + n + ' w:val="' + (outline ? 'single' : 'nil') + '" w:sz="4" w:space="0" w:color="999999"/>'; };
+    var body = '';
+    for (var i = 0; i < rows.length; i += CARD.cols) {
+      body += '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="' + CARD.h + '" w:hRule="exact"/></w:trPr>' + cardCell(rows[i]) + cardCell(rows[i + 1]) + '</w:tr>';
+    }
+    var bottom = Math.max(0, CARD.pageH - top - CARD.rows * CARD.h - 100);
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document' + NS + '><w:body>' +
+      '<w:tbl><w:tblPr><w:tblW w:w="' + CARD.w * CARD.cols + '" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/>' +
+      '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(edge).join('') + '</w:tblBorders><w:tblLayout w:type="fixed"/>' +
+      '<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>' +
+      '</w:tblPr><w:tblGrid><w:gridCol w:w="' + CARD.w + '"/><w:gridCol w:w="' + CARD.w + '"/></w:tblGrid>' + body + '</w:tbl>' +
+      '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>' +
+      '<w:sectPr>' + (stars ? '<w:headerReference w:type="default" r:id="rId2"/>' : '') + '<w:pgSz w:w="' + CARD.pageW + '" w:h="' + CARD.pageH + '"/>' +
+      '<w:pgMar w:top="' + top + '" w:right="' + Math.max(0, CARD.pageW - left - CARD.w * CARD.cols) + '" w:bottom="' + bottom + '" w:left="' + left + '" w:header="0" w:footer="0" w:gutter="0"/>' +
+      '</w:sectPr></w:body></w:document>';
+  }
+  // The stars ride in the page header, behind the text, so every sheet carries them and the cards' layout never feels them.
+  var STAR_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr' + NS + ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:noProof/></w:rPr><w:drawing>' +
+    '<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="1" locked="1" layoutInCell="0" allowOverlap="1"><wp:simplePos x="0" y="0"/>' +
+    '<wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>' +
+    '<wp:extent cx="7772400" cy="10058400"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="1" name="Stars"/><wp:cNvGraphicFramePr/>' +
+    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="stars.png"/><pic:cNvPicPr/></pic:nvPicPr>' +
+    '<pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+    '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="7772400" cy="10058400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>' +
+    '</wp:anchor></w:drawing></w:r></w:p></w:hdr>';
+
   var PARTS = {
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>',
     '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
@@ -202,7 +380,7 @@ body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-ou
     var enc = new TextEncoder(), chunks = [], central = [], at = 0;
     var u16 = function (n) { return [n & 255, n >>> 8 & 255]; }, u32 = function (n) { return [n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255]; };
     Object.keys(files).forEach(function (name) {
-      var n = enc.encode(name), d = enc.encode(files[name]);
+      var n = enc.encode(name), d = typeof files[name] === 'string' ? enc.encode(files[name]) : files[name];
       var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc(d)), u32(d.length), u32(d.length), u16(n.length), u16(0));
       var local = new Uint8Array([0x50, 0x4B, 3, 4].concat(common));
       central.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(at))), n);
@@ -213,7 +391,24 @@ body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-ou
       { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   }
 
-  function build() {
+  async function buildCards() {
+    var rows = draw();
+    if (!rows.length) return null;
+    var n = nudge(), stars = starry.checked, files = {};
+    Object.keys(PARTS).forEach(function (k) { files[k] = PARTS[k]; });
+    files['word/document.xml'] = cardsXml(rows, CARD.top + n.y, CARD.side + n.x, lines.checked, stars);
+    if (stars) {
+      files['[Content_Types].xml'] = PARTS['[Content_Types].xml'].replace('<Override', '<Default Extension="png" ContentType="image/png"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override');
+      files['word/_rels/document.xml.rels'] = PARTS['word/_rels/document.xml.rels'].replace('</Relationships>', '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>');
+      files['word/header1.xml'] = STAR_HEADER;
+      files['word/_rels/header1.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/stars.png"/></Relationships>';
+      files['word/media/stars.png'] = await starsPng();
+    }
+    return zip(files);
+  }
+
+  async function build() {
+    if (mode === '5871') return buildCards();
     var rows = draw();
     if (!rows.length) return null;
     var top = Math.round(TOP + clamp(+dy.value, -0.4, 0.4) * 1440), left = Math.round(SIDE + clamp(+dx.value, -0.25, 0.25) * 1440);
@@ -222,25 +417,32 @@ body[data-rows]:not([data-rows="0"]) #make .star{animation:pulse 2.2s ease-in-ou
     return zip(files);
   }
 
-  el('make').addEventListener('click', function () {
-    var blob = build(); if (!blob) return;
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'labels.docx';
+  el('make').addEventListener('click', async function () {
+    var blob = await build(); if (!blob) return;
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = mode === '5871' ? 'nameplates.docx' : 'labels.docx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   });
 
   [dy, dx].forEach(function (i) { i.addEventListener('input', function () {
-    try { localStorage.setItem(STORE, JSON.stringify({ dy: clamp(+dy.value, -0.4, 0.4), dx: clamp(+dx.value, -0.25, 0.25) })); } catch (e) {}
+    keep(function (k) { var o = mode === '5216' ? k : (k.cards = k.cards || {}); o.dy = clamp(+dy.value, -0.4, 0.4); o.dx = clamp(+dx.value, -0.25, 0.25); });
     draw();
   }); });
   t.addEventListener('input', draw);
+  starry.addEventListener('change', draw);
+  ['5216', '5871'].forEach(function (m) { el('m' + m).addEventListener('click', function () {
+    if (m === mode) return;
+    t.value = ''; setMode(m); keep(function (k) { k.mode = m; }); try { history.replaceState(null, '', location.pathname + location.search + '#' + m); } catch (e) {} draw(); t.focus();
+  }); });
+  // The hub's two relics for this page each name their sheet after the #.
+  setMode(location.hash === '#5871' ? '5871' : location.hash === '#5216' ? '5216' : kept().mode);
   el('back').addEventListener('click', function () {
     if (history.length > 1) history.back();
     else location.search = location.search.replace(/[?&]labels\b=?/, function (m) { return m.charAt(0) === '?' ? '?' : ''; }).replace(/^\?&/, '?');
   });
   // Leaving wipes what was pasted, so a restored tab or the back button brings none of it back.
   window.addEventListener('pagehide', function () { t.value = ''; });
-  window.__labels = { build: build }; // for the tests
+  window.__labels = { build: build, scatter: scatter }; // for the tests
   draw();
 })();
 </script>

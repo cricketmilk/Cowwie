@@ -94,7 +94,12 @@ object DropInbox {
                 try { Drop.decrypt(settings.dropKey, settings.dropChannel, iv, ct) } catch (_: Exception) { null }
             }.filter { it.isNotBlank() }
             if (texts.isEmpty()) return false
-            settings.dropPending = (listOf(settings.dropPending) + texts).filter { it.isNotBlank() }.joinToString("\n")
+            // The page marks a note about a case on its first line; everything else is a hire list.
+            val (notes, lists) = texts.partition { Drop.isNote(it) }
+            if (lists.isNotEmpty()) settings.dropPending = (listOf(settings.dropPending) + lists).filter { it.isNotBlank() }.joinToString("\n")
+            if (notes.isNotEmpty()) {
+                settings.casePending = (listOf(settings.casePending) + notes.map { Drop.noteText(it) }).filter { it.isNotBlank() }.joinToString("\n")
+            }
             true
         } catch (_: Exception) {
             false

@@ -72,6 +72,72 @@ class ScreenshotTest {
         undo("Aisha Rahman", com.professionalgoat.checkins.Milestone.D60)
     }
 
+    private fun someCases(today: LocalDate): List<com.professionalgoat.cases.Case> {
+        var cases = listOf<com.professionalgoat.cases.Case>()
+        fun type(line: String, on: LocalDate = today) {
+            val r = com.professionalgoat.cases.QuickLine.read(line, on, cases, listOf("ICU", "Emergency", "Pharmacy"))!!
+            val target = com.professionalgoat.cases.QuickLine.target(r, cases)
+            val next = com.professionalgoat.cases.QuickLine.apply(r, target, on)
+            cases = if (target == null) cases + next else cases.map { if (it.id == next.id) next else it }
+        }
+        fun day(offset: Long) = today.plusDays(offset).let { "${it.monthValue}/${it.dayOfMonth}/${it.year}" }
+        type("maple lantern ICU back strain ${day(-9)}, saw dr, light duty, no lifting over 10 lbs, assigned to screener desk, next dr ${day(3)}", today.minusDays(9))
+        type("harbor wren Pharmacy cut hand ${day(-4)}, urgent care, off work, next visit ${day(-1)}", today.minusDays(4))
+        type("river stone Emergency FMLA starts ${day(-20)}, back ${day(5)}, continuous", today.minusDays(20))
+        type("amber fjord ICU intermittent FMLA from ${day(-40)} through ${day(120)}", today.minusDays(2))
+        type("falcon cut finger ${day(-30)}, first aid only", today.minusDays(30))
+        type("falcon cleared ${day(-25)}", today.minusDays(25))
+        return cases
+    }
+
+    @Test
+    fun cases() {
+        val today = LocalDate.now()
+        val all = someCases(today)
+        compose.setContent {
+            GoatTheme {
+                CasesContent(
+                    CasesState(today, all, line = "maple lantern saw dr, full duty, cleared", pending = listOf("river stone leave extended to 1/26")),
+                    CasesActions(),
+                )
+            }
+        }
+        shot("cases")
+    }
+
+    @Test
+    fun caseUnderstood() {
+        val today = LocalDate.now()
+        val r = com.professionalgoat.cases.QuickLine.read("velvet canyon ICU slipped on wet floor yesterday, urgent care, light duty, no standing over 2 hours, next dr 12/17", today, emptyList(), listOf("ICU"))!!
+        val draft = CaseDraft(com.professionalgoat.cases.QuickLine.apply(r, null, today), isNew = true, line = r.line)
+        val show = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            GoatTheme {
+                CasesContent(CasesState(today, emptyList(), line = r.line), CasesActions(submit = { show.value = true }))
+                if (show.value) CaseDialog(draft, today, emptyList(), suggest = { "" }, taken = { false }, onSave = {}, onDelete = null, onDismiss = {})
+            }
+        }
+        tap("File it")
+        screenShot("case-understood")
+    }
+
+    @Test
+    fun homeWithCases() {
+        val today = LocalDate.now()
+        compose.setContent {
+            GoatTheme {
+                HomeContent(
+                    HomeState(
+                        now = today.atTime(9, 12), hasCalendar = true, events = emptyList(), tasks = emptyList(), people = emptyList(), hires = emptyList(),
+                        briefs = emptyList(), deskState = DeskState.Unlinked, digest = "", version = "0.14.0", cases = someCases(today), caseNotes = 1,
+                    ),
+                    HomeActions(),
+                )
+            }
+        }
+        shot("home-cases")
+    }
+
     @Test
     fun checkIns() {
         seedHires()

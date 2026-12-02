@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--ink:#0b0c17;--gold:#d9b25f;--ghost:#f5eedd;--jade:#7fd6a8}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--ink)}
+body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;flex-direction:column;gap:14px;padding:26px 30px;max-width:980px;margin:0 auto}
+[hidden]{display:none!important}
+/* Arriving out of the ink the hub closed over. */
+body{animation:arrive .7s cubic-bezier(.2,.8,.2,1)}@keyframes arrive{from{opacity:0;transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
+button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,label:focus-within{outline:1px dashed rgba(217,178,95,.7);outline-offset:4px}
+#top{display:flex;justify-content:space-between;align-items:center}
+.star{display:block;width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.35;transition:opacity .3s,transform .3s}
+.star:hover{opacity:.8}
+#drop{display:block;border:1px dashed rgba(217,178,95,.45);border-radius:10px;padding:22px 16px;text-align:center;color:rgba(245,238,221,.6);cursor:pointer;transition:border-color .2s,background .2s}
+#drop.over,#drop:hover{border-color:var(--gold);background:rgba(217,178,95,.06)}
+#drop.has{border-style:solid;color:var(--ghost)}
+#drop input{position:absolute;width:1px;height:1px;opacity:0}
+#t{flex:1;min-height:200px;width:100%;background:rgba(245,238,221,.04);border:1px solid rgba(217,178,95,.3);border-radius:10px;color:var(--ghost);font:inherit;padding:14px 16px;resize:none;white-space:pre;overflow:auto;tab-size:22;caret-color:var(--gold)}
+#t:focus{outline:0;border-color:var(--gold)}
+#t::placeholder{color:rgba(245,238,221,.32)}
+#bar{display:flex;align-items:center;gap:18px}
+#said{flex:1;color:rgba(245,238,221,.7);white-space:pre-wrap}
+#said.ok{color:var(--jade)}
+#make{display:flex;align-items:center;gap:10px;color:var(--gold);font-weight:700;letter-spacing:.08em;opacity:.3;pointer-events:none;transition:opacity .3s}
+#make .star{width:44px;height:44px;opacity:1}
+body[data-ready="1"] #make{opacity:1;pointer-events:auto}
+</style></head>
+<body data-ready="0">
+<div id="top">
+  <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
+</div>
+<label id="drop"><input id="file" type="file" accept=".xlsx"><span id="fname">Drop the workbook from the phone here, or click to choose it (.xlsx)</span></label>
+<textarea id="t" aria-label="Your key: placeholder, then the real name" spellcheck="false" autocomplete="off" autocapitalize="off"
+  placeholder="Your key, one person to a line: placeholder, a tab, then the name.&#10;Copy two columns straight from Excel.&#10;&#10;Maple Lantern&#9;Okafor, Dana&#10;River Stone&#9;Shah, Priya"></textarea>
+<div id="bar">
+  <span id="said"></span>
+  <button id="make" type="button" aria-label="Write the names in" title="Write the names in"><span>.xlsx</span><span class="star"></span></button>
+</div>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  // Nothing on this page talks to anything: it is served with connect-src 'none'. The workbook
+  // is opened, the placeholders in it are swapped for the names in the key, and the result is
+  // handed to the download folder, all inside this tab. Neither the key nor a name is kept.
+  var el = function (id) { return document.getElementById(id); };
+  var t = el('t'), drop = el('drop'), said = el('said'), book = null, bookName = '';
+
+  function key() {
+    var map = [], seen = {};
+    t.value.split(/\r?\n/).forEach(function (line) {
+      if (!line.trim()) return;
+      var c = line.indexOf('\t') >= 0 ? line.split('\t') : line.indexOf(' = ') >= 0 ? line.split(' = ') : line.split(/\s{2,}|\s*=\s*/);
+      c = c.map(function (x) { return x.trim().replace(/^"(.*)"$/, '$1'); }).filter(function (x) { return x; });
+      if (c.length < 2) return;
+      var k = c[0].toLowerCase().replace(/\s+/g, ' ');
+      if (/^(placeholder|code ?name|alias)$/.test(k) || seen[k]) return;
+      seen[k] = 1; map.push({ from: c[0].replace(/\s+/g, ' '), to: c.slice(1).join(' ') });
+    });
+    // Longest first, so "Maple Lantern" is not caught by a shorter "Maple".
+    return map.sort(function (a, b) { return b.from.length - a.from.length; });
+  }
+
+  function ready() { document.body.dataset.ready = book && key().length ? '1' : '0'; }
+  function say(text, ok) { said.textContent = text; said.className = ok ? 'ok' : ''; }
+
+  // ------------------------------------------------------------ reading a zip
+  async function inflate(bytes) {
+    var s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  async function unzip(buf) {
+    var b = new Uint8Array(buf), v = new DataView(buf), end = -1;
+    for (var i = b.length - 22; i >= Math.max(0, b.length - 66000); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw new Error('not a workbook');
+    var count = v.getUint16(end + 10, true), at = v.getUint32(end + 16, true), files = {}, dec = new TextDecoder();
+    for (var n = 0; n < count; n++) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw new Error('not a workbook');
+      var method = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), nameLen = v.getUint16(at + 28, true);
+      var extra = v.getUint16(at + 30, true), comment = v.getUint16(at + 32, true), local = v.getUint32(at + 42, true);
+      var name = dec.decode(b.subarray(at + 46, at + 46 + nameLen));
+      var start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+      var data = b.subarray(start, start + size);
+      if (method === 8) data = await inflate(data); else if (method !== 0) throw new Error('not a workbook');
+      files[name] = data;
+      at += 46 + nameLen + extra + comment;
+    }
+    return files;
+  }
+
+  // ------------------------------------------------------------ writing one
+  var CRC = (function () { var t = [], n, c, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    var enc = new TextEncoder(), chunks = [], central = [], at = 0;
+    var u16 = function (n) { return [n & 255, n >>> 8 & 255]; }, u32 = function (n) { return [n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255]; };
+    Object.keys(files).forEach(function (name) {
+      var n = enc.encode(name), d = files[name];
+      var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc(d)), u32(d.length), u32(d.length), u16(n.length), u16(0));
+      var local = new Uint8Array([0x50, 0x4B, 3, 4].concat(common));
+      central.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(at))), n);
+      chunks.push(local, n, d); at += local.length + n.length + d.length;
+    });
+    var size = central.reduce(function (a, c) { return a + c.length; }, 0), count = central.length / 2;
+    return new Blob(chunks.concat(central, [new Uint8Array([0x50, 0x4B, 5, 6].concat(u16(0), u16(0), u16(count), u16(count), u32(size), u32(at), u16(0)))]),
+      { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+
+  // ------------------------------------------------------------ the swap
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function unesc(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); }
+  function pattern(from) {
+    var words = from.split(' ').map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+    return new RegExp('(^|[^A-Za-z0-9])' + words.join('\\s+') + '(?![A-Za-z0-9])', 'gi');
+  }
+
+  /** Swaps placeholders for names in every piece of cell text. Returns what was done. */
+  function fill(files, map) {
+    var dec = new TextDecoder(), enc = new TextEncoder(), used = {}, left = {};
+    var patterns = map.map(function (m) { return { re: pattern(m.from), m: m }; });
+    Object.keys(files).forEach(function (name) {
+      if (!/^xl\/(worksheets\/[^/]+|sharedStrings)\.xml$/.test(name)) return;
+      var xml = dec.decode(files[name]);
+      xml = xml.replace(/(<t(?:\s[^>]*)?>)([^<]*)(<\/t>)/g, function (all, open, text, close) {
+        var plain = unesc(text), out = plain;
+        patterns.forEach(function (p) {
+          out = out.replace(p.re, function (hit, before) { used[p.m.from] = (used[p.m.from] || 0) + 1; return before + p.m.to; });
+        });
+        return out === plain ? all : open + esc(out) + close;
+      });
+      // Whoever is still under a placeholder: the first column of a tracker's rows, below its header.
+      xml.replace(/<c r="A(\d+)"[^>]*t="inlineStr"[^>]*><is><t[^>]*>([^<]*)<\/t>/g, function (all, row, text) {
+        var p = unesc(text);
+        if (+row > 4 && p && !/^(no |confidential)/i.test(p) && !map.some(function (m) { return m.to === p; })) left[p] = 1;
+        return all;
+      });
+      files[name] = enc.encode(xml);
+    });
+    return { used: used, left: Object.keys(left) };
+  }
+
+  async function load(file) {
+    if (!file) return;
+    try {
+      var files = await unzip(await file.arrayBuffer());
+      if (!files['xl/workbook.xml']) throw new Error('not a workbook');
+      book = files; bookName = file.name.replace(/\.xlsx$/i, '');
+      el('fname').textContent = file.name; drop.classList.add('has'); say('');
+    } catch (e) {
+      book = null; drop.classList.remove('has'); el('fname').textContent = 'That is not an Excel workbook. Drop the .xlsx from the phone.';
+    }
+    ready();
+  }
+
+  el('file').addEventListener('change', function (e) { load(e.target.files[0]); });
+  ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { load(e.dataTransfer.files[0]); });
+  t.addEventListener('input', ready);
+
+  el('make').addEventListener('click', function () {
+    var map = key(); if (!book || !map.length) return;
+    var copy = {}; Object.keys(book).forEach(function (k) { copy[k] = book[k]; });
+    var did = fill(copy, map), people = Object.keys(did.used).length;
+    if (!people) { say('None of the placeholders in your key are in this workbook.'); return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(zip(copy)); a.download = bookName + ' (names).xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    say(people + (people === 1 ? ' person' : ' people') + ' named.' + (did.left.length ? '\nStill under a placeholder (not in your key): ' + did.left.join(', ') : ''), !did.left.length);
+  });
+
+  el('back').addEventListener('click', function () {
+    if (history.length > 1) history.back();
+    else location.search = location.search.replace(/&names\b=?/, '');
+  });
+  window.addEventListener('pagehide', function () { t.value = ''; book = null; });
+})();
+</script>
+</body></html>

@@ -114,4 +114,13 @@ object Drop {
         cipher.updateAAD(channel.toByteArray(Charsets.UTF_8))
         return enc.encodeToString(iv) to enc.encodeToString(cipher.doFinal(text.toByteArray(Charsets.UTF_8)))
     }
+
+    /** What the paste page puts on the first line of a note about a case, to tell it from a hire list. */
+    const val NOTE_MARK = "#case"
+
+    fun isNote(text: String): Boolean = text.trimStart().lineSequence().firstOrNull()?.trim() == NOTE_MARK
+
+    /** The note's own lines, without the mark and without blanks. */
+    fun noteText(text: String): String =
+        text.trimStart().lineSequence().drop(1).map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
 }
