@@ -1,0 +1,139 @@
+package com.professionalgoat.checkins
+
+import com.professionalgoat.data.Settings
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** A sentence fit to show. */
+class DropException(message: String) : Exception(message)
+
+/** Talks to the Goat Drop plugin on the paired site. Blocking: call off the main thread. */
+class DropClient(private val site: String) {
+
+    /** Where the page lives: the long slug for the link, the short door for typing. */
+    data class Place(val slug: String, val door: String)
+
+    /**
+     * Pairs this phone. [code] is the setup code from the plugin's settings
+     * screen; [previous] (channel to take-secret) re-keys an existing pairing
+     * instead, which is how a link is reset without the code.
+     */
+    fun register(channel: String, take: String, code: String? = null, previous: Pair<String, String>? = null): Place {
+        val body = JSONObject().put("channel", channel).put("take_hash", Drop.sha256Hex(take))
+        if (code != null) body.put("code", code.trim().lowercase())
+        if (previous != null) body.put("old_channel", previous.first).put("old_take", previous.second)
+        val (status, json) = post("/register", body)
+        return when {
+            status == 200 && json?.optBoolean("ok") == true -> {
+                val slug = json.optString("slug")
+                val door = json.optString("door")
+                if (slug.isBlank()) throw DropException("The site answered without a page address.")
+                if (door.isBlank()) throw DropException("The Goat Drop plugin on the site is an older version. Upload the new goat-drop.zip and try again.")
+                Place(slug, door)
+            }
+            status == 403 -> throw DropException(if (code != null) "That setup code isn't right. It changes after each pairing: check the plugin's settings screen." else "The site no longer recognises this phone. Pair again with a setup code.")
+            status == 429 -> throw DropException("Too many tries. Wait ten minutes and try again.")
+            status == 404 -> throw DropException("Goat Drop isn't answering on that site. Is the plugin installed and activated?")
+            else -> throw DropException("The site answered $status. Is the Goat Drop plugin installed and activated?")
+        }
+    }
+
+    /** Whatever is waiting, as (iv, ciphertext) pairs. The site deletes them as it hands them over. */
+    fun take(channel: String, take: String): List<Pair<String, String>> {
+        val (status, json) = post("/c/$channel/take", JSONObject().put("take", take))
+        if (status != 200 || json?.optBoolean("ok") != true) throw DropException("take failed: $status")
+        val drops = json.optJSONArray("drops") ?: return emptyList()
+        return (0 until drops.length()).mapNotNull { i ->
+            val o = drops.optJSONObject(i) ?: return@mapNotNull null
+            val iv = o.optString("iv"); val ct = o.optString("ct")
+            if (iv.isBlank() || ct.isBlank()) null else iv to ct
+        }
+    }
+
+    private fun post(route: String, body: JSONObject): Pair<Int, JSONObject?> {
+        val conn = try {
+            URL(Drop.apiUrl(site, route)).openConnection() as HttpURLConnection
+        } catch (_: Exception) {
+            throw DropException("That doesn't look like a site address.")
+        }
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 8000
+            conn.readTimeout = 12000
+            conn.doOutput = true
+            conn.instanceFollowRedirects = false
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Accept", "application/json")
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = conn.responseCode
+            val text = (if (status in 200..299) conn.inputStream else conn.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+            return status to try { JSONObject(text) } catch (_: Exception) { null }
+        } catch (e: DropException) {
+            throw e
+        } catch (_: Exception) {
+            throw DropException("Couldn't reach $site. Check the address and your connection.")
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
+
+/** Collecting what the other computer sent, and keeping it until it has been looked at. */
+object DropInbox {
+
+    /**
+     * Fetches and decrypts anything waiting and adds it to what is already
+     * held for review. Returns true when something new arrived. Never throws:
+     * a site that is away is simply tried again later.
+     */
+    fun collect(settings: Settings): Boolean {
+        if (!settings.dropPaired) return false
+        return try {
+            val texts = DropClient(settings.dropSite).take(settings.dropChannel, settings.dropTake).mapNotNull { (iv, ct) ->
+                try { Drop.decrypt(settings.dropKey, settings.dropChannel, iv, ct) } catch (_: Exception) { null }
+            }.filter { it.isNotBlank() }
+            if (texts.isEmpty()) return false
+            settings.dropPending = (listOf(settings.dropPending) + texts).filter { it.isNotBlank() }.joinToString("\n")
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Pairs with [siteInput] using a setup code, or re-keys the current
+     * pairing when [code] is null. A fresh passphrase is drawn from [words]
+     * each time, and the key and channel are what it derives to, so the
+     * passphrase typed at the site's door and the link both reach this phone.
+     *
+     * The site's door is part of the derivation and is only learned by
+     * registering, so a first pairing registers twice: once to learn the door,
+     * then again (as this phone) under the channel the passphrase gives.
+     */
+    fun pair(settings: Settings, siteInput: String, code: String?, words: List<String>) {
+        val site = Drop.normalizeSite(siteInput) ?: throw DropException("Enter the site's address, like llluminarium.com.")
+        val client = DropClient(site)
+        var previous = if (code == null && settings.dropPaired) settings.dropChannel to settings.dropTake else null
+        if (code == null && previous == null) throw DropException("Enter the setup code from the plugin's settings screen.")
+
+        var door = settings.dropDoor
+        if (previous == null || door.isBlank()) {
+            val channel = Drop.newToken(Drop.CHANNEL_BYTES)
+            val take = Drop.newToken(Drop.TAKE_BYTES)
+            door = client.register(channel, take, code, previous).door
+            previous = channel to take
+        }
+        val passphrase = Drop.newPassphrase(words)
+        val derived = Drop.derive(passphrase, door)
+        val take = Drop.newToken(Drop.TAKE_BYTES)
+        val place = client.register(derived.channel, take, null, previous)
+        if (place.door != door) throw DropException("The site's address changed while pairing. Try again.")
+        settings.setDrop(site, place.slug, place.door, derived.channel, derived.key, take, passphrase)
+    }
+
+    fun words(context: android.content.Context): List<String> =
+        context.assets.open("drop-words.txt").bufferedReader().useLines { lines -> lines.map { it.trim() }.filter { it.isNotEmpty() }.toList() }
+
+    fun link(settings: Settings): String = Drop.pageLink(settings.dropSite, settings.dropSlug, settings.dropChannel, settings.dropKey)
+}
