@@ -98,8 +98,11 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   #report tr{break-inside:avoid}
   #report .method,#report .empty,#report .foot{color:#6b7280;font-size:11px;margin-top:16px}
 }
+#ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
+@media print{#ver{display:none}}
 </style></head>
 <body>
+<div id="ver">check-ins · {{VERSION}}</div>
 <div id="top">
   <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
   <span class="sp"></span>
@@ -654,7 +657,9 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
    */
   function parseList(text, td) {
     var lines = text.replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).filter(function (l) { return l.trim(); });
-    var out = { hires: [], skipped: [] };
+    var out = { hires: [], skipped: [], old: false };
+    // The payroll export this page used to take has a department column. It is not guessed at.
+    if (lines.slice(0, 3).some(function (l) { return /department|dept\b|name\s*-\s*(last|first)|termination/i.test(l) && !/\d{1,4}[\/.-]\d{1,2}[\/.-]\d{2,4}/.test(l); })) { out.old = true; return out; }
     lines.forEach(function (line, n) {
       // Typed rather than copied from Excel: the dates are set apart first, so the commas inside names do no harm.
       var cells = (line.indexOf('\t') >= 0 ? line : line.replace(/\b\d{1,4}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/g, '\t$&\t')).split('\t').map(function (c) { return clean(c).replace(/^[,;|\s]+|[,;|\s]+$/g, ''); }), raw = line.trim().replace(/\t/g, '  ');
@@ -821,6 +826,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   t.addEventListener('input', function () { el('merge').disabled = !t.value.trim(); });
   el('merge').addEventListener('click', function () {
     var td = today(), got = parseList(t.value, td);
+    if (got.old) { say('Those look like the older list, with a department column. This page now takes four columns: name (last, first), hire date, adjusted hire date, supervisor (last, first). Nothing was added.', 'bad'); return; }
     if (!got.hires.length) { say('Nobody could be read from that. Each row needs a name and a hire date.' + (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 5).join(' | ') : ''), 'bad'); return; }
     var n = mergeList(got.hires, el('past').checked, td);
     t.value = ''; el('merge').disabled = true; touched(); render();
@@ -904,6 +910,8 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     else location.search = location.search.replace(/&checkins\b=?/, '');
   });
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  // A copy kept in the browser's memory may be an older version of this page: fetch it afresh instead.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
   window.addEventListener('pagehide', function () { t.value = ''; S = { hires: [], teams: {}, me: { name: '', org: '' } }; handle = null; });
   render();
 })();

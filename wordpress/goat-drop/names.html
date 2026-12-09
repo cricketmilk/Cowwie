@@ -30,8 +30,11 @@ button:focus-visible,textarea:focus-visible,label:focus-within{outline:1px dashe
 #make{display:flex;align-items:center;gap:10px;color:var(--gold);font-weight:700;letter-spacing:.08em;opacity:.3;pointer-events:none;transition:opacity .3s}
 #make .star{width:44px;height:44px;opacity:1}
 body[data-ready="1"] #make{opacity:1;pointer-events:auto}
+#ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
+@media print{#ver{display:none}}
 </style></head>
 <body data-ready="0">
+<div id="ver">names · {{VERSION}}</div>
 <div id="top">
   <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
 </div>
@@ -178,6 +181,8 @@ body[data-ready="1"] #make{opacity:1;pointer-events:auto}
     if (history.length > 1) history.back();
     else location.search = location.search.replace(/&names\b=?/, '');
   });
+  // A copy kept in the browser's memory may be an older version of this page: fetch it afresh instead.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
   window.addEventListener('pagehide', function () { t.value = ''; book = null; });
 })();
 </script>

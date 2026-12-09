@@ -283,6 +283,11 @@ file the page ever writes.
 
 The file is `checkins.html`.
 
+The check-ins, label and names pages show the plugin's version faintly at the top right (`check-ins ·
+1.10.1`), so it is never a guess which version is on screen after an update.
+If it shows an older number than Settings → Goat Drop does, reload with
+Ctrl+F5.
+
 ## Updates, approved on the phone
 
 After 1.9.0 is installed by zip once, later versions arrive like this:

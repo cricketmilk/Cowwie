@@ -49,8 +49,11 @@ body[data-mode="5216"] .only5871,body[data-mode="5871"] .only5216{display:none!i
 .card .n{font-weight:700}.card .p{font-style:italic;color:#444}.card .d{color:#8a6a1e;text-transform:uppercase}
 @media (max-width:760px){body{grid-template-columns:1fr}#sheets{flex-direction:row}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
+@media print{#ver{display:none}}
 </style></head>
 <body data-rows="0" data-mode="5216">
+<div id="ver">labels · {{VERSION}}</div>
 <div id="left">
   <div id="top">
     <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
@@ -441,6 +444,8 @@ body[data-mode="5216"] .only5871,body[data-mode="5871"] .only5216{display:none!i
     else location.search = location.search.replace(/[?&]labels\b=?/, function (m) { return m.charAt(0) === '?' ? '?' : ''; }).replace(/^\?&/, '?');
   });
   // Leaving wipes what was pasted, so a restored tab or the back button brings none of it back.
+  // A copy kept in the browser's memory may be an older version of this page: fetch it afresh instead.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
   window.addEventListener('pagehide', function () { t.value = ''; });
   window.__labels = { build: build, scatter: scatter }; // for the tests
   draw();
