@@ -109,8 +109,8 @@ Dashboard → **📋 Check-ins**.
   six-word passphrase to type there (or a link to bookmark instead).
 - **Without the phone.** The same tracking can be done entirely on the work
   computer from the Goat Drop page: a workbook kept there is the record, and
-  the emails come out as Outlook drafts, one per manager however many
-  departments they have. See `wordpress/README.md`.
+  each supervisor's email is copied and pasted into Outlook. See
+  `wordpress/README.md`.
 - **Approving an update to the site's plugin.** A new version of Goat Drop is
   held by the site, uninstalled, until this phone approves it. The home screen
   shows "Portal update … is waiting for your approval": Review gives the
