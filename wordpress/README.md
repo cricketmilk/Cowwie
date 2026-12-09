@@ -229,53 +229,55 @@ and the phone never see it. The file is `names.html`.
 
 ## New hire check-ins, without the phone
 
-The hourglass (`0x07`) opens a page that does on the work computer what the
-app's Check-ins screen does on the phone. The roster lives in **one Excel
-workbook that you keep on that computer**; the page is only the tool that reads
-it and writes it. Nothing is stored in the browser and nothing touches the
-website: like the label maker, the page is served forbidden to connect to
-anything.
+The hourglass (`0x07`) opens a page that tracks new hire check-ins on the work
+computer. The roster lives in **one Excel workbook that you keep on that
+computer**; the page is only the tool that reads it and writes it. Nothing is
+stored in the browser and nothing touches the website: like the label maker,
+the page is served forbidden to connect to anything. The workbook is the only
+file the page ever writes.
 
-- **First time.** Paste the hire list (the payroll export's rows, with the
-  header row if you can), press *Add to the roster*, then *Save workbook*. Keep
+- **The rows.** Paste rows copied out of Excel, four columns:
+  **name** (last, first), **hire date**, **adjusted hire date**,
+  **supervisor** (last, first). A header row is passed over. The adjusted
+  date counts only when it differs from the hire date: then everything is
+  counted from it and the person is marked *Rehire*. Typed with commas works
+  too (`Okafor, Dana, 10/19/2026, , Lee, Sam`): the dates are found first,
+  what is before them is the name and what is after is the supervisor. Rows
+  that cannot be read are listed back.
+- **First time.** Paste, press *Add to the roster*, then *Save workbook*. Keep
   the file somewhere safe on the work computer: it is the only record. If the
   list is of people already well into their first year, tick *everything due
   before today is already in* before adding.
 - **Each time after.** Drop the workbook on the page (or click and choose it).
   Click a box when its form comes in (click again to undo); red is past due,
-  gold is due within 14 days, green is in. Paste the week's export again to
-  pick up new hires, terminations and rehires: nobody is added twice. Then
+  gold is due within 14 days, green is in. Paste the current list again
+  whenever you like: nobody is added twice, a changed supervisor is picked up,
+  and someone back with a new adjusted date starts their check-ins over.
+  *has left* on a row stops anything further being owed for that person. Then
   *Save workbook*. Opened by clicking or dropping in Edge or Chrome, the file
   is written back in place (the browser asks once); if it is open in Excel at
   that moment, or in another browser, the updated workbook lands in Downloads
   to put in its place.
-- **Moving over from the phone.** The workbook the app makes with *Send all
-  departments as one Excel workbook* can be dropped in as the starting point:
-  everyone, what has been received, and who each department goes to come with
-  it.
-- **The workbook.** A Summary tab, a **Roster** tab, a Setup tab, then a tab
-  per department laid out like the phone's trackers. The Roster tab is the
-  record; every other tab is rebuilt from it on each save. A date typed under
-  a check-in on the Roster tab in Excel counts as received that day.
-- **A manager with several departments.** Open *Who gets which department*
-  and paste a list once: rows of manager, email, department (copied from
-  Excel, a blank manager cell meaning "same as the row above"), or lines like
-  `Manager <email>: DEPT ONE; DEPT TWO`. Departments are matched without
-  regard to capitals, spacing or `&` against "and" spacing; any that are not
-  on the roster are listed back, so a typo shows, and are remembered for when
-  they turn up. Departments that go to the same person are shown together
-  under that person. It is kept in the workbook's Setup tab. Typing a name and
-  email on a single heading still works.
-- **Drafts for Outlook.** *Draft email* on a manager (or *Draft every
-  manager*) puts a `.eml` file in Downloads. Opened in classic desktop Outlook
-  it is an unsent message from your own account: addressed to that manager,
-  with the subject, the nudge, heads-up or thank-you that fits where their
-  people stand (each line naming the department when they have more than
-  one), and one workbook attached with a tab per department of theirs. No one
-  else's department is in the attachment. A department nobody has been
-  assigned gets its own draft. *Draft leadership report* does the same with
-  the report attached, which now has a *By manager* table; *Print report*
-  lays it out for paper or PDF.
+- **By supervisor.** One section per supervisor. Their address is typed
+  beside their name, or open *Supervisor emails* and paste a list once: rows
+  of supervisor and address from Excel, or `Lee, Sam <sam.lee@example.org>`.
+  Names that are nobody's supervisor on the roster are listed back, so a typo
+  shows. Addresses are kept in the workbook's Setup tab.
+- **Emails, by copy and paste.** Each supervisor has *Copy address*, *Copy
+  subject* and *Copy message*. Start a message in Outlook and paste each in.
+  The message pastes as a formatted table (who, which check-in, when it was
+  due, how late, in red) with the nudge, heads-up or thank-you that fits;
+  pasted somewhere plain it is plain text. A tick shows what has been copied.
+  Nothing is downloaded and nothing opens. *Copy leadership report* does the
+  same for the whole picture (by supervisor, by milestone, past due, coming
+  due); *Print report* lays it out for paper or PDF.
+- **The workbook.** A Summary tab, a **Roster** tab (name, hire date,
+  adjusted hire date, supervisor, rehire, left, then a date under each
+  check-in received), a Setup tab, then a tab per supervisor. The Roster tab
+  is the record; every other tab is rebuilt from it on each save. A date typed
+  under a check-in on the Roster tab in Excel counts as received that day.
+  Workbooks saved by 1.8 and 1.9 still open: whoever a department went to
+  becomes the supervisor.
 - *As of* at the top sets the day everything is counted from (today unless
   changed).
 
@@ -336,11 +338,11 @@ to confirm the browser refuses each one.
 drops in a workbook the app really wrote (the app's `CasesTest` writes one to
 `CASES_OUT`), pastes a key, and checks that only the placeholders changed and
 that no request was made.
-`goat-drop-test/e2e-checkins.js <door> <dir> [tracker.xlsx from the app]` is the
-check-in tracker: it pastes a payroll export, saves the workbook, opens it
-again (also after another program has re-saved it), and checks the Outlook
-drafts and that no request was made.
-
+`goat-drop-test/e2e-checkins.js <door> <dir> [a workbook saved by 1.8 or 1.9]`
+is the check-in tracker: it pastes rows, saves the workbook, opens it again
+(also after another program has re-saved it), reads the clipboard after each
+Copy button, and checks that the workbook is the only file handed over and
+that no request was made.
 `goat-drop-test/e2e-update.js <wp dir> <phone.txt> <plugin dir>` is the
 updater: with stand-in releases served on 127.0.0.1:8089 (the test site is
 pointed there by defining `GOAT_DROP_RELEASES_URL` and
