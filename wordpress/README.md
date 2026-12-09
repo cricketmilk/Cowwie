@@ -296,9 +296,13 @@ After 1.9.0 is installed by zip once, later versions arrive like this:
    release `goat-drop-v<version>` with `goat-drop.zip`
    (`.github/workflows/goat-drop-release.yml`; `build-zip.sh` builds the same
    file from the same source every time).
-2. The site looks for a newer release every six hours, and when the phone
-   asks. It downloads the zip and **holds it without installing it**, noting
-   its version and SHA-256 fingerprint.
+2. The site looks for a newer release every six hours, whenever a paired
+   phone collects (at most every half hour, in the background), and when
+   *Check for an update now* is pressed on Settings → Goat Drop. It
+   downloads the zip and **holds it without installing it**, noting its
+   version and SHA-256 fingerprint. The settings screen says when it last
+   looked and what came of it (nothing newer, found and held, or that the
+   release list could not be reached and why), and when it will look next.
 3. The app shows "Portal update … is waiting for your approval" on its home
    screen: the version, when it was published and the fingerprint, with
    *Approve*, *Dismiss update* and *Later*. The fingerprint can be compared

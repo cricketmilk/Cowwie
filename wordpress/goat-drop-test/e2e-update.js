@@ -7,6 +7,7 @@
 //
 // The test site needs, in an mu-plugin: GOAT_DROP_RELEASES_URL = http://127.0.0.1:8089/releases.json,
 // GOAT_DROP_DOWNLOAD_BASE = http://127.0.0.1:8089/dl/, and 127.0.0.1:8089 allowed for safe requests.
+// Collecting sets off a look in the background through WP-Cron, so the site must be able to call itself.
 //
 // usage: node e2e-update.js <dir containing wordpress/> <file written by DropLiveTest> <plugin dir>
 const http = require('http');
@@ -14,13 +15,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { execSync, execFileSync } = require('child_process');
+const { execSync, execFileSync, exec } = require('child_process');
 
 const SITE = 'http://127.0.0.1:8088';
 const [wp, phoneFile, pluginDir] = process.argv.slice(2);
 const [, , channel, , take] = fs.readFileSync(phoneFile, 'utf8').trim().split('\n');
 let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   ' : '  FAIL ') + name + (cond ? '' : '  ' + JSON.stringify(extra))); if (!cond) fails++; };
 const php = (code) => execSync(`php -r 'define("WP_USE_THEMES",false); require "${wp}/wordpress/wp-load.php"; ${code}'`).toString();
+// The same, without stopping this process: for when the site has to fetch from the stand-in server below.
+const phpAsync = (code) => new Promise((res, rej) => exec(`php -r 'define("WP_USE_THEMES",false); require "${wp}/wordpress/wp-load.php"; ${code}'`, (e, out) => e ? rej(e) : res(out)));
 const api = async (route, body) => { const r = await fetch(`${SITE}/?rest_route=/goat-drop/v1/c/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return [r.status, await r.json().catch(() => ({}))]; };
 const offered = () => JSON.parse(php(`require_once ABSPATH . "wp-admin/includes/plugin.php"; $d = get_plugin_data(WP_PLUGIN_DIR . "/goat-drop/goat-drop.php", false, false); echo json_encode(array("uri" => $d["UpdateURI"], "u" => apply_filters("update_plugins_github.com", false, $d, "goat-drop/goat-drop.php", array())));`));
 const pre = (pkg) => JSON.parse(php(`$r = apply_filters("upgrader_pre_download", false, "${pkg}", null); echo json_encode(is_wp_error($r) ? array("error" => $r->get_error_code()) : array("sha" => is_string($r) ? hash_file("sha256", $r) : null));`));
@@ -49,7 +52,11 @@ function release(version, mutate) {
     else { res.statusCode = 404; res.end(); }
   }).listen(8089, '127.0.0.1');
   const look = async () => { php('delete_transient("goat_drop_looked");'); return api(`${channel}/update`, { take, look: true }); };
-  clear();
+  const quietTake = async () => { php('set_transient("goat_drop_looked", 1, 600);'); return api(`${channel}/take`, { take }); };
+  const report = () => php('echo implode(" | ", goat_drop_update_report());');
+  const until = async (f) => { for (let i = 0; i < 40; i++) { if (await f()) return true; await new Promise(r => setTimeout(r, 500)); } return false; };
+  clear(); php('delete_option("goat_drop_update_seen");');
+  ok('before any look, the settings screen says so', /has not looked for an update yet/.test(report()), report());
 
   ok('the plugin names where its updates come from', offered().uri === 'https://github.com/cricketmilk/Cowwie', offered());
   let [s, j] = await look();
@@ -69,7 +76,7 @@ function release(version, mutate) {
   ok('a new release is held, with its fingerprint', j.waiting && j.waiting.version === '9.9.8' && j.waiting.sha256 === sha('9.9.8') && j.waiting.published === '2026-12-09T12:00:00Z', j);
   ok('but WordPress is offered nothing', offered().u === false, offered());
   ok('and it cannot be installed', pre('goat-drop-held://9.9.8').error === 'goat_drop_not_approved', pre('goat-drop-held://9.9.8'));
-  [s, j] = await api(`${channel}/take`, { take });
+  [s, j] = await quietTake();
   ok('the phone hears of it when it collects', s === 200 && j.update && j.update.version === '9.9.8' && j.update.sha256 === sha('9.9.8'), j);
   list = [rel('9.9.9'), rel('9.9.8')];
   [s, j] = await look();
@@ -91,7 +98,7 @@ function release(version, mutate) {
   ok('the phone approves, and WordPress is offered exactly that', s === 200 && j.approved === true && u && u.version === '9.9.9' && u.package === 'goat-drop-held://9.9.9' && u.slug === 'goat-drop', [s, j, u]);
   ok('what would be installed is the approved file', pre('goat-drop-held://9.9.9').sha === sha('9.9.9'), pre('goat-drop-held://9.9.9'));
   ok('other packages are left to WordPress', pre('https://downloads.wordpress.org/plugin/x.zip').sha === null);
-  [s, j] = await api(`${channel}/take`, { take });
+  [s, j] = await quietTake();
   ok('once approved the phone is not asked again', j.update === undefined, j);
 
   // --- a changed file, a lapsed approval
@@ -100,7 +107,7 @@ function release(version, mutate) {
   clear(); await look(); await api(`${channel}/update/decide`, { take, version: '9.9.9', sha256: sha('9.9.9'), approve: true });
   php('$h = get_option("goat_drop_update"); $h["approved"] = time() - 90000; update_option("goat_drop_update", $h, false);');
   ok('an approval lapses after a day', offered().u === false && pre('goat-drop-held://9.9.9').error === 'goat_drop_not_approved', offered());
-  [s, j] = await api(`${channel}/take`, { take });
+  [s, j] = await quietTake();
   ok('and the phone is asked again', j.update && j.update.version === '9.9.9', j);
 
   // --- dismissed
@@ -110,7 +117,30 @@ function release(version, mutate) {
   [s, j] = await look();
   ok('and that version is not fetched again', j.waiting === null, j);
 
-  clear(); server.close();
+  // --- the phone collecting is what makes the site look
+  clear(); list = [rel('9.9.8')];
+  [s, j] = await api(`${channel}/take`, { take });
+  ok('collecting answers at once, before any look', s === 200 && j.update === undefined, j);
+  ok('and sets the site looking in the background', await until(() => { fetch(SITE + '/wp-cron.php').catch(() => {}); return php('$h = get_option("goat_drop_update"); echo is_array($h) ? $h["version"] : "";') === '9.9.8'; }), php('echo json_encode(get_option("goat_drop_update_seen"));'));
+  ok('the settings screen says what was found', /version 9\.9\.8 was found and is being held/.test(report()), report());
+  [s, j] = await api(`${channel}/take`, { take });
+  ok('the next collect brings the news to the phone', j.update && j.update.version === '9.9.8', j);
+  list = [rel('9.9.9'), rel('9.9.8')];
+  await api(`${channel}/take`, { take }); await new Promise(r => setTimeout(r, 2500));
+  ok('a collect soon after does not look again', php('$h = get_option("goat_drop_update"); echo $h["version"];') === '9.9.8');
+  await phpAsync('goat_drop_update_look();');
+  ok('looking on request (the settings button) does', php('$h = get_option("goat_drop_update"); echo $h["version"];') === '9.9.9' && /version 9\.9\.9 was found/.test(report()), report());
+  await phpAsync('goat_drop_update_look();');
+  ok('and says when it is already holding the newest', /version 9\.9\.9 is already being held/.test(report()), report());
+  clear(); list = [];
+  await phpAsync('goat_drop_update_look();');
+  ok('nothing newer is said plainly', /nothing newer than this version/.test(report()), report());
+  server.close(); await new Promise(r => setTimeout(r, 300));
+  php('goat_drop_update_look();');
+  ok('a release list that cannot be reached is reported, not passed over in silence', /could not be read \(/.test(report()) && /github\.com/.test(report()), report());
+  ok('with when it will look next', /looks again by itself in|due now/.test(report()), report());
+
+  clear();
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails ? 1 : 0);
 })();

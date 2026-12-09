@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.10.1
+ * Version: 1.10.2
  * Update URI: https://github.com/cricketmilk/Cowwie
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -139,6 +139,7 @@ function goat_drop_uninstall() {
     delete_option('goat_drop_channels');
     goat_drop_update_forget();
     delete_option('goat_drop_update_skip');
+    delete_option('goat_drop_update_seen');
     wp_clear_scheduled_hook('goat_drop_release_cron');
 }
 
@@ -290,6 +291,12 @@ function goat_drop_take($request) {
         return isset($d['t']) && $d['t'] > $now - GOAT_DROP_TTL;
     }));
     $out = array('ok' => true, 'drops' => $fresh);
+    // The phone collecting is the site's cue to look for a release, in the background so collecting stays quick.
+    if (!get_transient('goat_drop_looked')) {
+        set_transient('goat_drop_looked', 1, 1800);
+        wp_schedule_single_event(time(), 'goat_drop_release_cron');
+        spawn_cron();
+    }
     // The phone hears of an update that is waiting for it the next time it collects.
     $waiting = goat_drop_update_waiting();
     if ($waiting !== null) {
@@ -416,6 +423,9 @@ function goat_drop_settings() {
         } elseif ($_POST['goat_drop_action'] === 'new_code') {
             update_option('goat_drop_code', goat_drop_random(12), false);
             $notice = 'New setup code issued.';
+        } elseif ($_POST['goat_drop_action'] === 'check') {
+            goat_drop_update_look();
+            $notice = 'Looked for an update just now.';
         }
     }
     $paired = count(goat_drop_channels());
@@ -440,8 +450,13 @@ function goat_drop_settings() {
         echo '<p>Version ' . esc_html($held['version']) . ' is waiting to be approved on a paired phone. Nothing can install it until then.</p>';
         echo '<p class="description">Fingerprint (SHA-256): <code>' . esc_html($held['sha256']) . '</code></p>';
     }
+    foreach (goat_drop_update_report() as $line) {
+        echo '<p class="description">' . esc_html($line) . '</p>';
+    }
     echo '<form method="post">';
     wp_nonce_field('goat_drop_admin');
+    echo '<p><button class="button" name="goat_drop_action" value="check">Check for an update now</button></p>';
+    echo '<h2>Setup code and paired phones</h2>';
     echo '<p><button class="button" name="goat_drop_action" value="new_code">Issue a new setup code</button> ';
     echo '<button class="button button-link-delete" name="goat_drop_action" value="revoke" onclick="return confirm(\'Unpair every phone and retire every link?\')">Unpair everything</button></p>';
     echo '</form></div>';
@@ -530,12 +545,15 @@ function goat_drop_update_is_ours($path, $version) {
 function goat_drop_update_look() {
     $skip = (string) get_option('goat_drop_update_skip');
     $res = wp_remote_get(GOAT_DROP_RELEASES_URL, array('timeout' => 12, 'headers' => array('Accept' => 'application/vnd.github+json')));
-    if (is_wp_error($res) || wp_remote_retrieve_response_code($res) !== 200) {
-        return;
+    if (is_wp_error($res)) {
+        return goat_drop_update_note('unreachable', $res->get_error_message());
+    }
+    if (wp_remote_retrieve_response_code($res) !== 200) {
+        return goat_drop_update_note('unreachable', 'it answered ' . (int) wp_remote_retrieve_response_code($res));
     }
     $list = json_decode(wp_remote_retrieve_body($res), true);
     if (!is_array($list)) {
-        return;
+        return goat_drop_update_note('unreachable', 'the answer was not a list of releases');
     }
     $best = null;
     foreach ($list as $r) {
@@ -552,40 +570,75 @@ function goat_drop_update_look() {
             }
         }
     }
-    if ($best === null || !version_compare($best['version'], goat_drop_version(), '>') || $best['version'] === $skip) {
-        return;
+    if ($best === null || !version_compare($best['version'], goat_drop_version(), '>')) {
+        return goat_drop_update_note('none');
+    }
+    if ($best['version'] === $skip) {
+        return goat_drop_update_note('dismissed', $best['version']);
     }
     $held = goat_drop_update_held();
     if ($held !== null && !version_compare($best['version'], $held['version'], '>')) {
-        return; // already holding this one, or something newer
+        return goat_drop_update_note('holding', $held['version']); // already holding this one, or something newer
     }
     require_once ABSPATH . 'wp-admin/includes/file.php';
     $tmp = download_url($best['url'], 30);
     if (is_wp_error($tmp)) {
-        return;
+        return goat_drop_update_note('download', $best['version'] . ': ' . $tmp->get_error_message());
     }
     $size = filesize($tmp);
     if (!$size || $size > GOAT_DROP_MAX_ZIP || !goat_drop_update_is_ours($tmp, $best['version'])) {
         @unlink($tmp);
-        return;
+        return goat_drop_update_note('refused', $best['version']);
     }
     $up = wp_upload_dir(null, false);
     $dir = trailingslashit($up['basedir']) . 'goat-drop-held';
     if (!wp_mkdir_p($dir)) {
         @unlink($tmp);
-        return;
+        return goat_drop_update_note('room', $best['version']);
     }
     @file_put_contents($dir . '/index.html', '');
     $file = $dir . '/' . goat_drop_random(24) . '.zip';
     if (!@rename($tmp, $file) && !(@copy($tmp, $file) && @unlink($tmp))) {
         @unlink($tmp);
-        return;
+        return goat_drop_update_note('room', $best['version']);
     }
     goat_drop_update_forget();
     update_option('goat_drop_update', array(
         'version' => $best['version'], 'sha256' => hash_file('sha256', $file), 'file' => $file,
         'published' => $best['published'], 'found' => time(), 'approved' => 0,
     ), false);
+    goat_drop_update_note('found', $best['version']);
+}
+
+/** What the last look came to, kept for the settings screen. */
+function goat_drop_update_note($what, $detail = '') {
+    update_option('goat_drop_update_seen', array('t' => time(), 'what' => (string) $what, 'detail' => substr((string) $detail, 0, 300)), false);
+}
+
+/** When the site last looked for a release and what it found, and when it will look next: lines for the settings screen. */
+function goat_drop_update_report() {
+    $seen = get_option('goat_drop_update_seen');
+    $lines = array();
+    if (!is_array($seen) || !isset($seen['t'], $seen['what'])) {
+        $lines[] = 'The site has not looked for an update yet.';
+    } else {
+        $d = isset($seen['detail']) ? (string) $seen['detail'] : '';
+        $said = array(
+            'none' => 'nothing newer than this version has been released.',
+            'found' => 'version ' . $d . ' was found and is being held for the phone to approve.',
+            'holding' => 'version ' . $d . ' is already being held.',
+            'dismissed' => 'the newest release is ' . $d . ', which was dismissed on the phone.',
+            'unreachable' => 'the release list could not be read (' . $d . '). If this keeps happening, this host may not let the site reach github.com.',
+            'download' => 'the release could not be downloaded (' . $d . ').',
+            'refused' => 'version ' . $d . ' was downloaded but is not a clean copy of this plugin, so it was not kept.',
+            'room' => 'version ' . $d . ' could not be stored in the uploads folder.',
+        );
+        $lines[] = 'Last looked ' . human_time_diff((int) $seen['t'], time()) . ' ago: ' . (isset($said[$seen['what']]) ? $said[$seen['what']] : 'no result recorded.');
+    }
+    $next = wp_next_scheduled('goat_drop_release_cron');
+    $lines[] = $next ? ($next <= time() ? 'The next look is due now, and runs the next time anything visits the site.' : 'It looks again by itself in ' . human_time_diff(time(), $next) . ', and whenever a paired phone collects.')
+        : 'No look is scheduled. Deactivate and activate the plugin to schedule one.';
+    return $lines;
 }
 
 add_filter('cron_schedules', function ($s) {
