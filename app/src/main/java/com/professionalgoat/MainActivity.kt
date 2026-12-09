@@ -32,6 +32,17 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.professionalgoat.checkins.DropInbox
+import com.professionalgoat.checkins.PortalLink
+import com.professionalgoat.checkins.PortalWatch
+import com.professionalgoat.checkins.TalkLink
+import com.professionalgoat.checkins.TalkStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import com.professionalgoat.data.Settings
 import com.professionalgoat.desk.DeskLink
 import com.professionalgoat.desk.DeskNotificationListener
@@ -44,6 +55,9 @@ class MainActivity : ComponentActivity() {
     /** Bumped when the pairing changes so the dashboard restarts its desk loop. */
     private var deskKey by mutableIntStateOf(0)
 
+    /** Bumped when the portal update notification is tapped, so Home opens the approval. */
+    private var reviewUpdate by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -51,9 +65,21 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         handlePairing(intent)
+        handlePortal(intent)
 
         setContent {
             GoatTheme {
+                // Android 13 and later ask before an app may notify. Asked once, when the portal is paired.
+                val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                LaunchedEffect(Unit) {
+                    val settings = Settings(this@MainActivity)
+                    if (settings.dropPaired && !settings.askedNotify && !PortalWatch.canNotify(this@MainActivity) && Build.VERSION.SDK_INT >= 33) {
+                        settings.askedNotify = true
+                        notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                PortalPulse()
+
                 var hasPermission by remember { mutableStateOf(hasCalendarPermission()) }
                 val launcher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -65,6 +91,8 @@ class MainActivity : ComponentActivity() {
 
                 if (clockFace) {
                     BackHandler { clockFace = false }
+                    // A notification about a waiting update leads to Home, where it is approved.
+                    LaunchedEffect(reviewUpdate) { if (reviewUpdate > 0) clockFace = false }
                     DashboardScreen(interactive = true, deskKey = deskKey, onDeskChanged = { deskKey++ })
                 } else {
                     HomeScreen(
@@ -73,6 +101,7 @@ class MainActivity : ComponentActivity() {
                         onClockFace = { clockFace = true },
                         deskKey = deskKey,
                         onDeskChanged = { deskKey++ },
+                        reviewUpdate = reviewUpdate,
                     )
                 }
             }
@@ -95,12 +124,54 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handlePairing(intent)
+        handlePortal(intent)
     }
 
     override fun onResume() {
         super.onResume()
         // After a force-stop Android does not rebind the listener on its own.
         DeskNotificationListener.rebind(this)
+        // While the app is closed, the site is looked in on about every fifteen minutes.
+        if (Settings(this).dropPaired) PortalWatch.schedule(this) else PortalWatch.cancel(this)
+    }
+
+    private fun handlePortal(intent: Intent?) {
+        if (intent?.getBooleanExtra(PortalWatch.EXTRA_REVIEW_UPDATE, false) == true) {
+            intent.removeExtra(PortalWatch.EXTRA_REVIEW_UPDATE)
+            reviewUpdate++
+        }
+    }
+
+    /**
+     * While this activity is in front, on Home or on the clock face, the phone tells the site it
+     * is here every five seconds and takes whatever the computer sent. That is what holds the
+     * computer's eye open, and what the eye here goes by.
+     */
+    @Composable
+    private fun PortalPulse() {
+        val context = LocalContext.current
+        var tick by remember { mutableIntStateOf(0) }
+        LifecycleResumeEffect(Unit) {
+            tick++
+            onPauseOrDispose { tick++ }
+        }
+        LaunchedEffect(tick) {
+            if (tick % 2 == 0) return@LaunchedEffect // paused
+            val settings = Settings(context)
+            val store = TalkStore(context, settings)
+            var round = 0
+            while (settings.dropPaired) {
+                val heard = withContext(Dispatchers.IO) {
+                    // On the clock face nothing else collects, so an update waiting is asked after here too.
+                    if (round % 6 == 0) { DropInbox.collect(settings); PortalWatch.announceUpdate(context, settings) }
+                    TalkLink.sync(settings, store)
+                }
+                PortalLink.heard(settings, heard)
+                round++
+                delay(5_000)
+            }
+            PortalLink.here = false
+        }
     }
 
     /** `goat://pair?token=...&host=...` from the desk's /pair page or its QR. */

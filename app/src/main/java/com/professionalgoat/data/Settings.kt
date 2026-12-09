@@ -142,6 +142,26 @@ class Settings(context: Context) {
         get() = try { Vault.open(prefs.getString(KEY_CASE_PENDING, "") ?: "") } catch (_: Exception) { "" }
         set(value) = prefs.edit().putString(KEY_CASE_PENDING, if (value.isEmpty()) "" else Vault.seal(value)).apply()
 
+    /** The version of a portal update this phone has already posted a notification about. */
+    var dropUpdateNotified: String
+        get() = prefs.getString(KEY_DROP_UPDATE_NOTIFIED, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_DROP_UPDATE_NOTIFIED, value).apply()
+
+    /** The key the chat's files are encrypted with on this phone, itself sealed. */
+    var talkKey: String
+        get() = try { Vault.open(prefs.getString(KEY_TALK_KEY, "") ?: "") } catch (_: Exception) { "" }
+        set(value) = prefs.edit().putString(KEY_TALK_KEY, if (value.isEmpty()) "" else Vault.seal(value)).apply()
+
+    /** Lines that arrived from the computer and have not been looked at. */
+    var talkUnread: Int
+        get() = prefs.getInt(KEY_TALK_UNREAD, 0)
+        set(value) = prefs.edit().putInt(KEY_TALK_UNREAD, value).apply()
+
+    /** Whether Android's notification permission has been asked for once. */
+    var askedNotify: Boolean
+        get() = prefs.getBoolean(KEY_ASKED_NOTIFY, false)
+        set(value) = prefs.edit().putBoolean(KEY_ASKED_NOTIFY, value).apply()
+
     // ---------------------------------------------------------------- desk link
 
     /** Base URL that answered last, e.g. `http://192.168.0.12:8793`. */
@@ -230,6 +250,10 @@ class Settings(context: Context) {
         private const val KEY_DROP_TAKE = "drop_take"
         private const val KEY_DROP_PENDING = "drop_pending"
         private const val KEY_DROP_UPDATE = "drop_update"
+        private const val KEY_DROP_UPDATE_NOTIFIED = "drop_update_notified"
+        private const val KEY_TALK_KEY = "talk_key"
+        private const val KEY_TALK_UNREAD = "talk_unread"
+        private const val KEY_ASKED_NOTIFY = "asked_notify"
         private const val KEY_CASE_PENDING = "case_pending"
         private const val KEY_BACKUP_KEY = "backup_key"
         private const val KEY_BACKUP_SALT = "backup_salt"

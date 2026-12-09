@@ -305,7 +305,7 @@ file the page ever writes.
 The file is `checkins.html`.
 
 The check-ins, label and names pages show the plugin's version faintly at the top right (`check-ins ·
-1.11.0`), so it is never a guess which version is on screen after an update.
+1.12.0`), so it is never a guess which version is on screen after an update.
 If it shows an older number than Settings → Goat Drop does, reload with
 Ctrl+F5.
 
@@ -318,14 +318,18 @@ After 1.9.0 is installed by zip once, later versions arrive like this:
    (`.github/workflows/goat-drop-release.yml`; `build-zip.sh` builds the same
    file from the same source every time).
 2. The site looks for a newer release every six hours, whenever a paired
-   phone collects (at most every half hour, in the background), and when
-   *Check for an update now* is pressed on Settings → Goat Drop. It
+   phone collects (at most every half hour, in the background), when
+   *Check for an update now* is pressed on Settings → Goat Drop, and when
+   *Check for a portal update* is pressed in the app (held back only if it
+   looked in the last minute; the app shows what the look came to). It
    downloads the zip and **holds it without installing it**, noting its
    version and SHA-256 fingerprint. The settings screen says when it last
    looked and what came of it (nothing newer, found and held, or that the
    release list could not be reached and why), and when it will look next.
-3. The app shows "Portal update … is waiting for your approval" on its home
-   screen: the version, when it was published and the fingerprint, with
+3. The app looks in on the site about every fifteen minutes while it is
+   closed and posts a notification, "Portal update … is waiting for your
+   approval", once for each version. Opening the app (or tapping the
+   notification) opens the approval by itself: the version, when it was published and the fingerprint, with
    *Approve*, *Dismiss update* and *Later*. The fingerprint can be compared
    with the one in the release's notes.
 4. *Approve* is a request only a paired phone can make (it proves itself with
@@ -347,11 +351,49 @@ Someone who has taken over the GitHub account can publish a release but
 cannot get it installed. What this does not guard against is someone who
 already controls the WordPress site, or the phone.
 
+## The eye and the chat
+
+**The eye.** While the page is unlocked it tells the site "I am here" every
+four seconds, and the app does the same every five while it is on screen
+(Home, the clock face or the chat). Each hears how long ago the other last
+asked. The eye at the top right of the page is open when the phone asked in
+the last twelve seconds and shut otherwise; it glows when something is
+waiting in the chat. The app shows the same eye for the computer. The app's
+background check asks quietly and does not count as being here, so an open
+eye always means the other screen is really up. The page still shows no
+words.
+
+**The chat.** Clicking the eye opens the chat page (`talk.html`, at
+`&talk`). Text and files up to 10 MB go both ways between it and *Portal* in
+the app. Each side encrypts with the key the site never sees (AES-256-GCM;
+a message is bound to the channel, a piece of a file to the channel, the
+file and its place in it), so the site holds unreadable data, file names
+included. A file travels in pieces of 180 KB.
+
+- The site keeps two waiting lines per channel, as files under
+  `uploads/goat-drop-talk/` in a folder whose name does not give the channel
+  away. Something is deleted when the side it is for says it has it, or after
+  a day. About 40 MB may wait on a channel; past that the sender is told to
+  wait. Unpairing or re-keying wipes the lines.
+- The page keeps nothing: the conversation is on screen until the page is
+  closed. A file from the phone stays on the site until *Save* is pressed.
+- The phone keeps the conversation and its files in the app's private
+  storage, sealed; *Clear conversation* deletes them.
+- The chat page may connect to this site and to nothing else
+  (`connect-src 'self'`). The key reaches it after the `#`, as with the hub.
+- Routes, all under `/c/<channel>`: `talk` (`{take?, got?, quiet?}` gives
+  `{there, items}`), `talk/put` (a message or a file's label with `n` pieces
+  to follow, or one piece), `talk/get` (one piece). With the take-secret the
+  caller is the phone; without it, the page.
+
+Anyone holding the passphrase or the link can read and send in the chat, as
+they can already send a list. Treat both like a key.
+
 ## Limits
 
 One drop is at most about 200 KB of text; five may wait on a channel; five
 phones may be paired; sends, takes and pairing attempts are rate-limited per
-address.
+address. In the chat a file is at most 10 MB and about 40 MB may wait.
 
 ## Test
 
@@ -374,6 +416,11 @@ is the check-in tracker: it pastes rows, saves the workbook, opens it again
 Copy button, drops in a forms file (made-up wording), saves one supervisor's
 file, and checks the form tabs, the job descriptions link, that nothing is
 handed over unless asked for and that no request was made.
+`goat-drop-test/e2e-talk.js <phone.txt> <dir> <wp dir>` is the eye and the
+chat: Node plays the paired phone and Chromium the computer. The eye opens and
+shuts with the phone, text and a 10 MB file cross each way byte for byte, the
+site lets go of each once delivered, the hub still shows no words, and neither
+the key nor anything said is on the wire or in the database.
 `goat-drop-test/e2e-update.js <wp dir> <phone.txt> <plugin dir>` is the
 updater: with stand-in releases served on 127.0.0.1:8089 (the test site is
 pointed there by defining `GOAT_DROP_RELEASES_URL` and

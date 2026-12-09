@@ -6,7 +6,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** A sentence fit to show. */
-class DropException(message: String) : Exception(message)
+open class DropException(message: String) : Exception(message)
+
+/** The plugin on the site is older than the chat and the eye. */
+class PortalTooOld : DropException("The portal on the site needs updating before the chat can be used.")
 
 /** Talks to the Goat Drop plugin on the paired site. Blocking: call off the main thread. */
 class DropClient(private val site: String) {
@@ -58,14 +61,15 @@ class DropClient(private val site: String) {
     }
 
     /** Where the plugin stands: its version, an update waiting for approval, one already approved. */
-    class UpdateStatus(val current: String, val waiting: PortalUpdate?, val approved: String?)
+    /** [looked] is the site's own sentence about when it last looked for a release and what came of it. */
+    class UpdateStatus(val current: String, val waiting: PortalUpdate?, val approved: String?, val looked: String = "")
 
-    /** Asks what is waiting. With [look] the site checks for a new release first (it does so at most every ten minutes). */
+    /** Asks what is waiting. With [look] the site checks for a new release first (unless it did in the last minute). */
     fun updateStatus(channel: String, take: String, look: Boolean): UpdateStatus {
         val (status, json) = post("/c/$channel/update", JSONObject().put("take", take).put("look", look))
         return when {
             status == 200 && json?.optBoolean("ok") == true ->
-                UpdateStatus(json.optString("current"), PortalUpdate.from(json.optJSONObject("waiting")), json.optString("approved").takeIf { it.isNotBlank() && it != "null" })
+                UpdateStatus(json.optString("current"), PortalUpdate.from(json.optJSONObject("waiting")), json.optString("approved").takeIf { it.isNotBlank() && it != "null" }, json.optString("looked").take(400))
             status == 404 -> throw DropException("The plugin on the site is too old to update this way. Upload the new goat-drop.zip once.")
             status == 403 -> throw DropException("The site no longer recognises this phone. Pair again with a setup code.")
             status == 429 -> throw DropException("Too many tries. Wait ten minutes and try again.")
@@ -90,7 +94,69 @@ class DropClient(private val site: String) {
         }
     }
 
-    private fun post(route: String, body: JSONObject): Pair<Int, JSONObject?> {
+    // ------------------------------------------------------------------ the chat
+
+    /** Something waiting for this phone: a sealed message or a file's label, and how many pieces follow. */
+    class TalkItem(val id: String, val iv: String, val ct: String, val pieces: Int)
+
+    /** [there]: seconds since the page on the computer last asked, or null if it never has. */
+    class Talked(val there: Int?, val items: List<TalkItem>)
+
+    /**
+     * "I am here." Lets go of [got] on the site and hears what is waiting. With [quiet] the phone
+     * is not counted as here, which is how a check in the background leaves the computer's eye shut.
+     */
+    fun talk(channel: String, take: String, got: List<String> = emptyList(), quiet: Boolean = false): Talked {
+        val body = JSONObject().put("take", take)
+        if (got.isNotEmpty()) body.put("got", org.json.JSONArray(got))
+        if (quiet) body.put("quiet", true)
+        val (status, json) = post("/c/$channel/talk", body)
+        if (status == 404) throw PortalTooOld()
+        talkFailed(status, json)
+        val there = if (json!!.isNull("there")) null else json.optInt("there", -1).takeIf { it >= 0 }
+        val arr = json.optJSONArray("items")
+        val items = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val id = o.optString("id"); val iv = o.optString("iv"); val ct = o.optString("ct")
+            if (id.isBlank() || iv.isBlank() || ct.isBlank()) null else TalkItem(id, iv, ct, o.optInt("n", 0))
+        }
+        return Talked(there, items)
+    }
+
+    /** A message, or a file's label with [pieces] to follow. */
+    fun put(channel: String, take: String, id: String, iv: String, ct: String, pieces: Int) {
+        val (status, json) = post("/c/$channel/talk/put", JSONObject().put("take", take).put("id", id).put("iv", iv).put("ct", ct).put("n", pieces), slow = true)
+        if (status == 404) throw PortalTooOld()
+        talkFailed(status, json)
+    }
+
+    fun putPiece(channel: String, take: String, id: String, i: Int, iv: String, ct: String) {
+        val (status, json) = post("/c/$channel/talk/put", JSONObject().put("take", take).put("id", id).put("i", i).put("iv", iv).put("ct", ct), slow = true)
+        talkFailed(status, json)
+    }
+
+    fun piece(channel: String, take: String, id: String, i: Int): Pair<String, String> {
+        val (status, json) = post("/c/$channel/talk/get", JSONObject().put("take", take).put("id", id).put("i", i), slow = true)
+        if (status == 404) throw DropException("That file is no longer waiting on the site.")
+        talkFailed(status, json)
+        return json!!.optString("iv") to json.optString("ct")
+    }
+
+    private fun talkFailed(status: Int, json: JSONObject?) {
+        if (status == 200 && json?.optBoolean("ok") == true) return
+        throw DropException(
+            when {
+                status == 403 -> "The site no longer recognises this phone. Pair again with a setup code."
+                status == 429 && json?.optString("error") == "queue_full" -> "The site is holding as much as it will until the computer collects. Open the chat on the computer, then try again."
+                status == 429 -> "Too many requests for the moment. Try again in a few minutes."
+                status == 413 -> "That is too large to send."
+                status == 507 -> "The site has no room to hold that."
+                else -> "The site answered $status."
+            },
+        )
+    }
+
+    private fun post(route: String, body: JSONObject, slow: Boolean = false): Pair<Int, JSONObject?> {
         val conn = try {
             URL(Drop.apiUrl(site, route)).openConnection() as HttpURLConnection
         } catch (_: Exception) {
@@ -99,7 +165,7 @@ class DropClient(private val site: String) {
         try {
             conn.requestMethod = "POST"
             conn.connectTimeout = 8000
-            conn.readTimeout = 12000
+            conn.readTimeout = if (slow) 40000 else 12000
             conn.doOutput = true
             conn.instanceFollowRedirects = false
             conn.setRequestProperty("Content-Type", "application/json")

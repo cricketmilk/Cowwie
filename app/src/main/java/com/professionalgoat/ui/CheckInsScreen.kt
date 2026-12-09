@@ -1214,6 +1214,8 @@ private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDisconnect by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf<String?>(null) }
     // Read again after every pairing: resetting the link changes it.
     var link by remember { mutableStateOf(if (settings.dropPaired) DropInbox.link(settings) else "") }
     var address by remember { mutableStateOf(if (settings.dropPaired) Drop.doorAddress(settings.dropSite, settings.dropDoor) else "") }
@@ -1323,9 +1325,18 @@ private fun DropDialog(settings: Settings, onDismiss: () -> Unit) {
                         }) { Text("Copy") }
                     }
                     Text(
-                        "Treat the passphrase and the link like a key. Anyone who has either can send a list to this phone (you would still review it first); nobody can read anything with them.",
+                        "Treat the passphrase and the link like a key. Anyone who has either can send to this phone and read the portal chat.",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary,
                     )
+                    OutlinedButton(enabled = !busy && !checking, modifier = Modifier.fillMaxWidth(), onClick = {
+                        checking = true; checked = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { checkPortalUpdate(settings) }
+                            checked = result.message + (if (result.waiting != null) " Open Home to review it." else "")
+                            checking = false
+                        }
+                    }) { Text(if (checking) "Asking the site…" else "Check for a portal update") }
+                    checked?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary) }
                     Row {
                         TextButton(enabled = !busy, onClick = { run(null) }) { Text(if (busy) "Working…" else "New passphrase") }
                         TextButton(onClick = {

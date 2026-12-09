@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.11.0
+ * Version: 1.12.0
  * Update URI: https://github.com/cricketmilk/Cowwie
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -40,6 +40,9 @@ const GOAT_DROP_MAX_WAITING = 5;      // drops waiting on one channel
 const GOAT_DROP_MAX_CHANNELS = 5;     // paired phones
 const GOAT_DROP_APPROVAL_TTL = 86400; // seconds a phone's approval of an update stands
 const GOAT_DROP_MAX_ZIP = 8000000;    // an update larger than this is not one of ours
+const GOAT_DROP_TALK_TTL = 86400;     // seconds something said may wait for the other side
+const GOAT_DROP_TALK_PIECES = 64;     // pieces in one file: 64 x 180 KB is a little over 10 MB
+const GOAT_DROP_TALK_WAITING = 240;   // pieces waiting on one channel, both directions together (about 40 MB)
 // Where releases are listed, and what every download address must begin with. wp-config.php may point
 // these elsewhere (a test site does); nothing a visitor or a release can say changes them.
 if (!defined('GOAT_DROP_RELEASES_URL')) {
@@ -133,6 +136,7 @@ function goat_drop_uninstall() {
     foreach (array_keys(goat_drop_channels()) as $channel) {
         delete_transient('goat_drop_q_' . $channel);
     }
+    goat_drop_talk_wipe(null);
     delete_option('goat_drop_slug');
     delete_option('goat_drop_door');
     delete_option('goat_drop_code');
@@ -176,6 +180,13 @@ add_action('rest_api_init', function () {
         'permission_callback' => '__return_true',
         'callback' => 'goat_drop_update_decide',
     ));
+    foreach (array('' => 'goat_drop_talk', '/put' => 'goat_drop_talk_put', '/get' => 'goat_drop_talk_get') as $tail => $callback) {
+        register_rest_route(GOAT_DROP_NS, '/c/(?P<channel>[A-Za-z0-9_-]{16,64})/talk' . $tail, array(
+            'methods' => 'POST',
+            'permission_callback' => '__return_true',
+            'callback' => $callback,
+        ));
+    }
 });
 
 /**
@@ -208,11 +219,13 @@ function goat_drop_register($request) {
     if ($by_phone) {
         unset($channels[$old]);
         delete_transient('goat_drop_q_' . $old);
+        goat_drop_talk_wipe($old);
     }
     $channels[$channel] = $take_hash;
     while (count($channels) > GOAT_DROP_MAX_CHANNELS) {
         $oldest = array_key_first($channels);
         delete_transient('goat_drop_q_' . $oldest);
+        goat_drop_talk_wipe($oldest);
         unset($channels[$oldest]);
     }
     update_option('goat_drop_channels', $channels, false);
@@ -316,6 +329,208 @@ function goat_drop_is_phone($request) {
     return hash_equals($expected, hash('sha256', $take)) && isset($channels[$channel]);
 }
 
+// ----------------------------------------------------------------- the chat
+//
+// The phone and the page pass text and files both ways. Each side encrypts
+// with the key this site never sees, so what waits here is unreadable, file
+// names included. There are two waiting lines per channel, one towards each
+// side, kept as files: `<to>-<id>.h` is a message (or a file's label) and
+// `<to>-<id>.<n>` its pieces. Something is deleted when the side it is for
+// says it has it, or after a day. `seen-<side>` is touched each time a side
+// asks, which is all the eye on the other side goes by.
+
+/** The folder for one channel's waiting lines, named so that the channel cannot be read off the disk. */
+function goat_drop_talk_dir($channel, $make) {
+    $up = wp_upload_dir(null, false);
+    $root = trailingslashit($up['basedir']) . 'goat-drop-talk';
+    $dir = $root . '/' . substr(hash('sha256', $channel . '|' . wp_salt('auth')), 0, 32);
+    if ($make && !is_dir($dir)) {
+        if (!wp_mkdir_p($dir)) {
+            return null;
+        }
+        @file_put_contents($root . '/index.html', '');
+        @file_put_contents($root . '/.htaccess', "Require all denied\nDeny from all\n");
+        @file_put_contents($dir . '/index.html', '');
+    }
+    return is_dir($dir) ? $dir : null;
+}
+
+/** Forgets everything waiting on [$channel], or on every channel when it is null. */
+function goat_drop_talk_wipe($channel) {
+    $up = wp_upload_dir(null, false);
+    $root = trailingslashit($up['basedir']) . 'goat-drop-talk';
+    $dirs = $channel === null ? (array) glob($root . '/*', GLOB_ONLYDIR) : array(goat_drop_talk_dir($channel, false));
+    foreach ($dirs as $dir) {
+        if (!is_string($dir) || !is_dir($dir)) {
+            continue;
+        }
+        foreach ((array) glob($dir . '/*') as $f) {
+            @unlink($f);
+        }
+        @rmdir($dir);
+    }
+}
+
+/** Deletes what has waited longer than a day, everywhere. */
+function goat_drop_talk_sweep() {
+    $up = wp_upload_dir(null, false);
+    $old = time() - GOAT_DROP_TALK_TTL;
+    foreach ((array) glob(trailingslashit($up['basedir']) . 'goat-drop-talk/*/*-*') as $f) {
+        if (is_file($f) && strpos(basename($f), 'seen-') !== 0 && @filemtime($f) < $old) {
+            @unlink($f);
+        }
+    }
+}
+
+/** Which side is asking: 'phone' with the take-secret, 'page' with none, '' when the channel or the secret is wrong. */
+function goat_drop_talk_side($request) {
+    $p = $request->get_json_params();
+    if (is_array($p) && isset($p['take'])) {
+        return goat_drop_is_phone($request) ? 'phone' : '';
+    }
+    $channels = goat_drop_channels();
+    return isset($channels[$request['channel']]) ? 'page' : '';
+}
+
+function goat_drop_talk_refuse($request) {
+    $p = $request->get_json_params();
+    return is_array($p) && isset($p['take']) ? goat_drop_error('not_allowed', 403) : goat_drop_error('not_found', 404);
+}
+
+/**
+ * "I am here." Body: {take?, got?: [ids], quiet?}. Marks this side as seen, lets go of what it says it has,
+ * and answers with how long ago the other side was here and what is waiting, whole, for this one.
+ */
+function goat_drop_talk($request) {
+    if (!goat_drop_allowed('talk', 900)) {
+        return goat_drop_no_store(goat_drop_error('slow_down', 429));
+    }
+    $side = goat_drop_talk_side($request);
+    if ($side === '') {
+        return goat_drop_no_store(goat_drop_talk_refuse($request));
+    }
+    $other = $side === 'phone' ? 'page' : 'phone';
+    $dir = goat_drop_talk_dir($request['channel'], true);
+    if ($dir === null) {
+        return goat_drop_no_store(goat_drop_error('no_room', 507));
+    }
+    $now = time();
+    $p = $request->get_json_params();
+    // A phone checking in the background with its screen off is not "here": it asks quietly and the eye stays shut.
+    if (!is_array($p) || empty($p['quiet'])) {
+        @touch($dir . '/seen-' . $side);
+    }
+    clearstatcache();
+    if (is_array($p) && isset($p['got']) && is_array($p['got'])) {
+        foreach (array_slice($p['got'], 0, 50) as $id) {
+            if (goat_drop_valid_token($id, 16, 32)) {
+                foreach ((array) glob($dir . '/' . $side . '-' . $id . '.*') as $f) {
+                    @unlink($f);
+                }
+            }
+        }
+    }
+    $items = array();
+    foreach ((array) glob($dir . '/' . $side . '-*.h') as $h) {
+        $head = json_decode((string) @file_get_contents($h), true);
+        if (!is_array($head) || !isset($head['iv'], $head['ct'], $head['n'], $head['t']) || $head['t'] < $now - GOAT_DROP_TALK_TTL) {
+            continue;
+        }
+        $id = substr(basename($h, '.h'), strlen($side) + 1);
+        $n = (int) $head['n'];
+        for ($i = 0; $i < $n; $i++) {
+            if (!is_file($dir . '/' . $side . '-' . $id . '.' . $i)) {
+                continue 2; // still arriving
+            }
+        }
+        // 'o' is when it was said, to the millisecond: things said in the same second still arrive in order.
+        $items[] = array('id' => $id, 'iv' => $head['iv'], 'ct' => $head['ct'], 'n' => $n, 't' => (int) $head['t'], 'o' => isset($head['o']) ? (float) $head['o'] : (float) $head['t'] * 1000);
+    }
+    usort($items, function ($a, $b) {
+        return $a['o'] == $b['o'] ? strcmp($a['id'], $b['id']) : ($a['o'] < $b['o'] ? -1 : 1);
+    });
+    $seen = @filemtime($dir . '/seen-' . $other);
+    return goat_drop_no_store(new WP_REST_Response(array(
+        'ok' => true, 'there' => $seen ? max(0, $now - $seen) : null, 'items' => array_slice($items, 0, 20),
+    ), 200));
+}
+
+/**
+ * Something for the other side. A message, or a file's label: {take?, id, iv, ct, n} with n the
+ * number of pieces to follow (0 for plain text). A piece: {take?, id, i, iv, ct}.
+ */
+function goat_drop_talk_put($request) {
+    if (!goat_drop_allowed('talk_put', 600)) {
+        return goat_drop_no_store(goat_drop_error('slow_down', 429));
+    }
+    $side = goat_drop_talk_side($request);
+    if ($side === '') {
+        return goat_drop_no_store(goat_drop_talk_refuse($request));
+    }
+    if (strlen($request->get_body()) > GOAT_DROP_MAX_BYTES + 400) {
+        return goat_drop_no_store(goat_drop_error('too_large', 413));
+    }
+    $to = $side === 'phone' ? 'page' : 'phone';
+    $p = $request->get_json_params();
+    $id = is_array($p) && isset($p['id']) ? $p['id'] : '';
+    $iv = is_array($p) && isset($p['iv']) ? $p['iv'] : '';
+    $ct = is_array($p) && isset($p['ct']) ? $p['ct'] : '';
+    if (!goat_drop_valid_token($id, 16, 32) || !goat_drop_valid_token($iv, 16, 16) || !goat_drop_valid_token($ct, 22, GOAT_DROP_MAX_BYTES)) {
+        return goat_drop_no_store(goat_drop_error('bad_request', 400));
+    }
+    $dir = goat_drop_talk_dir($request['channel'], true);
+    if ($dir === null) {
+        return goat_drop_no_store(goat_drop_error('no_room', 507));
+    }
+    $base = $dir . '/' . $to . '-' . $id;
+    $waiting = count((array) glob($dir . '/*-*.*'));
+    if (isset($p['i'])) {
+        $head = json_decode((string) @file_get_contents($base . '.h'), true);
+        $i = is_int($p['i']) ? $p['i'] : -1;
+        if (!is_array($head) || $i < 0 || $i >= (int) $head['n']) {
+            return goat_drop_no_store(goat_drop_error('bad_request', 400));
+        }
+        if ($waiting >= GOAT_DROP_TALK_WAITING && !is_file($base . '.' . $i)) {
+            return goat_drop_no_store(goat_drop_error('queue_full', 429));
+        }
+        $ok = @file_put_contents($base . '.' . $i . '.part', $iv . '.' . $ct) !== false && @rename($base . '.' . $i . '.part', $base . '.' . $i);
+    } else {
+        $n = isset($p['n']) && is_int($p['n']) ? $p['n'] : -1;
+        if ($n < 0 || $n > GOAT_DROP_TALK_PIECES || is_file($base . '.h')) {
+            return goat_drop_no_store(goat_drop_error('bad_request', 400));
+        }
+        if ($waiting + 1 + $n > GOAT_DROP_TALK_WAITING) {
+            return goat_drop_no_store(goat_drop_error('queue_full', 429));
+        }
+        $ok = @file_put_contents($base . '.h', wp_json_encode(array('iv' => $iv, 'ct' => $ct, 'n' => $n, 't' => time(), 'o' => (int) round(microtime(true) * 1000)))) !== false;
+    }
+    return goat_drop_no_store($ok ? new WP_REST_Response(array('ok' => true), 200) : goat_drop_error('no_room', 507));
+}
+
+/** One piece of a file that is waiting for the side asking: {take?, id, i} gives {iv, ct}. */
+function goat_drop_talk_get($request) {
+    if (!goat_drop_allowed('talk_get', 600)) {
+        return goat_drop_no_store(goat_drop_error('slow_down', 429));
+    }
+    $side = goat_drop_talk_side($request);
+    if ($side === '') {
+        return goat_drop_no_store(goat_drop_talk_refuse($request));
+    }
+    $p = $request->get_json_params();
+    $id = is_array($p) && isset($p['id']) ? $p['id'] : '';
+    $i = is_array($p) && isset($p['i']) && is_int($p['i']) ? $p['i'] : -1;
+    $dir = goat_drop_talk_dir($request['channel'], false);
+    if ($dir === null || !goat_drop_valid_token($id, 16, 32) || $i < 0 || $i >= GOAT_DROP_TALK_PIECES) {
+        return goat_drop_no_store(goat_drop_error('not_found', 404));
+    }
+    $piece = @file_get_contents($dir . '/' . $side . '-' . $id . '.' . $i);
+    $dot = is_string($piece) ? strpos($piece, '.') : false;
+    if ($dot === false) {
+        return goat_drop_no_store(goat_drop_error('not_found', 404));
+    }
+    return goat_drop_no_store(new WP_REST_Response(array('ok' => true, 'iv' => substr($piece, 0, $dot), 'ct' => substr($piece, $dot + 1)), 200));
+}
+
 // ----------------------------------------------------------- the paste page
 
 /**
@@ -346,6 +561,15 @@ add_action('init', function () {
         // connect to anything at all, this site included. The browser enforces it.
         header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
         echo strtr(file_get_contents(plugin_dir_path(__FILE__) . (isset($_GET['checkins']) ? 'checkins.html' : (isset($_GET['names']) ? 'names.html' : 'labels.html'))), array('{{NONCE}}' => esc_attr($nonce), '{{VERSION}}' => esc_html(goat_drop_version())));
+        exit;
+    }
+    if (isset($_GET['talk'])) {
+        // The chat between the phone and this computer. It may speak to this site and to nothing else.
+        header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        echo strtr(file_get_contents(plugin_dir_path(__FILE__) . 'talk.html'), array(
+            '{{NONCE}}' => esc_attr($nonce), '{{VERSION}}' => esc_html(goat_drop_version()),
+            '{{API}}' => wp_json_encode(esc_url_raw(rest_url(GOAT_DROP_NS . '/c/'))), '{{DOOR}}' => wp_json_encode(goat_drop_door()),
+        ));
         exit;
     }
     header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
@@ -415,6 +639,7 @@ function goat_drop_settings() {
             foreach (array_keys(goat_drop_channels()) as $channel) {
                 delete_transient('goat_drop_q_' . $channel);
             }
+            goat_drop_talk_wipe(null);
             update_option('goat_drop_channels', array(), false);
             update_option('goat_drop_slug', goat_drop_random(28), false);
             update_option('goat_drop_door', goat_drop_random(6), false);
@@ -433,7 +658,7 @@ function goat_drop_settings() {
     if ($notice !== '') {
         echo '<div class="notice notice-success"><p>' . esc_html($notice) . '</p></div>';
     }
-    echo '<p>A hidden page for pasting a list on one computer and collecting it on a paired phone. What is pasted is encrypted in the browser; this site holds only unreadable text, for at most 15 minutes.</p>';
+    echo '<p>A hidden page for pasting a list on one computer and collecting it on a paired phone. What is pasted is encrypted in the browser; this site holds only unreadable text, for at most 15 minutes. The chat between the page and the phone is held the same way, until the other side has it or a day has passed.</p>';
     echo '<h2>Pair a phone</h2>';
     echo '<p>In Shachiku: Check-ins &rarr; Add &rarr; <em>Set up paste from computer</em>. Enter this site&rsquo;s address and this setup code:</p>';
     echo '<p><code style="font-size:22px;padding:8px 14px;letter-spacing:2px">' . esc_html(goat_drop_code()) . '</code></p>';
@@ -646,6 +871,7 @@ add_filter('cron_schedules', function ($s) {
     return $s;
 });
 add_action('goat_drop_release_cron', 'goat_drop_update_look');
+add_action('goat_drop_release_cron', 'goat_drop_talk_sweep');
 add_action('init', function () {
     if (!wp_next_scheduled('goat_drop_release_cron')) {
         wp_schedule_event(time() + 300, 'goat_drop_6h', 'goat_drop_release_cron');
@@ -664,14 +890,18 @@ function goat_drop_update_status($request) {
         return goat_drop_no_store(goat_drop_error('not_allowed', 403));
     }
     $p = $request->get_json_params();
-    if (is_array($p) && !empty($p['look']) && !get_transient('goat_drop_looked')) {
+    // The paired phone asking is reason enough to look; only a look in the last minute holds it back.
+    if (is_array($p) && !empty($p['look']) && !get_transient('goat_drop_looked_asked')) {
+        set_transient('goat_drop_looked_asked', 1, 60);
         set_transient('goat_drop_looked', 1, 600);
         goat_drop_update_look();
     }
     $held = goat_drop_update_held();
+    $report = goat_drop_update_report();
     return goat_drop_no_store(new WP_REST_Response(array(
         'ok' => true, 'current' => goat_drop_version(), 'waiting' => goat_drop_update_waiting(),
         'approved' => $held !== null && goat_drop_update_approved($held) ? $held['version'] : null,
+        'looked' => $report[0],
     ), 200));
 }
 

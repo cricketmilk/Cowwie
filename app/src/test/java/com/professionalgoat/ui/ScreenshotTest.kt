@@ -91,6 +91,25 @@ class ScreenshotTest {
     }
 
     @Test
+    fun talk() {
+        val t = System.currentTimeMillis()
+        val lines = listOf(
+            com.professionalgoat.checkins.TalkLine("a", mine = false, text = "Orientation packet is ready, sending it over.", at = t - 600_000),
+            com.professionalgoat.checkins.TalkLine("b", mine = false, file = "Orientation packet.pdf", size = 2_340_000, at = t - 590_000),
+            com.professionalgoat.checkins.TalkLine("c", mine = true, text = "Got it. Photo of the signed form coming back.", at = t - 120_000),
+            com.professionalgoat.checkins.TalkLine("d", mine = true, file = "signed form.jpg", size = 812_000, at = t - 60_000),
+        )
+        compose.setContent { GoatTheme { TalkContent(TalkState(lines = lines, here = true), TalkActions()) } }
+        shot("talk")
+    }
+
+    @Test
+    fun talkAway() {
+        compose.setContent { GoatTheme { TalkContent(TalkState(here = false), TalkActions()) } }
+        shot("talk-away")
+    }
+
+    @Test
     fun cases() {
         val today = LocalDate.now()
         val all = someCases(today)
