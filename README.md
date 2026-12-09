@@ -109,7 +109,14 @@ Dashboard → **📋 Check-ins**.
   six-word passphrase to type there (or a link to bookmark instead).
 - **Without the phone.** The same tracking can be done entirely on the work
   computer from the Goat Drop page: a workbook kept there is the record, and
-  the emails come out as Outlook drafts. See `wordpress/README.md`.
+  the emails come out as Outlook drafts, one per manager however many
+  departments they have. See `wordpress/README.md`.
+- **Approving an update to the site's plugin.** A new version of Goat Drop is
+  held by the site, uninstalled, until this phone approves it. The home screen
+  shows "Portal update … is waiting for your approval": Review gives the
+  version, the date and the file's fingerprint, with Approve, Dismiss update
+  and Later. After Approve, the update can be installed from WordPress's
+  Plugins screen for the next 24 hours.
 - **Open with.** A spreadsheet tapped in mail or Files offers Shachiku.
 - **The payroll export.** The sheet this is built around has the columns
   `Name - Last`, `Name - First`, `Department Desc`, `Hire Date`,

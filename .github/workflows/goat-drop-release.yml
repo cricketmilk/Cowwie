@@ -1,0 +1,37 @@
+name: Goat Drop release
+
+# When the plugin changes on the default branch, publish it as a release named
+# for its Version, once. The site holds what it finds here and installs nothing
+# until a paired phone approves that exact file (see wordpress/README.md).
+
+on:
+  push:
+    branches: [claude/always-on-phone-calendar-3eyooy]
+    paths: ['wordpress/goat-drop/**', 'wordpress/build-zip.sh', '.github/workflows/goat-drop-release.yml']
+
+permissions:
+  contents: write
+
+concurrency: goat-drop-release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish, unless this version already is
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^ \* Version: *//p' wordpress/goat-drop/goat-drop.php | tr -d '\r' | head -n1)"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "no usable Version in goat-drop.php"; exit 1
+          fi
+          tag="goat-drop-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already published"; exit 0
+          fi
+          sha="$(wordpress/build-zip.sh "$RUNNER_TEMP/goat-drop.zip")"
+          printf 'Goat Drop %s\n\nSHA-256 of goat-drop.zip:\n\n`%s`\n\nThis is the fingerprint the phone shows before you approve the update.\n' "$version" "$sha" > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" "$RUNNER_TEMP/goat-drop.zip" --target "$GITHUB_SHA" --title "Goat Drop $version" --notes-file "$RUNNER_TEMP/notes.md"

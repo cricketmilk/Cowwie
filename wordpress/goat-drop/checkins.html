@@ -43,6 +43,15 @@ input::placeholder,textarea::placeholder{color:rgba(245,238,221,.32)}
 .team .n{color:rgba(245,238,221,.6)}
 .team .n b.bad{color:var(--red)}.team .n b.warn{color:var(--amber)}
 .team header .sp{flex:1}
+.dept{display:flex;align-items:baseline;gap:10px;padding:9px 14px 3px;border-top:1px solid var(--line)}
+.team header+.dept{border-top:0}
+.dept h3{margin:0;font-size:12.5px;color:var(--ghost);letter-spacing:.05em}
+.dept .mini{opacity:0}.dept:hover .mini,.dept .mini:focus-visible{opacity:1}
+#who{display:flex;gap:12px;align-items:stretch}
+#w{flex:1;height:92px;background:rgba(245,238,221,.04);border:1px solid var(--line);border-radius:10px;color:var(--ghost);font:inherit;padding:10px 14px;resize:vertical;white-space:pre;overflow:auto;tab-size:18;caret-color:var(--gold)}
+#w:focus{outline:0;border-color:var(--gold)}
+#who .side{display:flex;flex-direction:column;justify-content:flex-end;width:230px}
+summary{cursor:pointer;color:rgba(245,238,221,.6);padding:2px 0 8px}summary:hover{color:var(--gold)}
 .team header input{width:170px}
 .team header input.mail{width:220px}
 .scroll{overflow-x:auto}
@@ -110,11 +119,19 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     <button id="merge" class="btn" type="button" disabled>Add to the roster</button>
   </div>
 </div>
+<details id="assign">
+  <summary>Who gets which department</summary>
+  <div id="who">
+    <textarea id="w" aria-label="Managers and their departments" spellcheck="false" autocomplete="off" autocapitalize="off"
+      placeholder="One row for each department, copied from Excel: manager, their email, department.&#10;Or typed, a manager to a line:  Sam Lee <sam.lee@example.org>: ICU; Step-Down; Med-Surg 4 West"></textarea>
+    <div class="side"><button id="set" class="btn" type="button" disabled>Set who gets what</button></div>
+  </div>
+</details>
 <div id="said" role="status"></div>
 <div id="roster"></div>
 <div id="bar">
   <button id="save" class="btn" type="button" disabled>Save workbook</button>
-  <button id="all" class="btn" type="button" disabled>Draft every department</button>
+  <button id="all" class="btn" type="button" disabled>Draft every manager</button>
   <button id="lead" class="btn" type="button" disabled>Draft leadership report</button>
   <button id="print" class="btn" type="button" disabled>Print report</button>
 </div>
@@ -201,6 +218,8 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     return c;
   }
   function lower(s) { return s.toLowerCase(); }
+  /** A department's name as it is matched: case, spacing and the spacing round an ampersand do not matter. */
+  function dkey(s) { return lower(s).replace(/\s*&\s*/g, ' & ').replace(/\s+/g, ' ').trim(); }
   function byDueThenName(a, b) { return a.due - b.due || (lower(a.h.name) < lower(b.h.name) ? -1 : lower(a.h.name) > lower(b.h.name) ? 1 : 0); }
   function overdue(hires, td) {
     var out = []; hires.forEach(function (h) { MS.forEach(function (m) { if (status(h, m, td) === 'over') out.push({ h: h, m: m, due: m.due(h.start) }); }); });
@@ -219,11 +238,22 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     S.hires.forEach(function (h) { var k = h.dept || 'No department'; if (!by[k]) { by[k] = []; keys.push(k); } by[k].push(h); });
     keys.sort(function (a, b) { return (/^No /.test(a) - /^No /.test(b)) || (lower(a) < lower(b) ? -1 : 1); });
     return keys.map(function (k) {
-      var hires = order(by[k]), set = S.teams[lower(k)] || {}, mgrs = {}, one = '';
+      var hires = order(by[k]), set = S.teams[dkey(k)] || {}, mgrs = {}, one = '';
       hires.forEach(function (h) { if (h.mgr) mgrs[h.mgr] = h.mgrEmail || mgrs[h.mgr] || ''; });
       if (Object.keys(mgrs).length === 1) one = Object.keys(mgrs)[0];
       return { heading: k, hires: hires, contact: set.contact != null ? set.contact : one, email: set.email != null ? set.email : (one ? mgrs[one] : '') };
     });
+  }
+  /** Who gets what: one manager may have several departments, and gets one message for all of them. */
+  function managers() {
+    var by = {}, keys = [];
+    teams().forEach(function (t) {
+      var k = t.email ? 'e:' + lower(t.email) : t.contact ? 'n:' + lower(t.contact) : 'd:' + dkey(t.heading);
+      if (!by[k]) { by[k] = { contact: t.contact, email: t.email, teams: [], hires: [], known: k.charAt(0) !== 'd' }; keys.push(k); }
+      by[k].teams.push(t); by[k].hires = by[k].hires.concat(t.hires); if (!by[k].contact) by[k].contact = t.contact;
+    });
+    return keys.map(function (k) { var g = by[k]; g.label = g.contact || g.email || g.teams[0].heading; g.multi = g.teams.length > 1; return g; })
+      .sort(function (a, b) { return (b.known - a.known) || (lower(a.label) < lower(b.label) ? -1 : lower(a.label) > lower(b.label) ? 1 : 0); });
   }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
   function personName(s) { var p = s.split(',').map(function (x) { return x.trim(); }); return p.length === 2 && p[0] && p[1] ? p[1] + ' ' + p[0] : s.trim(); }
@@ -238,7 +268,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   /** The right message for where a team stands: a nudge, a heads-up, or a thank-you. */
   function teamEmail(team, td) {
     var hires = team.hires, od = overdue(hires, td), soon = coming(hires, td, SOON), first = firstName(team.contact), subject, b = '';
-    var who = function (h) { return h.rehire ? h.name + ' (rehire)' : h.name; };
+    var who = function (h) { var tags = [].concat(team.multi ? h.dept || 'No department' : [], h.rehire ? 'rehire' : []); return h.name + (tags.length ? ' (' + tags.join(', ') + ')' : ''); };
     b += first ? 'Hi ' + first + ',\n\n' : 'Hello,\n\n';
     if (od.length) {
       subject = 'Action needed: ' + plural(od.length, 'new hire check-in') + ' past due';
@@ -261,7 +291,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       b += '\nNo longer with us, so nothing further is needed for ' + (left.length === 1 ? 'this person' : 'these') + ':\n\n';
       left.forEach(function (h) { b += '  • ' + h.name + ': terminated ' + short(h.term) + '\n'; });
     }
-    b += '\nThe attached workbook lists every check-in for your new ' + (hires.length === 1 ? 'hire' : 'hires') + ' with its due date, and shows what HR has received so far. An empty Received box is still owed; you can fill them in as you go to keep your own record.\n';
+    b += '\nThe attached workbook lists every check-in for your new ' + (hires.length === 1 ? 'hire' : 'hires') + ' with its due date' + (team.multi ? ', on a tab for each of your departments,' : ',') + ' and shows what HR has received so far. An empty Received box is still owed; you can fill them in as you go to keep your own record.\n';
     b += '\nThank you,\n' + signature() + '\n';
     return { subject: subject, body: b };
   }
@@ -458,23 +488,28 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.text(1, 0, 'Your name', strong); s.text(1, 1, S.me.name, cell);
     s.text(2, 0, 'Organization', strong); s.text(2, 1, S.me.org, cell);
     ['Department', 'Goes to', 'Email'].forEach(function (label, c) { s.text(4, c, label, headLeft); });
-    ts.forEach(function (team, i) { s.text(5 + i, 0, team.heading, mix(cell, { b: 1 })); s.text(5 + i, 1, team.contact, cell); s.text(5 + i, 2, team.email, cell); });
+    var seen = {}, rows = ts.map(function (team) { seen[dkey(team.heading)] = 1; return [team.heading, team.contact, team.email]; });
+    // Departments named ahead of anyone being hired into them are kept for when someone is.
+    Object.keys(S.teams).forEach(function (k) { var x = S.teams[k]; if (!seen[k] && (x.contact || x.email)) rows.push([x.name || k, x.contact, x.email]); });
+    rows.forEach(function (row, i) { s.text(5 + i, 0, row[0], mix(cell, { b: 1 })); s.text(5 + i, 1, row[1], cell); s.text(5 + i, 2, row[2], cell); });
   }
   /** The whole thing: Summary, the record, then a tab per department. */
   function masterBook(td) {
-    var b = new Book(), ts = teams(), summary = b.sheet('Summary'), roster = b.sheet('Roster'), setup = b.sheet('Setup');
+    var b = new Book(), ts = [], summary = b.sheet('Summary'), roster = b.sheet('Roster'), setup = b.sheet('Setup');
+    managers().forEach(function (g) { ts = ts.concat(g.teams); });
     var tabs = ts.map(function (team) { var s = b.sheet(team.heading); teamSheet(s, team, td); return s.name; });
     summarySheet(summary, ts, tabs, td); rosterSheet(roster, td); setupSheet(setup, ts);
     return b.bytes();
   }
-  /** One department's own list, the only thing that goes to its manager. */
-  function teamBook(team, td) { var b = new Book(); teamSheet(b.sheet(team.heading), team, td); return b.bytes(); }
+  /** A manager's own departments, a tab each: the only thing that goes to them. */
+  function groupBook(g, td) { var b = new Book(); g.teams.forEach(function (team) { teamSheet(b.sheet(team.heading), team, td); }); return b.bytes(); }
   function leadershipRows(td) {
     var ts = teams(), mgr = S.hires.some(function (h) { return h.mgr; });
     var line = function (i, n) { return [i.h.name + (i.h.rehire ? ' (rehire)' : ''), i.h.dept || 'No department'].concat(mgr ? [i.h.mgr || 'No manager listed'] : [], [i.m.label, i.due, n]); };
     return {
       mgr: mgr, total: tally(S.hires, td), od: overdue(S.hires, td), soon: coming(S.hires, td, LOOKAHEAD),
       depts: ts.map(function (x) { return [x.heading, tally(x.hires, td)]; }),
+      owners: managers().filter(function (g) { return g.known; }).map(function (g) { return [g.label, tally(g.hires, td)]; }),
       miles: MS.map(function (m) { return [m.label.charAt(0).toUpperCase() + m.label.slice(1), tally(S.hires, td, m)]; }),
       left: S.hires.filter(function (h) { return h.term != null; }).sort(function (a, b) { return lower(a.dept + ' ' + a.name) < lower(b.dept + ' ' + b.name) ? -1 : 1; }),
       line: line
@@ -499,6 +534,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       if (x.pct == null) s.text(r, 5, 'nothing due yet', { bd: 1, al: 'right', c: MUTED }); else s.number(r, 5, x.pct / 100, { bd: 1, al: 'right', fmt: '0%' });
     };
     table('By department', ['Department', 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Completion'], L.depts.concat([['All departments', c]]), counts);
+    if (L.owners.length) table('By manager', ['Manager', 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Completion'], L.owners, counts);
     table('By milestone', ['Milestone', 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Completion'], L.miles, counts);
     var item = function (label) { return ['Employee', 'Department'].concat(L.mgr ? ['Manager'] : [], ['Item', 'Due', label]); };
     var put = function (bad) { return function (row) { row.forEach(function (v, k) { if (typeof v === 'number' && k === row.length - 2) s.date(r, k, v, cellCenter); else if (typeof v === 'number') s.number(r, k, v, bad ? mix(pastDue, { al: 'right' }) : { bd: 1, al: 'right' }); else s.text(r, k, v, k ? cell : mix(cell, { b: 1 })); }); }; };
@@ -571,7 +607,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     if (setup) setup.rows.forEach(function (r, i) {
       var a = lower(str(r[0]));
       if (a === 'your name') out.me.name = str(r[1]); else if (a === 'organization') out.me.org = str(r[1]);
-      else if (i > 4 && a) out.teams[a] = { contact: str(r[1]), email: str(r[2]) };
+      else if (i > 4 && a) out.teams[dkey(a)] = { contact: str(r[1]), email: str(r[2]), name: str(r[0]) };
     });
     if (roster) {
       var at = -1, cols = {};
@@ -610,7 +646,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       var names = {}; sheets.forEach(function (s) { var head = str((s.rows[0] || [])[0]); if (head.indexOf(PRE) === 0) names[lower(s.name)] = head.slice(PRE.length); });
       summary.rows.forEach(function (r, i) {
         var tab = lower(str(r[0])), to = str(r[1]).split(/\s+·\s+/);
-        if (i > 4 && names[tab] && str(r[1]) && !setup) out.teams[lower(names[tab])] = to.length > 1 ? { contact: to[0], email: to[1] } : /@/.test(to[0]) ? { contact: '', email: to[0] } : { contact: to[0], email: '' };
+        if (i > 4 && names[tab] && str(r[1]) && !setup) out.teams[dkey(names[tab])] = to.length > 1 ? { contact: to[0], email: to[1] } : /@/.test(to[0]) ? { contact: '', email: to[0] } : { contact: to[0], email: '' };
       });
       var bits = str((summary.rows[1] || [])[0]).split(/\s+·\s+/).slice(1);
       if (!setup) bits.forEach(function (x) { if (/^Prepared by /.test(x)) out.me.name = x.slice(12); else out.me.org = x; });
@@ -730,9 +766,9 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
   var XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  function draftTeam(team) {
-    var td = today(), mail = teamEmail(team, td), label = fileName(team.heading);
-    download(eml(team.email, team.contact, mail.subject, mail.body, 'New hire check-ins - ' + label + '.xlsx', teamBook(team, td)), 'Check-ins - ' + label + '.eml', 'message/rfc822');
+  function draftGroup(g) {
+    var td = today(), mail = teamEmail(g, td), label = fileName(g.label);
+    download(eml(g.email, g.contact, mail.subject, mail.body, 'New hire check-ins - ' + label + '.xlsx', groupBook(g, td)), 'Check-ins - ' + label + '.eml', 'message/rfc822');
   }
 
   // ------------------------------------------------------------------ the page
@@ -740,22 +776,37 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function touched() { dirty = true; el('save').classList.add('hot'); }
   function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function render() {
-    var td = today(), box = el('roster'), ts = teams(), any = S.hires.length > 0;
+    var td = today(), box = el('roster'), any = S.hires.length > 0;
     box.textContent = '';
     ['save', 'all', 'lead', 'print'].forEach(function (id) { el(id).disabled = !any; });
-    ts.forEach(function (team) {
-      var c = tally(team.hires, td), sec = node('section', 'team'), hd = node('header'), n = node('span', 'n');
-      hd.appendChild(node('h2', '', team.heading));
-      n.appendChild(document.createTextNode(plural(c.active, 'hire') + ' · ')); n.appendChild(node('b', c.over ? 'bad' : '', c.over + ' past due'));
-      n.appendChild(document.createTextNode(' · ')); n.appendChild(node('b', c.soon ? 'warn' : '', c.soon + ' due soon')); n.appendChild(document.createTextNode(' · ' + c.done + ' in'));
-      hd.appendChild(n); hd.appendChild(node('span', 'sp'));
+    var counts = function (c) {
+      var n = node('span', 'n');
+      n.appendChild(document.createTextNode(plural(c.active, 'hire') + ' \u00b7 ')); n.appendChild(node('b', c.over ? 'bad' : '', c.over + ' past due'));
+      n.appendChild(document.createTextNode(' \u00b7 ')); n.appendChild(node('b', c.soon ? 'warn' : '', c.soon + ' due soon')); n.appendChild(document.createTextNode(' \u00b7 ' + c.done + ' in'));
+      return n;
+    };
+    managers().forEach(function (g) {
+      var sec = node('section', 'team'), hd = node('header');
+      hd.appendChild(node('h2', '', g.known ? g.label : g.teams[0].heading)); hd.appendChild(counts(tally(g.hires, td))); hd.appendChild(node('span', 'sp'));
       var who = node('input'), mail = node('input', 'mail'), go = node('button', 'btn draft', 'Draft email');
-      who.type = 'text'; who.placeholder = 'goes to (name)'; who.value = team.contact; who.setAttribute('aria-label', 'Who gets ' + team.heading);
-      mail.type = 'email'; mail.placeholder = 'their email'; mail.value = team.email; mail.setAttribute('aria-label', 'Email for ' + team.heading);
-      var keep = function () { S.teams[lower(team.heading)] = { contact: who.value.trim(), email: mail.value.trim() }; team.contact = who.value.trim(); team.email = mail.value.trim(); touched(); };
+      who.type = 'text'; who.placeholder = 'goes to (name)'; who.value = g.contact; who.setAttribute('aria-label', 'Who gets ' + g.teams.map(function (x) { return x.heading; }).join(', '));
+      mail.type = 'email'; mail.placeholder = 'their email'; mail.value = g.email; mail.setAttribute('aria-label', 'Their email');
+      // What is typed here is for every department under this heading.
+      var keep = function () {
+        g.contact = who.value.trim(); g.email = mail.value.trim(); g.label = g.contact || g.email || g.teams[0].heading;
+        g.teams.forEach(function (x) { S.teams[dkey(x.heading)] = { contact: g.contact, email: g.email, name: x.heading }; x.contact = g.contact; x.email = g.email; });
+        touched();
+      };
       who.addEventListener('input', keep); mail.addEventListener('input', keep);
-      go.type = 'button'; go.addEventListener('click', function () { draftTeam(team); say('Draft for ' + team.heading + ' is in your downloads. Open it and Outlook shows it ready to send' + (team.email ? '.' : '; it has no address yet.'), 'ok'); });
+      go.type = 'button'; go.addEventListener('click', function () { draftGroup(g); say('Draft for ' + g.label + ' is in your downloads. Open it and Outlook shows it ready to send' + (g.email ? '.' : '; it has no address yet.'), 'ok'); });
       hd.appendChild(who); hd.appendChild(mail); hd.appendChild(go); sec.appendChild(hd);
+      g.teams.forEach(function (team) {
+      if (g.known) {
+        var dh = node('div', 'dept'), off = node('button', 'mini', 'someone else gets this');
+        dh.appendChild(node('h3', '', team.heading)); dh.appendChild(counts(tally(team.hires, td)));
+        off.type = 'button'; off.addEventListener('click', function () { S.teams[dkey(team.heading)] = { contact: '', email: '', name: team.heading }; touched(); render(); });
+        dh.appendChild(off); sec.appendChild(dh);
+      }
       var wrap = node('div', 'scroll'), table = node('table'), thead = node('thead'), tr = node('tr'), tb = node('tbody');
       ['Team member', 'Start'].concat(MS.map(function (m) { return m.head; }), ['']).forEach(function (x) { tr.appendChild(node('th', '', x)); });
       thead.appendChild(tr); table.appendChild(thead);
@@ -780,7 +831,9 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
         del.addEventListener('click', function () { if (!confirm('Remove ' + h.name + ' from the roster?')) return; S.hires.splice(S.hires.indexOf(h), 1); touched(); render(); });
         end.appendChild(gone); end.appendChild(del); row.appendChild(end); tb.appendChild(row);
       });
-      table.appendChild(tb); wrap.appendChild(table); sec.appendChild(wrap); box.appendChild(sec);
+      table.appendChild(tb); wrap.appendChild(table); sec.appendChild(wrap);
+      });
+      box.appendChild(sec);
     });
   }
 
@@ -822,6 +875,40 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     say(plural(got.hires.length, 'row') + ' read ' + got.read + ': ' + n.added + ' new, ' + n.same + ' already here' + (n.back ? ', ' + n.back + ' back as a rehire' : '') + (n.left ? ', ' + n.left + ' now terminated' : '') + '.' +
       (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 8).join(' | ') + (got.skipped.length > 8 ? ' | and ' + (got.skipped.length - 8) + ' more' : '') : ''), got.skipped.length ? '' : 'ok');
   });
+  /** "Manager, email, department" rows, or "Manager <email>: department; department". Returns [{contact, email, depts}]. */
+  function parseOwners(text) {
+    var out = [], last = null;
+    text.replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var cells, head, m;
+      if (line.indexOf('\t') >= 0) cells = line.split('\t').map(clean);
+      else if ((m = /^([^:]+?)(?:\s+has)?\s*:\s*(.+)$/.exec(line))) cells = [m[1]].concat(m[2].split(/[;,]/)).map(clean);
+      else cells = line.trim().split(/\s{2,}|\s*\|\s*/).map(clean);
+      if (/^(manager|name|goes to|supervisor|nurse manager)$/i.test(cells[0])) return;
+      if (cells[0]) {
+        head = cells.shift(); m = /^(.*?)\s*<?([^\s<>]+@[^\s<>]+)>?\s*$/.exec(head);
+        last = { contact: personName(m ? m[1] : head), email: m ? m[2] : '', depts: [] }; out.push(last);
+      }
+      if (!last) return;
+      cells.forEach(function (c) { if (!c) return; if (c.indexOf('@') >= 0 && c.indexOf(' ') < 0) { if (!last.email) last.email = c.replace(/[<>]/g, ''); } else c.split(';').map(clean).forEach(function (d) { if (d) last.depts.push(d); }); });
+    });
+    // The same manager on several rows is one manager.
+    var by = {}, merged = [];
+    out.forEach(function (o) { var k = lower(o.contact); if (!by[k]) { by[k] = o; merged.push(o); } else { by[k].depts = by[k].depts.concat(o.depts); by[k].email = by[k].email || o.email; } });
+    return merged.filter(function (o) { return o.depts.length; });
+  }
+  el('w').addEventListener('input', function () { el('set').disabled = !el('w').value.trim(); });
+  el('set').addEventListener('click', function () {
+    var owners = parseOwners(el('w').value), on = {}, n = 0, missing = [];
+    if (!owners.length) { say('No manager with a department could be read from that. Give each row a manager and a department.', 'bad'); return; }
+    S.hires.forEach(function (h) { on[dkey(h.dept || 'No department')] = 1; });
+    owners.forEach(function (o) { o.depts.forEach(function (d) { S.teams[dkey(d)] = { contact: o.contact, email: o.email, name: d }; n++; if (!on[dkey(d)]) missing.push(d); }); });
+    var bare = managers().filter(function (g) { return !g.known; }).map(function (g) { return g.teams[0].heading; });
+    el('w').value = ''; el('set').disabled = true; touched(); render();
+    say(plural(n, 'department') + ' set for ' + plural(owners.length, 'manager') + '.' +
+      (missing.length ? '\nNot on the roster (check the spelling; kept in case someone is hired there): ' + missing.join(', ') : '') +
+      (bare.length ? '\nStill with nobody: ' + bare.join(', ') : ''), missing.length || bare.length ? '' : 'ok');
+  });
   el('me').addEventListener('input', function () { S.me.name = el('me').value.trim(); touched(); });
   el('org').addEventListener('input', function () { S.me.org = el('org').value.trim(); touched(); });
   el('asof').value = iso(now());
@@ -837,10 +924,10 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     done('The workbook is in your downloads. Keep it somewhere safe on this computer: it is the only record, and what you open here next time.');
   });
   el('all').addEventListener('click', function () {
-    var ts = teams(), i = 0;
-    (function next() { if (i >= ts.length) return; draftTeam(ts[i++]); setTimeout(next, 350); })();
-    var bare = ts.filter(function (x) { return !x.email; }).map(function (x) { return x.heading; });
-    say(plural(ts.length, 'draft') + ' in your downloads, one per department (your browser may ask once to allow several files).' + (bare.length ? '\nNo address yet for: ' + bare.join(', ') : ''), bare.length ? '' : 'ok');
+    var gs = managers(), i = 0;
+    (function next() { if (i >= gs.length) return; draftGroup(gs[i++]); setTimeout(next, 350); })();
+    var bare = gs.filter(function (x) { return !x.email; }).map(function (x) { return x.label; });
+    say(plural(gs.length, 'draft') + ' in your downloads, one for each manager (your browser may ask once to allow several files).' + (bare.length ? '\nNo address yet for: ' + bare.join(', ') : ''), bare.length ? '' : 'ok');
   });
   el('lead').addEventListener('click', function () {
     var td = today(), body = 'Hello,\n\nAttached is the new hire check-in and evaluation report as of ' + long(td) + '.\n\n' + summaryLine(td) + '\n\nThank you,\n' + signature() + '\n';
@@ -865,7 +952,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     return '<div class="hd"><div><div class="eyebrow">' + hesc(S.me.org || 'Human Resources') + '</div><h1>New Hire Check-in &amp; Evaluation Report</h1><div class="sub">30, 60 and 90-day check-ins, 90-day evaluations, 6-month and 1-year check-ins</div></div>' +
       '<div class="stamp"><b>As of ' + long(td) + '</b>' + (S.me.name ? 'Prepared by ' + hesc(S.me.name) : '') + '</div></div>' +
       '<div class="tiles">' + tile(c.active, 'New hires tracked' + (c.term ? ' (' + c.term + ' more terminated)' : '')) + tile(c.pct == null ? '–' : c.pct + '%', 'Completion of items due to date') + tile(c.over, 'Past due', c.over > 0) + tile(L.soon.length, 'Due in the next ' + LOOKAHEAD + ' days') + '</div>' +
-      '<p class="summary">' + hesc(summaryLine(td)) + '</p>' + counts('By department', 'Department', L.depts) + counts('By milestone', 'Milestone', L.miles) +
+      '<p class="summary">' + hesc(summaryLine(td)) + '</p>' + counts('By department', 'Department', L.depts) + (L.owners.length ? counts('By manager', 'Manager', L.owners) : '') + counts('By milestone', 'Milestone', L.miles) +
       items('Past due', 'Days past due', L.od, function (i) { return td - i.due; }, true, 'Nothing is past due.') + items('Due in the next ' + LOOKAHEAD + ' days', 'Days out', L.soon, function (i) { return i.due - td; }, false, 'Nothing comes due in this window.') +
       (L.left.length ? '<h2>Terminated during tracking</h2><table><thead><tr><th>Employee</th><th>Department</th><th>Start date</th><th>Terminated</th><th class="r">Received before leaving</th></tr></thead><tbody>' +
         L.left.map(function (h) { return '<tr><th scope="row">' + hesc(h.name) + '</th><td>' + hesc(h.dept || 'No department') + '</td><td>' + medium(h.start) + '</td><td>' + medium(h.term) + '</td><td class="r">' + Object.keys(h.done).length + ' of ' + MS.length + '</td></tr>'; }).join('') + '</tbody></table>' : '') +

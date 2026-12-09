@@ -70,6 +70,7 @@ import com.professionalgoat.checkins.DropInbox
 import com.professionalgoat.checkins.HireImport
 import com.professionalgoat.checkins.Hire
 import com.professionalgoat.checkins.Item
+import com.professionalgoat.checkins.PortalUpdate
 import com.professionalgoat.checkins.Sender
 import com.professionalgoat.checkins.Tally
 import com.professionalgoat.data.CalendarEvent
@@ -118,6 +119,8 @@ data class HomeState(
     val cases: List<Case> = emptyList(),
     /** Notes about cases sent from the paste page and not yet filed. */
     val caseNotes: Int = 0,
+    /** An update to the site's plugin, held there until approved here. */
+    val portalUpdate: PortalUpdate? = null,
     val zone: ZoneId = ZoneId.systemDefault(),
 )
 
@@ -135,6 +138,7 @@ class HomeActions(
     val completeTask: (Task) -> Unit = {},
     val receive: (Item) -> Unit = {},
     val dismissBrief: (Brief) -> Unit = {},
+    val reviewPortalUpdate: () -> Unit = {},
 )
 
 /**
@@ -222,12 +226,15 @@ fun HomeScreen(
     var received by remember { mutableIntStateOf(0) }
     var cases by remember { mutableStateOf(listOf<Case>()) }
     var caseNotes by remember { mutableIntStateOf(0) }
+    var portalUpdate by remember { mutableStateOf(PortalUpdate.parse(settings.dropUpdate)) }
+    var showPortalUpdate by remember { mutableStateOf(false) }
     LaunchedEffect(resumeTick) {
         cases = withContext(Dispatchers.IO) { try { CaseRepository(context).load() } catch (_: Exception) { emptyList() } }
         while (true) {
             received = withContext(Dispatchers.IO) {
                 DropInbox.collect(settings)
                 caseNotes = settings.casePending.lines().count { it.isNotBlank() }
+                portalUpdate = PortalUpdate.parse(settings.dropUpdate)
                 settings.dropPending.takeIf { it.isNotBlank() }?.let { HireImport.parse(it, today, settings.hireHeader).hires.size } ?: 0
             }
             if (!settings.dropPaired) break
@@ -242,7 +249,7 @@ fun HomeScreen(
     }
 
     HomeContent(
-        state = HomeState(now, hasCalendar, events, tasks, people, hires, briefs, deskState, aiDigest ?: localDigest, version, received, cases, caseNotes),
+        state = HomeState(now, hasCalendar, events, tasks, people, hires, briefs, deskState, aiDigest ?: localDigest, version, received, cases, caseNotes, portalUpdate),
         actions = HomeActions(
             openCheckIns = { context.startActivity(Intent(context, CheckInsActivity::class.java)) },
             addHires = { context.startActivity(Intent(context, CheckInsActivity::class.java).putExtra(CheckInsActivity.EXTRA_ADD, true)) },
@@ -266,6 +273,7 @@ fun HomeScreen(
             },
             clockFace = onClockFace,
             settings = { showSettings = true },
+            reviewPortalUpdate = { showPortalUpdate = true },
             grantCalendar = onGrantCalendar,
             completeTask = { t -> tasksRepo.setDone(t.id, true); tasks = tasksRepo.open() },
             receive = { item -> hiresRepo.setDone(item.hire.id, item.milestone, today); hires = hiresRepo.load() },
@@ -277,6 +285,12 @@ fun HomeScreen(
         ),
     )
 
+    portalUpdate?.takeIf { showPortalUpdate }?.let { update ->
+        PortalUpdateDialog(settings = settings, update = update, onDone = { decided ->
+            showPortalUpdate = false
+            if (decided) { settings.dropUpdate = ""; portalUpdate = null }
+        })
+    }
     if (showSettings) {
         SettingsDialog(settings = settings, onDismiss = { showSettings = false }, onDeskChanged = onDeskChanged)
     }
@@ -411,6 +425,24 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
                         }
                     }
                 }
+            }
+        }
+
+        // An update to the site's plugin waits there until it is approved here.
+        state.portalUpdate?.let { update ->
+            item {
+                Text(
+                    text = "Portal update ${update.version} is waiting for your approval · Review",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF05240F),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.tertiary)
+                        .clickable(onClick = actions.reviewPortalUpdate)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
             }
         }
 

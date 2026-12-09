@@ -124,7 +124,7 @@ hashes, and ciphertext that expires. No key, no plaintext, no content in logs.
 
 ## Install
 
-1. Zip the `goat-drop` folder (or use the `goat-drop.zip` you were given).
+1. Run `wordpress/build-zip.sh goat-drop.zip` (or use the `goat-drop.zip` you were given).
 2. wp-admin → Plugins → Add New → Upload Plugin → choose the zip → Activate.
 3. Settings → Goat Drop shows the setup code.
 4. In the app: Check-ins → Add → *Set up paste from computer*; enter the site's
@@ -257,18 +257,63 @@ anything.
   per department laid out like the phone's trackers. The Roster tab is the
   record; every other tab is rebuilt from it on each save. A date typed under
   a check-in on the Roster tab in Excel counts as received that day.
-- **Drafts for Outlook.** *Draft email* on a department (or *Draft every
-  department*) puts a `.eml` file in Downloads. Opened in classic desktop
-  Outlook it is an unsent message from your own account: addressed to whoever
-  the department goes to (typed once on its heading, kept in the workbook),
-  with the subject, the nudge, heads-up or thank-you that fits where the team
-  stands, and that department's own tracker attached as a one-tab workbook. No
-  other department is in the attachment. *Draft leadership report* does the
-  same with the report attached; *Print report* lays it out for paper or PDF.
+- **A manager with several departments.** Open *Who gets which department*
+  and paste a list once: rows of manager, email, department (copied from
+  Excel, a blank manager cell meaning "same as the row above"), or lines like
+  `Manager <email>: DEPT ONE; DEPT TWO`. Departments are matched without
+  regard to capitals, spacing or `&` against "and" spacing; any that are not
+  on the roster are listed back, so a typo shows, and are remembered for when
+  they turn up. Departments that go to the same person are shown together
+  under that person. It is kept in the workbook's Setup tab. Typing a name and
+  email on a single heading still works.
+- **Drafts for Outlook.** *Draft email* on a manager (or *Draft every
+  manager*) puts a `.eml` file in Downloads. Opened in classic desktop Outlook
+  it is an unsent message from your own account: addressed to that manager,
+  with the subject, the nudge, heads-up or thank-you that fits where their
+  people stand (each line naming the department when they have more than
+  one), and one workbook attached with a tab per department of theirs. No one
+  else's department is in the attachment. A department nobody has been
+  assigned gets its own draft. *Draft leadership report* does the same with
+  the report attached, which now has a *By manager* table; *Print report*
+  lays it out for paper or PDF.
 - *As of* at the top sets the day everything is counted from (today unless
   changed).
 
 The file is `checkins.html`.
+
+## Updates, approved on the phone
+
+After 1.9.0 is installed by zip once, later versions arrive like this:
+
+1. A change to the plugin lands in this repository and a workflow publishes a
+   release `goat-drop-v<version>` with `goat-drop.zip`
+   (`.github/workflows/goat-drop-release.yml`; `build-zip.sh` builds the same
+   file from the same source every time).
+2. The site looks for a newer release every six hours, and when the phone
+   asks. It downloads the zip and **holds it without installing it**, noting
+   its version and SHA-256 fingerprint.
+3. The app shows "Portal update … is waiting for your approval" on its home
+   screen: the version, when it was published and the fingerprint, with
+   *Approve*, *Dismiss update* and *Later*. The fingerprint can be compared
+   with the one in the release's notes.
+4. *Approve* is a request only a paired phone can make (it proves itself with
+   the same secret that lets it collect what is sent), naming that version and
+   fingerprint.
+5. Only then does wp-admin → Plugins show the update. *Update now* installs
+   the held file after checking its fingerprint again.
+
+Nothing installs without both the phone's approval and your click in
+WordPress. An approval is for one exact file and lapses after 24 hours. The
+site only ever looks at this repository's `goat-drop-v*` releases and only
+downloads from its release assets; a zip whose files are not all under
+`goat-drop/`, or whose Version is not the release's, is not held at all.
+*Dismiss update* throws the held file away and that version is not offered
+again. Settings → Goat Drop shows what is waiting or approved. The pairing,
+the page's address and the settings survive an update.
+
+Someone who has taken over the GitHub account can publish a release but
+cannot get it installed. What this does not guard against is someone who
+already controls the WordPress site, or the phone.
 
 ## Limits
 
@@ -295,6 +340,15 @@ that no request was made.
 check-in tracker: it pastes a payroll export, saves the workbook, opens it
 again (also after another program has re-saved it), and checks the Outlook
 drafts and that no request was made.
+
+`goat-drop-test/e2e-update.js <wp dir> <phone.txt> <plugin dir>` is the
+updater: with stand-in releases served on 127.0.0.1:8089 (the test site is
+pointed there by defining `GOAT_DROP_RELEASES_URL` and
+`GOAT_DROP_DOWNLOAD_BASE`) it checks that nothing is offered before the phone
+approves, that a wrong fingerprint, an unpaired caller and a stale approval
+are refused, and that a swapped file fails at install.
+`goat-drop-test/stand-in-release.js` serves one such release for the app's
+`DropLiveTest` to approve (`GOAT_DROP_EXPECT_UPDATE=<version>`).
 
 ```bash
 # a throwaway WordPress on SQLite, served at 127.0.0.1:8088, with this folder's

@@ -129,6 +129,11 @@ class Settings(context: Context) {
         get() = prefs.getString(KEY_DROP_PENDING, "") ?: ""
         set(value) = prefs.edit().putString(KEY_DROP_PENDING, value).apply()
 
+    /** An update to the plugin that the site is holding for this phone's approval, as [com.professionalgoat.checkins.PortalUpdate.store] writes it. */
+    var dropUpdate: String
+        get() = prefs.getString(KEY_DROP_UPDATE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_DROP_UPDATE, value).apply()
+
     /**
      * Notes about cases sent from the paste page and not yet filed, one to a
      * line. Sealed with the phone's key like everything else about cases.
@@ -224,6 +229,7 @@ class Settings(context: Context) {
         private const val KEY_DROP_KEY = "drop_key"
         private const val KEY_DROP_TAKE = "drop_take"
         private const val KEY_DROP_PENDING = "drop_pending"
+        private const val KEY_DROP_UPDATE = "drop_update"
         private const val KEY_CASE_PENDING = "case_pending"
         private const val KEY_BACKUP_KEY = "backup_key"
         private const val KEY_BACKUP_SALT = "backup_salt"

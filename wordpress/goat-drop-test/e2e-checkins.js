@@ -43,6 +43,7 @@ const LIST = [
   'Nguyen\tTom\tPharmacy\t5/18/2026\t\t',
   'Wells\tJordan\tPharmacy\t10/26/2026\t\t11/18/2026',
   'De La Cruz\tMaria\tEmergency\t1/5/2024\t11/23/2026\t',
+  'Park\tKim\tStep-Down 1 & 2\t10/5/2026\t\t',
 ].join('\n');
 
 (async () => {
@@ -71,28 +72,34 @@ const LIST = [
   await page.fill('#me', 'Alex Rivera'); await page.fill('#org', 'Mercy General Hospital');
   await page.fill('#t', LIST); await page.click('#merge');
   const names = () => page.$$eval('#roster tbody th', l => l.map(x => x.firstChild.textContent));
-  ok('five people, grouped by department', (await names()).length === 5 && (await page.$$eval('.team h2', l => l.map(x => x.textContent))).join() === 'Emergency,ICU,Pharmacy', await names());
+  ok('six people, grouped by department', (await names()).length === 6 && (await page.$$eval('.team h2', l => l.map(x => x.textContent))).join() === 'Emergency,ICU,Pharmacy,Step-Down 1 & 2', await names());
   ok('payroll names are put the right way round', (await names()).includes('Maria De La Cruz') && (await names()).includes('Dana Okafor'), await names());
-  ok('what is past due and due soon is counted', (await page.locator('.box.over').count()) === 6 && (await page.locator('.box.soon').count()) === 1, [await page.locator('.box.over').count(), await page.locator('.box.soon').count()]);
+  ok('what is past due and due soon is counted', (await page.locator('.box.over').count()) === 7 && (await page.locator('.box.soon').count()) === 2, [await page.locator('.box.over').count(), await page.locator('.box.soon').count()]);
   ok('a rehire is marked and counts from the new date', (await page.locator('tr:has-text("Maria De La Cruz") .tag').textContent()) === 'Rehire' && (await page.locator('tr:has-text("Maria De La Cruz") td').first().textContent()) === 'Nov 23, 2026');
   ok('someone who has left owes nothing', (await page.locator('tr:has-text("Jordan Wells") .box.closed').count()) === 6);
   await page.fill('#t', LIST.replace('11/9/2026\t\t', '11/9/2026\t\t12/1/2026')); await page.click('#merge');
-  ok('the same list again adds nobody, and picks up a termination', (await names()).length === 5 && (await page.locator('tr:has-text("Priya Shah") .tag.gone').count()) === 1, await page.textContent('#said'));
+  ok('the same list again adds nobody, and picks up a termination', (await names()).length === 6 && (await page.locator('tr:has-text("Priya Shah") .tag.gone').count()) === 1, await page.textContent('#said'));
   await page.locator('tr:has-text("Priya Shah") .mini').first().click({ force: true });
   ok('a termination can be undone by hand', (await page.locator('tr:has-text("Priya Shah") .tag.gone').count()) === 0);
 
   // --- a form comes in
   await page.locator('tr:has-text("Dana Okafor") .box').first().click();
-  ok('a click marks it received today', (await page.locator('tr:has-text("Dana Okafor") .box').first().getAttribute('class')).includes('done') && (await page.locator('.box.over').count()) === 5);
-  await page.locator('.team:has(h2:text-is("ICU")) input[type=text]').fill('Sam Lee');
-  await page.locator('.team:has(h2:text-is("ICU")) input[type=email]').fill('sam.lee@example.org');
+  ok('a click marks it received today', (await page.locator('tr:has-text("Dana Okafor") .box').first().getAttribute('class')).includes('done') && (await page.locator('.box.over').count()) === 6);
+
+  // --- one manager, several departments
+  await page.click('#assign summary');
+  await page.fill('#w', 'Manager\tEmail\tDepartment\nLee, Sam\tsam.lee@example.org\tICU\n\t\tstep-down 1& 2\n\t\tNICU');
+  await page.click('#set');
+  const heads = () => page.$$eval('.team', l => l.map(t => t.querySelector('h2').textContent + ': ' + Array.from(t.querySelectorAll('h3')).map(x => x.textContent).join('+')));
+  ok('a pasted list gives one manager several departments', (await heads()).join(' | ') === 'Sam Lee: ICU+Step-Down 1 & 2 | Emergency:  | Pharmacy: ', await heads());
+  ok('a department that is not on the roster is said, and who has nobody', /Not on the roster[^\n]*NICU/.test(await page.textContent('#said')) && /Still with nobody: Emergency, Pharmacy/.test(await page.textContent('#said')), await page.textContent('#said'));
   await page.screenshot({ path: out + '/checkins.png' });
 
   // --- the workbook is the memory
   let [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
   const saved = out + '/' + dl.suggestedFilename(); await dl.saveAs(saved);
   const book = unzip(fs.readFileSync(saved)), wb = book['xl/workbook.xml'];
-  ok('the workbook has a summary, the record, and a tab per department', ['Summary', 'Roster', 'Setup', 'Emergency', 'ICU', 'Pharmacy'].every(n => wb.includes(`name="${n}"`)), wb);
+  ok('the workbook has a summary, the record, and a tab per department', ['Summary', 'Roster', 'Setup', 'Emergency', 'ICU', 'Pharmacy', 'Step-Down 1 &amp; 2'].every(n => wb.includes(`name="${n}"`)), wb);
   ok('nothing was asked of the network to make it', wire.length === 0, wire);
 
   const again = await ctx.newPage(); again.on('pageerror', e => errors.push(String(e))); again.on('dialog', d => d.accept());
@@ -100,7 +107,7 @@ const LIST = [
   await again.setInputFiles('#file', saved); await again.waitForSelector('.team');
   const snap = (p) => p.$$eval('#roster tbody tr', l => l.map(x => x.textContent).join('|'));
   ok('opened again, the roster is exactly as it was left', (await snap(again)) === (await snap(page)), [await snap(again), await snap(page)]);
-  ok('with who it goes to and who you are', (await again.inputValue('.team:has(h2:text-is("ICU")) input[type=email]')) === 'sam.lee@example.org' && (await again.inputValue('#me')) === 'Alex Rivera' && (await again.inputValue('#org')) === 'Mercy General Hospital');
+  ok('with who it goes to and who you are', (await again.inputValue('.team:has(h3:text-is("ICU")) input[type=email]')) === 'sam.lee@example.org' && (await again.$$eval('.team:has(h3:text-is("ICU")) h3', l => l.length)) === 2 && (await again.inputValue('#me')) === 'Alex Rivera' && (await again.inputValue('#org')) === 'Mercy General Hospital');
 
   // --- as Excel would hand it back: re-saved by another program, with a date typed into the record
   let resaved = null;
@@ -116,28 +123,28 @@ wb.save(sys.argv[2])`, saved, resaved]);
   } catch (e) { resaved = null; console.log('  skip  (no python3 with openpyxl to re-save the workbook)'); }
   if (resaved) {
     await again.setInputFiles('#file', resaved); await again.waitForFunction(() => /resaved/.test(document.getElementById('fname').textContent));
-    ok('a workbook re-saved by another program opens the same', (await again.$$eval('#roster tbody th', l => l.length)) === 5 && (await again.locator('tr:has-text("Dana Okafor") .box.done').count()) === 1);
+    ok('a workbook re-saved by another program opens the same', (await again.$$eval('#roster tbody th', l => l.length)) === 6 && (await again.locator('tr:has-text("Dana Okafor") .box.done').count()) === 1);
     ok('a date typed under a check-in in the Roster tab counts as received', (await again.locator('tr:has-text("Tom Nguyen") .box.done').count()) === 1 && (await again.locator('tr:has-text("Tom Nguyen") .box.done').textContent()).includes('Jul 20'));
   }
 
   // --- drafts for Outlook
-  [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.team:has(h2:text-is("ICU")) .draft').click()]);
+  [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.team:has(h3:text-is("ICU")) .draft').click()]);
   const icuPath = out + '/' + dl.suggestedFilename(); await dl.saveAs(icuPath);
   const icu = mail(fs.readFileSync(icuPath));
-  ok('a department draft is an unsent message to its manager', dl.suggestedFilename() === 'Check-ins - ICU.eml' && /^X-Unsent: 1\r\n/.test(icu.head) && icu.head.includes('To: "Sam Lee" <sam.lee@example.org>'), icu.head);
-  ok('with the subject and words that fit where the team stands', /Subject: Upcoming: 1 new hire check-in due soon/.test(icu.head) && icu.text.startsWith('Hi Sam,') && icu.text.includes('Priya Shah: 30-day check-in, due Dec 9') && icu.text.includes('Alex Rivera\r\nMercy General Hospital'), [icu.head, icu.text]);
+  ok('a manager gets one unsent message for all their departments', dl.suggestedFilename() === 'Check-ins - Sam Lee.eml' && /^X-Unsent: 1\r\n/.test(icu.head) && icu.head.includes('To: "Sam Lee" <sam.lee@example.org>'), icu.head);
+  ok('with the subject and words that fit where the team stands', /Subject: Action needed: 1 new hire check-in past due/.test(icu.head) && icu.text.startsWith('Hi Sam,') && icu.text.includes('Kim Park (Step-Down 1 & 2): 30-day check-in, was due Nov 4') && icu.text.includes('Priya Shah (ICU): 30-day check-in, due Dec 9') && icu.text.includes('Alex Rivera\r\nMercy General Hospital'), [icu.head, icu.text]);
   const att = unzip(icu.file), attAll = Object.values(att).join('\n');
-  ok('the attachment is that department alone', icu.name === 'New hire check-ins - ICU.xlsx' && (att['xl/workbook.xml'].match(/<sheet /g) || []).length === 1 && attAll.includes('Dana Okafor') && !attAll.includes('Tom Nguyen') && !attAll.includes('Maria De La Cruz') && !attAll.includes('sam.lee@'), icu.name);
+  ok('the attachment is their departments alone, a tab each', icu.name === 'New hire check-ins - Sam Lee.xlsx' && (att['xl/workbook.xml'].match(/<sheet /g) || []).length === 2 && attAll.includes('Dana Okafor') && attAll.includes('Kim Park') && !attAll.includes('Tom Nguyen') && !attAll.includes('Maria De La Cruz') && !attAll.includes('sam.lee@'), icu.name);
   const got = []; const seen = (d) => got.push(d); page.on('download', seen);
   await page.click('#all'); await page.waitForTimeout(2200); page.off('download', seen);
-  ok('every department can be drafted at once', got.map(d => d.suggestedFilename()).sort().join() === 'Check-ins - Emergency.eml,Check-ins - ICU.eml,Check-ins - Pharmacy.eml', got.map(d => d.suggestedFilename()));
+  ok('every manager can be drafted at once', got.map(d => d.suggestedFilename()).sort().join() === 'Check-ins - Emergency.eml,Check-ins - Pharmacy.eml,Check-ins - Sam Lee.eml', got.map(d => d.suggestedFilename()));
   const pharmPath = out + '/pharm.eml'; await got.find(d => /Pharmacy/.test(d.suggestedFilename())).saveAs(pharmPath);
   const pharm = mail(fs.readFileSync(pharmPath));
   ok('a team behind gets the nudge, with no address when none is known', /Subject: Action needed: 5 new hire check-ins past due/.test(pharm.head) && !/\r\nTo:/.test(pharm.head) && pharm.text.includes('Tom Nguyen: 30-day check-in, was due Jun 17 (168 days ago)') && pharm.text.includes('Jordan Wells: terminated Nov 18'), [pharm.head, pharm.text]);
   [dl] = await Promise.all([page.waitForEvent('download'), page.click('#lead')]);
   const leadPath = out + '/' + dl.suggestedFilename(); await dl.saveAs(leadPath);
   const lead = mail(fs.readFileSync(leadPath)), leadAll = Object.values(unzip(lead.file)).join('\n');
-  ok('the leadership draft carries the report', /Subject: New hire check-in report: Dec 2, 2026/.test(lead.head) && lead.text.includes('items due to date have been received; 5 items are past due. Pharmacy has the most outstanding (5).') && leadAll.includes('By department') && leadAll.includes('Tom Nguyen'), lead.text);
+  ok('the leadership draft carries the report', /Subject: New hire check-in report: Dec 2, 2026/.test(lead.head) && lead.text.includes('items due to date have been received; 6 items are past due. Pharmacy has the most outstanding (5).') && leadAll.includes('By department') && leadAll.includes('By manager') && leadAll.includes('Tom Nguyen'), lead.text);
   await page.evaluate(() => { window.print = () => { window.__printed = document.getElementById('report').innerHTML; }; });
   await page.click('#print');
   const printed = await page.evaluate(() => window.__printed);
@@ -146,9 +153,9 @@ wb.save(sys.argv[2])`, saved, resaved]);
   // --- the phone's own workbook, to move over from it
   if (phoneBook) {
     await again.setInputFiles('#file', phoneBook); await again.waitForFunction((n) => document.getElementById('fname').textContent.indexOf(n) === 0, phoneBook.split('/').pop());
-    const depts = await again.$$eval('.team h2', l => l.map(x => x.textContent));
+    const depts = await again.$$eval('.team h3', l => l.map(x => x.textContent));
     ok('a tracker workbook the phone wrote opens too', depts.includes('ICU') && depts.includes('Pharmacy') && (await again.locator('.box.done').count()) > 5 && (await again.locator('.tag.gone').count()) > 0, depts);
-    ok('with who each department goes to', (await again.inputValue('.team:has(h2:text-is("ICU")) input[type=email]')) === 'sam.lee@mercygeneral.org' && (await again.inputValue('#me')) === 'Alex Rivera');
+    ok('with who each department goes to', (await again.inputValue('.team:has(h3:text-is("ICU")) input[type=email]')) === 'sam.lee@mercygeneral.org' && (await again.inputValue('#me')) === 'Alex Rivera');
   }
   await again.setInputFiles('#file', { name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a workbook at all, not at all, no') });
   await again.waitForFunction(() => document.getElementById('said').className === 'bad');
