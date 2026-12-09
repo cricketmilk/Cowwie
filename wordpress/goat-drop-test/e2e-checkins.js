@@ -68,6 +68,10 @@ const LIST = [
   const csp = res.headers()['content-security-policy'] || '';
   ok('the page is forbidden to connect to anything', /connect-src 'none'/.test(csp) && /default-src 'none'/.test(csp), csp);
   ok('and is not to be stored or indexed', /no-store/.test(res.headers()['cache-control']) && /noindex/.test(res.headers()['x-robots-tag']));
+  const version = /^ \* Version: (.+)$/m.exec(fs.readFileSync(__dirname + '/../goat-drop/goat-drop.php', 'utf8'))[1];
+  ok('the page says which version it is', (await page.textContent('#ver')) === 'check-ins · ' + version, await page.textContent('#ver'));
+  await page.fill('#t', 'Name - Last\tName - First\tDepartment Desc\tHire Date\tNew Hire Date\tTermination Date\nOkafor\tDana\tICU\t10/19/2026\t\t'); await page.click('#merge');
+  ok('the older list, with its department column, is named for what it is and adds nobody', /older list, with a department column/.test(await page.textContent('#said')) && (await page.$$eval('.team', l => l.length)) === 0, await page.textContent('#said'));
   wire.length = 0;
 
   // --- a list goes in
