@@ -240,7 +240,7 @@ file the page ever writes.
   **name** (last, first), **hire date**, **adjusted hire date**,
   **supervisor** (last, first). A header row is passed over. The adjusted
   date counts only when it differs from the hire date: then everything is
-  counted from it and the person is marked *Rehire*. Typed with commas works
+  counted from it and the person is a rehire (their name shows in blue). Typed with commas works
   too (`Okafor, Dana, 10/19/2026, , Lee, Sam`): the dates are found first,
   what is before them is the name and what is after is the supervisor. Rows
   that cannot be read are listed back.
@@ -263,6 +263,25 @@ file the page ever writes.
   of supervisor and address from Excel, or `Lee, Sam <sam.lee@example.org>`.
   Names that are nobody's supervisor on the roster are listed back, so a typo
   shows. Addresses are kept in the workbook's Setup tab.
+- **The 90-day evaluation.** Each supervisor can have a *job descriptions
+  link* (their department's folder on the shared drive): the field beside
+  their address, or a third column in the *Supervisor emails* paste. Only
+  `http://` and `https://` links are taken. Their tab, the 90-day form in
+  their file and *Copy message* (whenever a 90-day is past due or coming due)
+  then say: use the employee's job description as the evaluation form, with
+  the link to click. Without a link the instruction stands alone.
+- **Their own file, on request.** *Save their file* beside the Copy buttons
+  saves `Check-ins - <supervisor>.xlsx`: that supervisor's tab and the forms,
+  nobody else's people. Nothing is saved unless the button is clicked; the
+  workbook stays the one record.
+- **The forms.** The workbook carries a printable tab per check-in form
+  (30-day, 60-day, 90-day, 6-month, 1-year). Their wording is not in the
+  plugin: it lives in the workbook's **Form text** tab, one row per line
+  (Form, Line, Text; Line is one of title, note, heading, text, bullet, field,
+  question, box, signature). Drop a workbook holding just a Form text tab on
+  the page once and the forms travel in the workbook from then on; edit the
+  wording in that tab in Excel and the form tabs follow on the next save.
+  Until then the workbook is written without form tabs and the page says so.
 - **Emails, by copy and paste.** Each supervisor has *Copy address*, *Copy
   subject* and *Copy message*. Start a message in Outlook and paste each in.
   The message pastes as a formatted table (who, which check-in, when it was
@@ -272,11 +291,13 @@ file the page ever writes.
   same for the whole picture (by supervisor, by milestone, past due, coming
   due); *Print report* lays it out for paper or PDF.
 - **The workbook.** A Summary tab, a **Roster** tab (name, hire date,
-  adjusted hire date, supervisor, rehire, left, then a date under each
-  check-in received), a Setup tab, then a tab per supervisor. The Roster tab
+  adjusted hire date, supervisor, left, then a date under each
+  check-in received), a Setup tab, a tab per supervisor, then the form tabs
+  and Form text. The supervisor tabs have no status column: a rehire's name
+  is blue, someone who has left is grey, and the key says so. The Roster tab
   is the record; every other tab is rebuilt from it on each save. A date typed
   under a check-in on the Roster tab in Excel counts as received that day.
-  Workbooks saved by 1.8 and 1.9 still open: whoever a department went to
+  Workbooks saved by 1.8 to 1.10 still open: whoever a department went to
   becomes the supervisor.
 - *As of* at the top sets the day everything is counted from (today unless
   changed).
@@ -284,7 +305,7 @@ file the page ever writes.
 The file is `checkins.html`.
 
 The check-ins, label and names pages show the plugin's version faintly at the top right (`check-ins ·
-1.10.1`), so it is never a guess which version is on screen after an update.
+1.11.0`), so it is never a guess which version is on screen after an update.
 If it shows an older number than Settings → Goat Drop does, reload with
 Ctrl+F5.
 
@@ -350,8 +371,9 @@ that no request was made.
 `goat-drop-test/e2e-checkins.js <door> <dir> [a workbook saved by 1.8 or 1.9]`
 is the check-in tracker: it pastes rows, saves the workbook, opens it again
 (also after another program has re-saved it), reads the clipboard after each
-Copy button, and checks that the workbook is the only file handed over and
-that no request was made.
+Copy button, drops in a forms file (made-up wording), saves one supervisor's
+file, and checks the form tabs, the job descriptions link, that nothing is
+handed over unless asked for and that no request was made.
 `goat-drop-test/e2e-update.js <wp dir> <phone.txt> <plugin dir>` is the
 updater: with stand-in releases served on 127.0.0.1:8089 (the test site is
 pointed there by defining `GOAT_DROP_RELEASES_URL` and
