@@ -30,11 +30,11 @@ function decrypt(key, channel, iv, ct) { const c = Buffer.from(ct, 'base64url');
   // --- the page
   let res = await fetch(`${SITE}/?goat-drop=${slug}`);
   const html = await res.text();
-  ok('the page is served at the secret address', res.status === 200 && html.includes('id="swirl"'));
+  ok('the page is served at the secret address', res.status === 200 && html.includes('id="world"'));
   ok('with no-store, noindex and a strict CSP', /no-store/.test(res.headers.get('cache-control')) && /noindex/.test(res.headers.get('x-robots-tag')) && /default-src 'none'/.test(res.headers.get('content-security-policy')), Object.fromEntries(res.headers));
   ok('the page loads nothing from anywhere else', !/(src|href)=["']https?:/.test(html));
   res = await fetch(`${SITE}/?goat-drop=${slug.slice(0, -1)}x`);
-  ok('a wrong slug gets the ordinary site, not the page', !(await res.text()).includes('id="swirl"'));
+  ok('a wrong slug gets the ordinary site, not the page', !(await res.text()).includes('id="world"'));
   for (const u of ['/wp-sitemap.xml', '/wp-sitemap-posts-page-1.xml', '/robots.txt', '/']) {
     const t = await (await fetch(SITE + u)).text();
     ok(`the slug is not in ${u}`, !t.includes(slug));
@@ -51,6 +51,10 @@ function decrypt(key, channel, iv, ct) { const c = Buffer.from(ct, 'base64url');
   await page.waitForFunction(() => document.body.dataset.state === 'open', null, { timeout: 8000 }).catch(() => {});
   ok('the link opens the void without asking for anything', (await state()) === 'open', await state());
   ok('the page shows no words at all', (await page.evaluate(() => document.body.innerText.trim())) === '');
+  ok('with the key in hand the two sealed relics open', (await page.locator('.relic.sealed').count()) === 0);
+  await page.click('#tome', { force: true });
+  await page.waitForFunction(() => document.body.dataset.view === 'rite', null, { timeout: 8000 }).catch(() => {});
+  ok('the grimoire opens on the place to paste', (await page.evaluate(() => document.body.dataset.view + ' ' + document.body.dataset.mode)) === 'rite list');
   ok('the send star starts disabled', await page.isDisabled('#send'));
   await page.evaluate(t => navigator.clipboard.writeText(t), sheet);
   await page.focus('#t'); await page.keyboard.press('Control+V');
@@ -67,7 +71,7 @@ function decrypt(key, channel, iv, ct) { const c = Buffer.from(ct, 'base64url');
 
   // --- a page with no key shows nothing
   const bare = await ctx.newPage(); await bare.goto(`${SITE}/?goat-drop=${slug}`);
-  ok('without the key the page stays shut: only the passphrase line', (await bare.evaluate(() => document.body.dataset.state)) === 'locked' && (await bare.evaluate(() => getComputedStyle(document.getElementById('t')).pointerEvents)) === 'none');
+  ok('without the key the page stays shut: only the passphrase line', (await bare.evaluate(() => document.body.dataset.state)) === 'locked' && (await bare.evaluate(() => getComputedStyle(document.getElementById('t')).pointerEvents)) === 'none' && (await bare.locator('.relic.sealed').count()) === 3);
 
   // --- what the site is holding
   const stored = execSync(`php -r 'define("WP_USE_THEMES",false); require "${process.argv[2]}/wordpress/wp-load.php"; echo json_encode(get_transient("goat_drop_q_${channel}"));'`).toString();

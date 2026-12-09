@@ -36,9 +36,9 @@ const bare = '10482\tALVAREZ\tROSA\t12/7/2026\n10483\tCHEN\tWEI\t12/7/2026';
   ok('and never cached', /no-store/.test(res.headers.get('cache-control') || ''));
 
   await page.goto(`${SITE}/?d=${door}`);
-  await page.click('#labels');
+  await page.click('#seal', { force: true });
   await page.waitForSelector('#make');
-  ok('the portal leads to it', page.url().endsWith('&labels'));
+  ok('the seal relic leads to it, on the label sheet', page.url().endsWith('&labels#5216') && (await page.evaluate(() => document.body.dataset.mode)) === '5216');
   wire.length = 0;
 
   await page.evaluate(t => navigator.clipboard.writeText(t), full);
@@ -80,7 +80,42 @@ const bare = '10482\tALVAREZ\tROSA\t12/7/2026\n10483\tCHEN\tWEI\t12/7/2026';
   ok('a reload brings back the nudge and none of the paste', (await page.inputValue('#dy')) === '0.05' && (await page.inputValue('#t')) === '');
   await page.evaluate(() => localStorage.clear());
 
+  // ---- the nameplate sheet (Avery 5871)
+  const plates = ['NAME\tPOSITION\tDEPARTMENT', 'Rosa Alvarez\tRegistered Nurse\tIntensive Care Unit', 'Wei Chen\tPharmacist\tPharmacy',
+    'Alexandria Catherine Vanderbilt-Montgomery\tSenior Clinical Documentation Improvement Specialist\tHealth Information Management',
+    'Jo Smith\tEVS Tech\tEVS', 'Dana Okafor\tCharge Nurse\tEmergency', 'Sam Lee\tManager\tICU', 'Luis Ortega\tDirector\tPharmacy', 'An Nguyen\tCNA\tMed Surg',
+    'Tom Bell\tCook\tDietary', 'Grace Liu\tTherapist\tRehab', 'Priya Shah\tCoder\tHIM'].join('\n');
+  wire.length = 0;
+  await page.click('#m5871');
+  ok('switching sheets empties the box', (await page.inputValue('#t')) === '' && (await page.evaluate(() => document.body.dataset.mode)) === '5871');
+  await page.fill('#t', plates);
+  ok('eleven nameplates on two letter sheets of ten', (await page.textContent('#count')) === '11' && (await page.locator('.sheet.cards').count()) === 2 && (await page.locator('.card').count()) === 20);
+  const fits = await page.evaluate(() => [...document.querySelectorAll('.card > div')].every(d => d.scrollWidth <= d.parentElement.clientWidth - 8));
+  ok('every line fits its card with room to spare, however long', fits);
+  const sizes = await page.evaluate(() => [...document.querySelectorAll('.card')].slice(0, 3).map(c => parseFloat(c.querySelector('.n').style.fontSize)));
+  ok('a short name is set large and a long one is brought down', sizes[0] > sizes[2] * 1.5 && sizes[0] === sizes[1], sizes);
+  const stars = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1700; c.height = 2200; return window.__labels.scatter(c.getContext('2d'), 1700, 2200); });
+  const apart = stars.every((a, i) => stars.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r));
+  ok('the stars are many and no two touch', stars.length > 90 && apart, stars.length);
+  await page.screenshot({ path: out + '/nameplates-page.png' });
+  [dl] = await Promise.all([page.waitForEvent('download'), page.click('#make')]);
+  await dl.saveAs(out + '/nameplates.docx');
+  ok('the nameplate file downloads', dl.suggestedFilename() === 'nameplates.docx' && fs.statSync(out + '/nameplates.docx').size > 20000);
+  await page.uncheck('#starry');
+  [dl] = await Promise.all([page.waitForEvent('download'), page.click('#make')]);
+  await dl.saveAs(out + '/nameplates-plain.docx');
+  ok('without stars it is text alone', fs.statSync(out + '/nameplates-plain.docx').size < fs.statSync(out + '/nameplates.docx').size / 3 && (await page.locator('.sheet.cards canvas').count()) === 0);
+  await page.waitForTimeout(300);
+  ok('and still nothing left the page', wire.filter(w => !w.startsWith('GET blob:')).length === 0, wire);
+  await page.reload();
+  ok('the sheet last used comes back, empty', (await page.evaluate(() => document.body.dataset.mode)) === '5871' && (await page.inputValue('#t')) === '');
+  await page.evaluate(() => localStorage.clear());
+
   ok('no page errors', errors.length === 0, errors);
+  await page.goto(`${SITE}/?d=${door}`);
+  await page.click('#hand', { force: true });
+  await page.waitForSelector('#make');
+  ok('the hand relic leads to the nameplates', page.url().endsWith('&labels#5871') && (await page.evaluate(() => document.body.dataset.mode)) === '5871');
   await browser.close();
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails ? 1 : 0);

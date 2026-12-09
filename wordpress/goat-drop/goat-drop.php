@@ -2,7 +2,8 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.4.0
+ * Version: 1.9.0
+ * Update URI: https://github.com/cricketmilk/Cowwie
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
  *
@@ -22,6 +23,10 @@
  * the browser (PBKDF2-SHA256), so the same pairing answers to both.
  *
  * Nothing readable is ever stored: no key, no plaintext, no content in logs.
+ *
+ * Updates (see the last section): a new release of this plugin is fetched from
+ * its own repository and held. It can be installed only after a paired phone
+ * has approved that exact file, by its SHA-256.
  */
 
 if (!defined('ABSPATH')) {
@@ -33,6 +38,16 @@ const GOAT_DROP_TTL = 900;            // seconds a ciphertext may wait
 const GOAT_DROP_MAX_BYTES = 300000;   // one drop, base64 included
 const GOAT_DROP_MAX_WAITING = 5;      // drops waiting on one channel
 const GOAT_DROP_MAX_CHANNELS = 5;     // paired phones
+const GOAT_DROP_APPROVAL_TTL = 86400; // seconds a phone's approval of an update stands
+const GOAT_DROP_MAX_ZIP = 8000000;    // an update larger than this is not one of ours
+// Where releases are listed, and what every download address must begin with. wp-config.php may point
+// these elsewhere (a test site does); nothing a visitor or a release can say changes them.
+if (!defined('GOAT_DROP_RELEASES_URL')) {
+    define('GOAT_DROP_RELEASES_URL', 'https://api.github.com/repos/cricketmilk/Cowwie/releases?per_page=30');
+}
+if (!defined('GOAT_DROP_DOWNLOAD_BASE')) {
+    define('GOAT_DROP_DOWNLOAD_BASE', 'https://github.com/cricketmilk/Cowwie/releases/download/');
+}
 
 // ------------------------------------------------------------------ helpers
 
@@ -122,6 +137,9 @@ function goat_drop_uninstall() {
     delete_option('goat_drop_door');
     delete_option('goat_drop_code');
     delete_option('goat_drop_channels');
+    goat_drop_update_forget();
+    delete_option('goat_drop_update_skip');
+    wp_clear_scheduled_hook('goat_drop_release_cron');
 }
 
 // --------------------------------------------------------------------- REST
@@ -146,6 +164,16 @@ add_action('rest_api_init', function () {
         'methods' => 'POST',
         'permission_callback' => '__return_true',
         'callback' => 'goat_drop_take',
+    ));
+    register_rest_route(GOAT_DROP_NS, '/c/(?P<channel>[A-Za-z0-9_-]{16,64})/update', array(
+        'methods' => 'POST',
+        'permission_callback' => '__return_true',
+        'callback' => 'goat_drop_update_status',
+    ));
+    register_rest_route(GOAT_DROP_NS, '/c/(?P<channel>[A-Za-z0-9_-]{16,64})/update/decide', array(
+        'methods' => 'POST',
+        'permission_callback' => '__return_true',
+        'callback' => 'goat_drop_update_decide',
     ));
 });
 
@@ -251,12 +279,7 @@ function goat_drop_take($request) {
         return goat_drop_no_store(goat_drop_error('slow_down', 429));
     }
     $channel = $request['channel'];
-    $channels = goat_drop_channels();
-    $p = $request->get_json_params();
-    $take = is_array($p) && isset($p['take']) && is_string($p['take']) ? $p['take'] : '';
-    // An unknown channel and a wrong secret answer alike, so neither can be probed for.
-    $expected = isset($channels[$channel]) ? $channels[$channel] : str_repeat('0', 64);
-    if (!hash_equals($expected, hash('sha256', $take)) || !isset($channels[$channel])) {
+    if (!goat_drop_is_phone($request)) {
         return goat_drop_no_store(goat_drop_error('not_allowed', 403));
     }
     $now = time();
@@ -266,7 +289,24 @@ function goat_drop_take($request) {
     $fresh = array_values(array_filter($queue, function ($d) use ($now) {
         return isset($d['t']) && $d['t'] > $now - GOAT_DROP_TTL;
     }));
-    return goat_drop_no_store(new WP_REST_Response(array('ok' => true, 'drops' => $fresh), 200));
+    $out = array('ok' => true, 'drops' => $fresh);
+    // The phone hears of an update that is waiting for it the next time it collects.
+    $waiting = goat_drop_update_waiting();
+    if ($waiting !== null) {
+        $out['update'] = $waiting;
+    }
+    return goat_drop_no_store(new WP_REST_Response($out, 200));
+}
+
+/** True when the caller proves it holds the take-secret of the channel it names: a paired phone, and nobody else. */
+function goat_drop_is_phone($request) {
+    $channel = $request['channel'];
+    $channels = goat_drop_channels();
+    $p = $request->get_json_params();
+    $take = is_array($p) && isset($p['take']) && is_string($p['take']) ? $p['take'] : '';
+    // An unknown channel and a wrong secret answer alike, so neither can be probed for.
+    $expected = isset($channels[$channel]) ? $channels[$channel] : str_repeat('0', 64);
+    return hash_equals($expected, hash('sha256', $take)) && isset($channels[$channel]);
 }
 
 // ----------------------------------------------------------- the paste page
@@ -283,8 +323,8 @@ add_action('init', function () {
     if (!$by_slug && !$by_door) {
         return;
     }
-    if (isset($_GET['v'])) {
-        goat_drop_film();
+    if (isset($_GET['a'])) {
+        goat_drop_art($_GET['a']);
     }
     $nonce = base64_encode(random_bytes(18));
     nocache_headers();
@@ -294,68 +334,47 @@ add_action('init', function () {
     header('Referrer-Policy: no-referrer');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
-    if (isset($_GET['labels'])) {
-        // The label maker handles what must never travel, so this page is forbidden to
+    if (isset($_GET['labels']) || isset($_GET['names']) || isset($_GET['checkins'])) {
+        // The label maker, the name filler and the check-in tracker handle what must never travel, so this page is forbidden to
         // connect to anything at all, this site included. The browser enforces it.
         header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-        echo strtr(file_get_contents(plugin_dir_path(__FILE__) . 'labels.html'), array('{{NONCE}}' => esc_attr($nonce)));
+        echo strtr(file_get_contents(plugin_dir_path(__FILE__) . (isset($_GET['checkins']) ? 'checkins.html' : (isset($_GET['names']) ? 'names.html' : 'labels.html'))), array('{{NONCE}}' => esc_attr($nonce)));
         exit;
     }
-    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     echo goat_drop_page($nonce, esc_url_raw(rest_url(GOAT_DROP_NS . '/c/')), goat_drop_door());
     exit;
 }, 0);
 
 /**
- * The film behind the page, sent through the same secret address rather than
- * from the plugin's folder, so nothing about the page can be found by its
- * files. Answers byte ranges, which some browsers insist on for video.
+ * The page's drawings (the stickers, the vortex, the controls), sent through
+ * the same secret address rather than from the plugin's folder, so nothing
+ * about the page can be found by its files. Only the names listed are served.
  */
-function goat_drop_film() {
-    $file = plugin_dir_path(__FILE__) . 'void.mp4';
-    $size = @filesize($file);
+function goat_drop_art($name) {
+    $known = array('moth', 'seal', 'tome', 'hand', 'key', 'flame', 'glass', 'vortex', 'hud');
+    $file = is_string($name) && in_array($name, $known, true) ? plugin_dir_path(__FILE__) . 'art/' . $name . '.webp' : '';
+    $size = $file === '' ? 0 : @filesize($file);
     if (!$size) {
         status_header(404);
         exit;
     }
-    $from = 0;
-    $to = $size - 1;
-    $range = isset($_SERVER['HTTP_RANGE']) ? $_SERVER['HTTP_RANGE'] : '';
-    if (preg_match('/^bytes=(\d*)-(\d*)$/', trim($range), $m) && ($m[1] !== '' || $m[2] !== '')) {
-        if ($m[1] === '') {
-            $from = max(0, $size - (int) $m[2]);
-        } else {
-            $from = (int) $m[1];
-            $to = $m[2] === '' ? $to : min($to, (int) $m[2]);
-        }
-        if ($from > $to || $from >= $size) {
-            status_header(416);
-            header("Content-Range: bytes */$size");
-            exit;
-        }
-        status_header(206);
-        header("Content-Range: bytes $from-$to/$size");
-    }
     while (ob_get_level()) {
         ob_end_clean();
     }
-    header('Content-Type: video/mp4');
-    header('Accept-Ranges: bytes');
-    header('Content-Length: ' . ($to - $from + 1));
+    header('Content-Type: image/webp');
+    header('Content-Length: ' . $size);
     header('Cache-Control: private, max-age=604800');
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     header('X-Content-Type-Options: nosniff');
-    $h = fopen($file, 'rb');
-    fseek($h, $from);
-    echo fread($h, $to - $from + 1);
-    fclose($h);
+    readfile($file);
     exit;
 }
 
 /**
  * The page is `page.html` beside this file, with five things filled in. It
- * shows no words at all: a goat before a turning void, a line to type the
- * passphrase on, and stars for buttons. What it is doing is carried in
+ * shows no words at all: the mark over a turning void, a line to type the
+ * passphrase on, and five stickers around it that each open something. What it is doing is carried in
  * `data-state` on its body. The logo is sent inside the page (a data: address)
  * so the page still loads nothing from anywhere.
  */
@@ -410,9 +429,259 @@ function goat_drop_settings() {
     echo '<p class="description">The code works once and is replaced after a phone pairs. The app then shows the private link to bookmark on the other computer.</p>';
     echo '<p>Phones paired: <strong>' . (int) $paired . '</strong></p>';
     echo '<p>Short address for typing a passphrase: <code>' . esc_html(home_url('/?d=' . goat_drop_door())) . '</code></p>';
+    $held = goat_drop_update_held();
+    echo '<h2>Updates</h2>';
+    if ($held === null) {
+        echo '<p>Version ' . esc_html(goat_drop_version()) . '. No update is waiting.</p>';
+    } elseif (goat_drop_update_approved($held)) {
+        echo '<p>Version ' . esc_html($held['version']) . ' was approved on the phone. Install it from the <a href="' . esc_url(admin_url('plugins.php')) . '">Plugins</a> screen within a day of the approval.</p>';
+    } else {
+        echo '<p>Version ' . esc_html($held['version']) . ' is waiting to be approved on a paired phone. Nothing can install it until then.</p>';
+        echo '<p class="description">Fingerprint (SHA-256): <code>' . esc_html($held['sha256']) . '</code></p>';
+    }
     echo '<form method="post">';
     wp_nonce_field('goat_drop_admin');
     echo '<p><button class="button" name="goat_drop_action" value="new_code">Issue a new setup code</button> ';
     echo '<button class="button button-link-delete" name="goat_drop_action" value="revoke" onclick="return confirm(\'Unpair every phone and retire every link?\')">Unpair everything</button></p>';
     echo '</form></div>';
 }
+
+// ------------------------------------------------------------------ updates
+//
+// A release of this plugin reaches the site in three steps, and the middle one
+// is not GitHub's to take:
+//
+//   held      the newest release's goat-drop.zip is downloaded and kept, not
+//             installed. Its version and SHA-256 are recorded.
+//   approved  a paired phone, proving itself with its take-secret, names that
+//             version and that SHA-256. The approval stands for a day.
+//   offered   only then does WordPress show the update. At install the held
+//             file's SHA-256 is checked once more.
+//
+// So whoever can publish a release cannot, by that alone, change this site.
+
+function goat_drop_version() {
+    static $v = null;
+    if ($v === null) {
+        $data = get_file_data(__FILE__, array('v' => 'Version'));
+        $v = is_string($data['v']) && $data['v'] !== '' ? $data['v'] : '0';
+    }
+    return $v;
+}
+
+/** The update being held, or null: {version, sha256, file, published, found, approved}. */
+function goat_drop_update_held() {
+    $h = get_option('goat_drop_update');
+    if (!is_array($h) || !isset($h['version'], $h['sha256'], $h['file']) || !is_string($h['file'])) {
+        return null;
+    }
+    if (!version_compare($h['version'], goat_drop_version(), '>') || !is_file($h['file'])) {
+        goat_drop_update_forget(); // installed already, or the file is gone
+        return null;
+    }
+    return $h;
+}
+
+function goat_drop_update_forget() {
+    $h = get_option('goat_drop_update');
+    if (is_array($h) && isset($h['file']) && is_string($h['file']) && is_file($h['file'])) {
+        @unlink($h['file']);
+    }
+    delete_option('goat_drop_update');
+}
+
+function goat_drop_update_approved($h) {
+    return isset($h['approved']) && (int) $h['approved'] > time() - GOAT_DROP_APPROVAL_TTL;
+}
+
+/** What a phone is told is waiting for its say: null when nothing is, or it has already been approved. */
+function goat_drop_update_waiting() {
+    $h = goat_drop_update_held();
+    if ($h === null || goat_drop_update_approved($h)) {
+        return null;
+    }
+    return array('version' => $h['version'], 'sha256' => $h['sha256'], 'published' => isset($h['published']) ? (string) $h['published'] : '');
+}
+
+/** True when [$path] is a zip of this plugin, at [$version], and of nothing else. */
+function goat_drop_update_is_ours($path, $version) {
+    if (!class_exists('ZipArchive')) {
+        return false;
+    }
+    $zip = new ZipArchive();
+    if ($zip->open($path) !== true) {
+        return false;
+    }
+    $ok = $zip->numFiles > 0 && $zip->numFiles < 200;
+    for ($i = 0; $ok && $i < $zip->numFiles; $i++) {
+        $name = $zip->getNameIndex($i);
+        $ok = is_string($name) && strpos($name, 'goat-drop/') === 0 && strpos($name, '..') === false;
+    }
+    $main = $ok ? $zip->getFromName('goat-drop/goat-drop.php') : false;
+    $zip->close();
+    return is_string($main) && preg_match('/^\s*\*\s*Version:\s*([0-9.]+)\s*$/m', $main, $m) === 1 && $m[1] === $version;
+}
+
+/**
+ * Looks for a newer release and holds it. Only a release tagged goat-drop-v<version>, with a
+ * goat-drop.zip whose address is under this repository's downloads, is looked at.
+ */
+function goat_drop_update_look() {
+    $skip = (string) get_option('goat_drop_update_skip');
+    $res = wp_remote_get(GOAT_DROP_RELEASES_URL, array('timeout' => 12, 'headers' => array('Accept' => 'application/vnd.github+json')));
+    if (is_wp_error($res) || wp_remote_retrieve_response_code($res) !== 200) {
+        return;
+    }
+    $list = json_decode(wp_remote_retrieve_body($res), true);
+    if (!is_array($list)) {
+        return;
+    }
+    $best = null;
+    foreach ($list as $r) {
+        if (!is_array($r) || !empty($r['draft']) || !empty($r['prerelease']) || !isset($r['tag_name'], $r['assets']) || !is_array($r['assets'])) {
+            continue;
+        }
+        if (preg_match('/^goat-drop-v(\d+\.\d+\.\d+)$/D', (string) $r['tag_name'], $m) !== 1) {
+            continue;
+        }
+        foreach ($r['assets'] as $a) {
+            $url = is_array($a) && isset($a['name'], $a['browser_download_url']) && $a['name'] === 'goat-drop.zip' ? (string) $a['browser_download_url'] : '';
+            if ($url !== '' && strpos($url, GOAT_DROP_DOWNLOAD_BASE) === 0 && ($best === null || version_compare($m[1], $best['version'], '>'))) {
+                $best = array('version' => $m[1], 'url' => $url, 'published' => isset($r['published_at']) ? (string) $r['published_at'] : '');
+            }
+        }
+    }
+    if ($best === null || !version_compare($best['version'], goat_drop_version(), '>') || $best['version'] === $skip) {
+        return;
+    }
+    $held = goat_drop_update_held();
+    if ($held !== null && !version_compare($best['version'], $held['version'], '>')) {
+        return; // already holding this one, or something newer
+    }
+    require_once ABSPATH . 'wp-admin/includes/file.php';
+    $tmp = download_url($best['url'], 30);
+    if (is_wp_error($tmp)) {
+        return;
+    }
+    $size = filesize($tmp);
+    if (!$size || $size > GOAT_DROP_MAX_ZIP || !goat_drop_update_is_ours($tmp, $best['version'])) {
+        @unlink($tmp);
+        return;
+    }
+    $up = wp_upload_dir(null, false);
+    $dir = trailingslashit($up['basedir']) . 'goat-drop-held';
+    if (!wp_mkdir_p($dir)) {
+        @unlink($tmp);
+        return;
+    }
+    @file_put_contents($dir . '/index.html', '');
+    $file = $dir . '/' . goat_drop_random(24) . '.zip';
+    if (!@rename($tmp, $file) && !(@copy($tmp, $file) && @unlink($tmp))) {
+        @unlink($tmp);
+        return;
+    }
+    goat_drop_update_forget();
+    update_option('goat_drop_update', array(
+        'version' => $best['version'], 'sha256' => hash_file('sha256', $file), 'file' => $file,
+        'published' => $best['published'], 'found' => time(), 'approved' => 0,
+    ), false);
+}
+
+add_filter('cron_schedules', function ($s) {
+    $s['goat_drop_6h'] = array('interval' => 21600, 'display' => 'Every six hours');
+    return $s;
+});
+add_action('goat_drop_release_cron', 'goat_drop_update_look');
+add_action('init', function () {
+    if (!wp_next_scheduled('goat_drop_release_cron')) {
+        wp_schedule_event(time() + 300, 'goat_drop_6h', 'goat_drop_release_cron');
+    }
+});
+register_deactivation_hook(__FILE__, function () {
+    wp_clear_scheduled_hook('goat_drop_release_cron');
+});
+
+/** The phone asks what is waiting. It may ask the site to look now, a few times an hour. */
+function goat_drop_update_status($request) {
+    if (!goat_drop_allowed('update', 30)) {
+        return goat_drop_no_store(goat_drop_error('slow_down', 429));
+    }
+    if (!goat_drop_is_phone($request)) {
+        return goat_drop_no_store(goat_drop_error('not_allowed', 403));
+    }
+    $p = $request->get_json_params();
+    if (is_array($p) && !empty($p['look']) && !get_transient('goat_drop_looked')) {
+        set_transient('goat_drop_looked', 1, 600);
+        goat_drop_update_look();
+    }
+    $held = goat_drop_update_held();
+    return goat_drop_no_store(new WP_REST_Response(array(
+        'ok' => true, 'current' => goat_drop_version(), 'waiting' => goat_drop_update_waiting(),
+        'approved' => $held !== null && goat_drop_update_approved($held) ? $held['version'] : null,
+    ), 200));
+}
+
+/**
+ * The phone's say on the held update: {take, version, sha256, approve}. It must name the version
+ * and the SHA-256 it was shown, so an approval can never land on a file other than the one it saw.
+ */
+function goat_drop_update_decide($request) {
+    if (!goat_drop_allowed('update', 30)) {
+        return goat_drop_no_store(goat_drop_error('slow_down', 429));
+    }
+    if (!goat_drop_is_phone($request)) {
+        return goat_drop_no_store(goat_drop_error('not_allowed', 403));
+    }
+    $p = $request->get_json_params();
+    $held = goat_drop_update_held();
+    $version = is_array($p) && isset($p['version']) && is_string($p['version']) ? $p['version'] : '';
+    $sha = is_array($p) && isset($p['sha256']) && is_string($p['sha256']) ? strtolower($p['sha256']) : '';
+    if ($held === null || $version !== $held['version'] || !hash_equals($held['sha256'], $sha) || !hash_equals($held['sha256'], hash_file('sha256', $held['file']))) {
+        return goat_drop_no_store(goat_drop_error('not_this_one', 409));
+    }
+    if (!empty($p['approve'])) {
+        $held['approved'] = time();
+        update_option('goat_drop_update', $held, false);
+    } else {
+        // Dismissed: let go of the file and do not fetch this version again.
+        goat_drop_update_forget();
+        update_option('goat_drop_update_skip', $version, false);
+    }
+    delete_site_transient('update_plugins'); // WordPress looks again, and now finds it or does not
+    return goat_drop_no_store(new WP_REST_Response(array('ok' => true, 'approved' => !empty($p['approve'])), 200));
+}
+
+/** WordPress asks whether this plugin has an update. Only an approved, unaltered, held file is ever one. */
+add_filter('update_plugins_github.com', function ($update, $data, $file) {
+    if ($file !== plugin_basename(__FILE__)) {
+        return $update;
+    }
+    $held = goat_drop_update_held();
+    if ($held === null || !goat_drop_update_approved($held)) {
+        return false;
+    }
+    return array(
+        'id' => 'https://github.com/cricketmilk/Cowwie', 'slug' => 'goat-drop', 'version' => $held['version'],
+        'url' => 'https://github.com/cricketmilk/Cowwie', 'package' => 'goat-drop-held://' . $held['version'],
+    );
+}, 10, 3);
+
+/** At install, the package is the held file and nothing else, checked against what the phone approved. */
+add_filter('upgrader_pre_download', function ($reply, $package) {
+    if (!is_string($package) || strpos($package, 'goat-drop-held://') !== 0) {
+        return $reply;
+    }
+    $held = goat_drop_update_held();
+    if ($held === null || 'goat-drop-held://' . $held['version'] !== $package || !goat_drop_update_approved($held)) {
+        return new WP_Error('goat_drop_not_approved', 'This update has not been approved on a paired phone, or the approval has lapsed.');
+    }
+    if (!hash_equals($held['sha256'], hash_file('sha256', $held['file']))) {
+        return new WP_Error('goat_drop_changed', 'The held update is not the file that was approved. Nothing was installed.');
+    }
+    require_once ABSPATH . 'wp-admin/includes/file.php';
+    $copy = wp_tempnam('goat-drop.zip');
+    if (!$copy || !@copy($held['file'], $copy) || !hash_equals($held['sha256'], hash_file('sha256', $copy))) {
+        return new WP_Error('goat_drop_copy', 'The held update could not be read.');
+    }
+    return $copy; // the upgrader deletes what it is handed; the held file goes once the new version is running
+}, 10, 2);

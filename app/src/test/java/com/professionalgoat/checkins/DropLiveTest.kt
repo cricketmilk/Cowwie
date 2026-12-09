@@ -68,6 +68,28 @@ class DropLiveTest {
         assertFalse(DropInbox.link(settings) == link)
         assertFalse(settings.dropPassphrase == oldPassphrase)
         System.getenv("GOAT_DROP_OUT")?.let { java.io.File(it).writeText("${settings.dropDoor}\n${settings.dropPassphrase}\n${settings.dropChannel}\n${settings.dropKey}\n${settings.dropTake}\n") }
+
+        // An update to the plugin: the site holds it, and this phone's say is what lets it be installed.
+        // Run with a stand-in release being served (wordpress/goat-drop-test/stand-in-release.js) to exercise it.
+        val client = DropClient(settings.dropSite)
+        val expect = System.getenv("GOAT_DROP_EXPECT_UPDATE").orEmpty()
+        if (expect.isBlank()) {
+            assertEquals(null, client.updateStatus(settings.dropChannel, settings.dropTake, look = false).waiting)
+        } else {
+            val waiting = client.updateStatus(settings.dropChannel, settings.dropTake, look = true).waiting
+            assertEquals(expect, waiting?.version)
+            DropInbox.collect(settings)
+            assertEquals("the phone hears of it when it collects", waiting, PortalUpdate.parse(settings.dropUpdate))
+            val other = waiting!!.copy(sha256 = "0".repeat(64))
+            val refused = try { client.decide(settings.dropChannel, settings.dropTake, other, approve = true); "" } catch (e: DropException) { e.message.orEmpty() }
+            assertTrue(refused, refused.contains("no longer the one shown"))
+            client.decide(settings.dropChannel, settings.dropTake, waiting, approve = true)
+            val after = client.updateStatus(settings.dropChannel, settings.dropTake, look = false)
+            assertEquals(expect, after.approved)
+            assertEquals(null, after.waiting)
+            DropInbox.collect(settings)
+            assertEquals("once approved it is no longer asked about", "", settings.dropUpdate)
+        }
         val c = URL(Drop.apiUrl(settings.dropSite, "/c/$oldChannel")).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write("""{"iv":"AAAAAAAAAAAAAAAA","ct":"AAAAAAAAAAAAAAAAAAAAAAAA"}""".toByteArray()) }

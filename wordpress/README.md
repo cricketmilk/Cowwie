@@ -20,37 +20,79 @@ without the site (or anyone else) being able to read it.
 
 ## What the page looks like
 
-No words. A film of a turning field of stars fills the page, with the mark in
-the middle of it; under it is a line to type the passphrase on. Press Enter, or
-click the mark. The centre darkens and what you paste shows inside it; a gold
-star at its foot counts the rows, and clicking it (or Ctrl+Enter) sends them,
-which pulls them into the middle. The film turns faster while something goes
-in, goes red when a passphrase is wrong or a send fails, and flares when one
-lands. The small star beside the passphrase line is "remember on this
-computer".
+No words. It is laid out like the title screen of a game: pure black, the mark
+in the middle over a slowly turning ring of ink, and seven cut-out stickers
+in a ring around it, a flame at the top. Under the mark is a line
+to type the passphrase on; press Enter, or click the mark.
 
-Ringed stars sit at four points around the mark. Each does one thing, and shows
-its sign when the pointer finds it:
+Each sticker opens one thing. They carry a number and nothing that says what
+they are for:
 
-- top left: the music, off and on (the choice is remembered);
-- top right: the label maker;
-- bottom right: full screen;
-- bottom left: forget this computer (there only when it is remembered).
+| | Sticker | Opens |
+|---|---|---|
+| `0x01` | moth | a note about a case, sent to the phone (sealed until the passphrase is given) |
+| `0x02` | eye seal | the label maker, on the 5216 label sheet |
+| `0x03` | grimoire | a hire list, pasted and sent to the phone (sealed until the passphrase is given) |
+| `0x04` | hand | the label maker, on the 5871 nameplate sheet |
+| `0x05` | key | fill in names |
+| `0x07` | hourglass | new hire check-ins, kept in a workbook on this computer |
+| `0x06` | flame | lock, and forget this computer (sealed until the passphrase is given) |
+
+Point at one and it stops still and lights crimson, a glow breathes behind it,
+its number shows, and a ribbon of gold dust runs out to it from the centre. Click it and the camera falls into it until the ink closes
+over; on the other side is what it keeps. Escape, or the small star in the
+corner of the frame, comes back out. The two that send to the phone open on an
+inked frame: paste or type into it, and the gold star at its foot counts the
+rows and sends them (Ctrl+Enter also sends).
+
+From the keyboard: `1` to `5` choose a sticker, the arrow keys walk round the
+star, Enter goes in, Escape comes back, and Home (or `0`) recentres.
+
+**The void** has no edge. Drag the dark to move through it, and it keeps
+drifting after you let go; the pointer alone leans the view a little. From far
+to near there are gold stars in three depths, rings of ink as soft washes,
+mist streaking along one slow current that turns about the centre and drifts
+inward, the turning ring behind the mark, and a little dust close to the eye,
+each moving at its own speed. Now and then a star falls. All of it is drawn by
+the page as it runs, so there is nothing to loop. The page comes up out of
+black when it loads: the void, then the mark, then the stickers one by one.
+The centre turns faster while something is going in, flares gold when it
+lands, and reddens when a passphrase is wrong or a send fails.
+
+**The stickers move like cardboard, on purpose.** Each is three drawings of
+the same thing, stepped about six times a second, so its lines boil the way
+hand-drawn animation does while it bobs slowly on its own clock. The mark, the
+frame and the controls have their lines shifted on the same beat.
+
+**The controls** sit at the bottom edge:
+
+- bottom left, the compass: brings the camera back to the centre. When you
+  have wandered it turns to point the way home and shows how far.
+- the bell: the music, off and on (remembered).
+- the corners: full screen.
+- the eye: the veil. One click hides everything but the dark and hushes the
+  music; click the closed eye, or press Escape, to bring it back.
+
+To shut the page again and forget this computer, click the flame (`0x06`).
 
 **The music** is not a recording. The page makes it as it plays: a low drone,
 slow chords in one bright scale that melt into each other, and an occasional
-bell, through a long echo. It never repeats exactly and adds nothing to
-download. Browsers allow sound only after a first click or key press, so it
-fades in then. A bell rings when the void opens and three when a paste lands.
+bell, through a long echo. Each sticker rings its own note when found, paper
+rustles on the way in and out, a bell rings when the door opens and three when
+a send lands. Browsers allow sound only after a first click or key press, so
+it fades in then.
 
-**The film** is `void.mp4` (five seconds, cut to loop without a seam). It is
-sent through the page's own secret address (`&v`), not from the plugin's
-folder, and the page may load media from nowhere else.
+**The drawings** are in `art/` (the seven stickers as three-frame strips, the
+ring of ink, the controls). They are sent through the page's own secret
+address (`&a=<name>`), not from the plugin's folder, and only those nine
+names are answered. The page may load images from nowhere else.
 
-For tools that cannot see: every control has a label for screen readers, and
+For tools that cannot see: every control has a label for screen readers.
 `<body data-state>` is one of `locked`, `checking`, `denied`, `open`,
-`sending`, `sent`, `failed`, `gone`. The page is `page.html`, filled in by
-`goat-drop.php`; the logo is sent inside it, so apart from the film it loads nothing at all.
+`sending`, `sent`, `failed`, `gone`, and `<body data-view>` is `void` (the
+star), `dive` (falling in) or `rite` (inside a frame). With "reduce motion"
+set in the system, nothing drifts or boils. The page is `page.html`, filled in
+by `goat-drop.php`; the mark is sent inside it.
 
 ## The passphrase door
 
@@ -82,7 +124,7 @@ hashes, and ciphertext that expires. No key, no plaintext, no content in logs.
 
 ## Install
 
-1. Zip the `goat-drop` folder (or use the `goat-drop.zip` you were given).
+1. Run `wordpress/build-zip.sh goat-drop.zip` (or use the `goat-drop.zip` you were given).
 2. wp-admin → Plugins → Add New → Upload Plugin → choose the zip → Activate.
 3. Settings → Goat Drop shows the setup code.
 4. In the app: Check-ins → Add → *Set up paste from computer*; enter the site's
@@ -99,7 +141,7 @@ page to a new address. Deleting the plugin removes everything it stored.
 
 ## The label maker
 
-The small outlined tag at the bottom left of the paste page opens a second page
+The eye seal (`0x02`) opens a second page
 (the same address with `&labels` on the end) that turns rows copied from Excel
 into a Word file for Avery 5216 file-folder labels: 4 x 6 in sheets of seven,
 each label 3-7/16 x 2/3 in. (5202 and 5215 are the same sheet.)
@@ -130,6 +172,149 @@ number over the hire date on the right. The star makes `labels.docx`.
   side. That is derived from the label and sheet sizes, not read from an Avery
   specification, which is what the plain-paper test is for.
 
+### Nameplates (Avery 5871)
+
+The hand (`0x04`) opens the label maker on nameplate cards (the `5871` button
+at its top switches to them too):
+a letter sheet of ten, each 3.5 x 2 in (5371 and 8371 are the same sheet).
+Paste three columns, with or without the header row:
+
+    NAME   POSITION   DEPARTMENT
+
+Each card is centred both ways: the name large and bold, the position in
+italics under it, the department in small spaced capitals at the foot. Every
+line is measured in the browser with the real typeface (Georgia) and brought
+down only as far as it must to fit on one line with room either side, so short
+names are set large and long ones still fit.
+
+The star box scatters faint, thinly drawn gold four-pointed stars across the
+whole sheet, each turned its own way; the scatter is new each visit. They sit
+in the page header behind the text, so they never move the cards. Untick it
+for plain cards. The outline box, the two nudges (kept separately for each
+sheet) and the no-sending rule work exactly as for the labels. The file is
+`nameplates.docx`.
+
+## A note about a case
+
+The phone app keeps leave and injury cases under made-up placeholders, never
+names (see *Cases* in the main README). To add to one from this computer, open
+the page, give the passphrase, click the moth (`0x01`), and type a line such as
+
+    maple lantern cleared full duty 12/20
+
+and send it. It is encrypted and collected exactly like a pasted hire list;
+the only difference is a mark on its first line, inside the encryption, that
+tells the phone to hold it under Cases for you to look over and file. Hire
+lists go in through the grimoire instead. Start the line with the placeholder,
+and do not type a real name.
+
+## Fill in names
+
+The workbook the phone makes from Cases lists people under their placeholders.
+The key (`0x05`) opens a page that writes the names in, on this computer:
+
+1. Drop in the workbook (or click to choose it).
+2. Paste your key, one person to a line: the placeholder, a tab, the name.
+   Two columns copied from Excel are exactly that. A header row is ignored.
+3. Click the star. A copy called `<workbook> (names).xlsx` is downloaded with
+   every placeholder replaced, wherever it appears, in any letter case. The
+   page then says how many people it named and lists anyone still under a
+   placeholder because they were not in your key.
+
+Like the label maker, this page is served forbidden to connect to anything
+(`connect-src 'none'`): the workbook, the key and the names are read and
+written inside the tab and cannot be sent. Nothing is kept; the key is gone
+when you leave the page. The key itself lives wherever you keep it. The site
+and the phone never see it. The file is `names.html`.
+
+## New hire check-ins, without the phone
+
+The hourglass (`0x07`) opens a page that does on the work computer what the
+app's Check-ins screen does on the phone. The roster lives in **one Excel
+workbook that you keep on that computer**; the page is only the tool that reads
+it and writes it. Nothing is stored in the browser and nothing touches the
+website: like the label maker, the page is served forbidden to connect to
+anything.
+
+- **First time.** Paste the hire list (the payroll export's rows, with the
+  header row if you can), press *Add to the roster*, then *Save workbook*. Keep
+  the file somewhere safe on the work computer: it is the only record. If the
+  list is of people already well into their first year, tick *everything due
+  before today is already in* before adding.
+- **Each time after.** Drop the workbook on the page (or click and choose it).
+  Click a box when its form comes in (click again to undo); red is past due,
+  gold is due within 14 days, green is in. Paste the week's export again to
+  pick up new hires, terminations and rehires: nobody is added twice. Then
+  *Save workbook*. Opened by clicking or dropping in Edge or Chrome, the file
+  is written back in place (the browser asks once); if it is open in Excel at
+  that moment, or in another browser, the updated workbook lands in Downloads
+  to put in its place.
+- **Moving over from the phone.** The workbook the app makes with *Send all
+  departments as one Excel workbook* can be dropped in as the starting point:
+  everyone, what has been received, and who each department goes to come with
+  it.
+- **The workbook.** A Summary tab, a **Roster** tab, a Setup tab, then a tab
+  per department laid out like the phone's trackers. The Roster tab is the
+  record; every other tab is rebuilt from it on each save. A date typed under
+  a check-in on the Roster tab in Excel counts as received that day.
+- **A manager with several departments.** Open *Who gets which department*
+  and paste a list once: rows of manager, email, department (copied from
+  Excel, a blank manager cell meaning "same as the row above"), or lines like
+  `Manager <email>: DEPT ONE; DEPT TWO`. Departments are matched without
+  regard to capitals, spacing or `&` against "and" spacing; any that are not
+  on the roster are listed back, so a typo shows, and are remembered for when
+  they turn up. Departments that go to the same person are shown together
+  under that person. It is kept in the workbook's Setup tab. Typing a name and
+  email on a single heading still works.
+- **Drafts for Outlook.** *Draft email* on a manager (or *Draft every
+  manager*) puts a `.eml` file in Downloads. Opened in classic desktop Outlook
+  it is an unsent message from your own account: addressed to that manager,
+  with the subject, the nudge, heads-up or thank-you that fits where their
+  people stand (each line naming the department when they have more than
+  one), and one workbook attached with a tab per department of theirs. No one
+  else's department is in the attachment. A department nobody has been
+  assigned gets its own draft. *Draft leadership report* does the same with
+  the report attached, which now has a *By manager* table; *Print report*
+  lays it out for paper or PDF.
+- *As of* at the top sets the day everything is counted from (today unless
+  changed).
+
+The file is `checkins.html`.
+
+## Updates, approved on the phone
+
+After 1.9.0 is installed by zip once, later versions arrive like this:
+
+1. A change to the plugin lands in this repository and a workflow publishes a
+   release `goat-drop-v<version>` with `goat-drop.zip`
+   (`.github/workflows/goat-drop-release.yml`; `build-zip.sh` builds the same
+   file from the same source every time).
+2. The site looks for a newer release every six hours, and when the phone
+   asks. It downloads the zip and **holds it without installing it**, noting
+   its version and SHA-256 fingerprint.
+3. The app shows "Portal update … is waiting for your approval" on its home
+   screen: the version, when it was published and the fingerprint, with
+   *Approve*, *Dismiss update* and *Later*. The fingerprint can be compared
+   with the one in the release's notes.
+4. *Approve* is a request only a paired phone can make (it proves itself with
+   the same secret that lets it collect what is sent), naming that version and
+   fingerprint.
+5. Only then does wp-admin → Plugins show the update. *Update now* installs
+   the held file after checking its fingerprint again.
+
+Nothing installs without both the phone's approval and your click in
+WordPress. An approval is for one exact file and lapses after 24 hours. The
+site only ever looks at this repository's `goat-drop-v*` releases and only
+downloads from its release assets; a zip whose files are not all under
+`goat-drop/`, or whose Version is not the release's, is not held at all.
+*Dismiss update* throws the held file away and that version is not offered
+again. Settings → Goat Drop shows what is waiting or approved. The pairing,
+the page's address and the settings survive an update.
+
+Someone who has taken over the GitHub account can publish a release but
+cannot get it installed. What this does not guard against is someone who
+already controls the WordPress site, or the phone.
+
 ## Limits
 
 One drop is at most about 200 KB of text; five may wait on a channel; five
@@ -147,6 +332,23 @@ that what arrives decrypts with that phone's key.
 `goat-drop-test/e2e-labels.js <door> <dir>` is the label maker: it pastes rows,
 downloads the Word file, and has the page try to send data out by every route
 to confirm the browser refuses each one.
+`goat-drop-test/e2e-names.js <door> <cases.xlsx> <dir>` is fill in names: it
+drops in a workbook the app really wrote (the app's `CasesTest` writes one to
+`CASES_OUT`), pastes a key, and checks that only the placeholders changed and
+that no request was made.
+`goat-drop-test/e2e-checkins.js <door> <dir> [tracker.xlsx from the app]` is the
+check-in tracker: it pastes a payroll export, saves the workbook, opens it
+again (also after another program has re-saved it), and checks the Outlook
+drafts and that no request was made.
+
+`goat-drop-test/e2e-update.js <wp dir> <phone.txt> <plugin dir>` is the
+updater: with stand-in releases served on 127.0.0.1:8089 (the test site is
+pointed there by defining `GOAT_DROP_RELEASES_URL` and
+`GOAT_DROP_DOWNLOAD_BASE`) it checks that nothing is offered before the phone
+approves, that a wrong fingerprint, an unpaired caller and a stale approval
+are refused, and that a swapped file fails at install.
+`goat-drop-test/stand-in-release.js` serves one such release for the app's
+`DropLiveTest` to approve (`GOAT_DROP_EXPECT_UPDATE=<version>`).
 
 ```bash
 # a throwaway WordPress on SQLite, served at 127.0.0.1:8088, with this folder's

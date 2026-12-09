@@ -39,15 +39,54 @@ class DropClient(private val site: String) {
         }
     }
 
+    /** What a collection brings back: the drops, and an update to the plugin that is waiting for this phone's say. */
+    class Taken(val drops: List<Pair<String, String>>, val update: PortalUpdate?)
+
     /** Whatever is waiting, as (iv, ciphertext) pairs. The site deletes them as it hands them over. */
-    fun take(channel: String, take: String): List<Pair<String, String>> {
+    fun take(channel: String, take: String): List<Pair<String, String>> = collect(channel, take).drops
+
+    fun collect(channel: String, take: String): Taken {
         val (status, json) = post("/c/$channel/take", JSONObject().put("take", take))
         if (status != 200 || json?.optBoolean("ok") != true) throw DropException("take failed: $status")
-        val drops = json.optJSONArray("drops") ?: return emptyList()
-        return (0 until drops.length()).mapNotNull { i ->
+        val drops = json.optJSONArray("drops")
+        val list = if (drops == null) emptyList() else (0 until drops.length()).mapNotNull { i ->
             val o = drops.optJSONObject(i) ?: return@mapNotNull null
             val iv = o.optString("iv"); val ct = o.optString("ct")
             if (iv.isBlank() || ct.isBlank()) null else iv to ct
+        }
+        return Taken(list, PortalUpdate.from(json.optJSONObject("update")))
+    }
+
+    /** Where the plugin stands: its version, an update waiting for approval, one already approved. */
+    class UpdateStatus(val current: String, val waiting: PortalUpdate?, val approved: String?)
+
+    /** Asks what is waiting. With [look] the site checks for a new release first (it does so at most every ten minutes). */
+    fun updateStatus(channel: String, take: String, look: Boolean): UpdateStatus {
+        val (status, json) = post("/c/$channel/update", JSONObject().put("take", take).put("look", look))
+        return when {
+            status == 200 && json?.optBoolean("ok") == true ->
+                UpdateStatus(json.optString("current"), PortalUpdate.from(json.optJSONObject("waiting")), json.optString("approved").takeIf { it.isNotBlank() && it != "null" })
+            status == 404 -> throw DropException("The plugin on the site is too old to update this way. Upload the new goat-drop.zip once.")
+            status == 403 -> throw DropException("The site no longer recognises this phone. Pair again with a setup code.")
+            status == 429 -> throw DropException("Too many tries. Wait ten minutes and try again.")
+            else -> throw DropException("The site answered $status.")
+        }
+    }
+
+    /**
+     * This phone's say on [update]: approve it for installing, or dismiss it.
+     * The version and fingerprint shown are sent back, so the say can only
+     * land on the file that was shown.
+     */
+    fun decide(channel: String, take: String, update: PortalUpdate, approve: Boolean) {
+        val body = JSONObject().put("take", take).put("version", update.version).put("sha256", update.sha256).put("approve", approve)
+        val (status, json) = post("/c/$channel/update/decide", body)
+        when {
+            status == 200 && json?.optBoolean("ok") == true -> Unit
+            status == 409 -> throw DropException("The update on the site is no longer the one shown here. Nothing was approved. Check again.")
+            status == 403 -> throw DropException("The site no longer recognises this phone. Pair again with a setup code.")
+            status == 429 -> throw DropException("Too many tries. Wait ten minutes and try again.")
+            else -> throw DropException("The site answered $status. Nothing was approved.")
         }
     }
 
@@ -79,6 +118,34 @@ class DropClient(private val site: String) {
     }
 }
 
+/**
+ * A release of the Goat Drop plugin that the site is holding and will not
+ * install until this phone approves it. [sha256] is the fingerprint of the
+ * exact file; [published] is when it was released (ISO-8601, may be blank).
+ */
+data class PortalUpdate(val version: String, val sha256: String, val published: String) {
+    /** The fingerprint in groups of four, for reading against another copy of it. */
+    val fingerprint: String get() = sha256.chunked(4).joinToString(" ")
+
+    /** The first and last groups: enough to compare at a glance. */
+    val shortFingerprint: String get() = if (sha256.length >= 16) sha256.take(8) + " … " + sha256.takeLast(8) else sha256
+
+    fun store(): String = listOf(version, sha256, published).joinToString("\n")
+
+    companion object {
+        private val VERSION = Regex("^\\d+\\.\\d+\\.\\d+$")
+        private val SHA = Regex("^[a-f0-9]{64}$")
+
+        fun from(o: JSONObject?): PortalUpdate? = o?.let { of(it.optString("version"), it.optString("sha256"), it.optString("published")) }
+
+        fun parse(stored: String): PortalUpdate? = stored.split('\n').let { if (it.size < 2) null else of(it[0], it[1], it.getOrElse(2) { "" }) }
+
+        /** Null unless it is a version and a SHA-256: what is shown for approval is never free text from the site. */
+        private fun of(version: String, sha: String, published: String): PortalUpdate? =
+            if (VERSION.matches(version) && SHA.matches(sha)) PortalUpdate(version, sha, published.filter { it.isLetterOrDigit() || it in "-:.+" }.take(32)) else null
+    }
+}
+
 /** Collecting what the other computer sent, and keeping it until it has been looked at. */
 object DropInbox {
 
@@ -90,11 +157,20 @@ object DropInbox {
     fun collect(settings: Settings): Boolean {
         if (!settings.dropPaired) return false
         return try {
-            val texts = DropClient(settings.dropSite).take(settings.dropChannel, settings.dropTake).mapNotNull { (iv, ct) ->
+            val taken = DropClient(settings.dropSite).collect(settings.dropChannel, settings.dropTake)
+            // An update to the plugin that is waiting for this phone's say, or none.
+            val waiting = taken.update?.store().orEmpty()
+            if (settings.dropUpdate != waiting) settings.dropUpdate = waiting
+            val texts = taken.drops.mapNotNull { (iv, ct) ->
                 try { Drop.decrypt(settings.dropKey, settings.dropChannel, iv, ct) } catch (_: Exception) { null }
             }.filter { it.isNotBlank() }
             if (texts.isEmpty()) return false
-            settings.dropPending = (listOf(settings.dropPending) + texts).filter { it.isNotBlank() }.joinToString("\n")
+            // The page marks a note about a case on its first line; everything else is a hire list.
+            val (notes, lists) = texts.partition { Drop.isNote(it) }
+            if (lists.isNotEmpty()) settings.dropPending = (listOf(settings.dropPending) + lists).filter { it.isNotBlank() }.joinToString("\n")
+            if (notes.isNotEmpty()) {
+                settings.casePending = (listOf(settings.casePending) + notes.map { Drop.noteText(it) }).filter { it.isNotBlank() }.joinToString("\n")
+            }
             true
         } catch (_: Exception) {
             false

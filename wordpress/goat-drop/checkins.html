@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--ink:#0b0c17;--gold:#d9b25f;--ghost:#f5eedd;--jade:#7fd6a8;--red:#e5484d;--amber:#e9b949;--line:rgba(217,178,95,.28)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink)}
+body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;flex-direction:column;gap:14px;padding:26px 30px 90px;max-width:1240px;margin:0 auto;min-height:100vh}
+[hidden]{display:none!important}
+body{animation:arrive .7s cubic-bezier(.2,.8,.2,1)}@keyframes arrive{from{opacity:0;transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
+button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible,label:focus-within{outline:1px dashed rgba(217,178,95,.7);outline-offset:3px}
+input[type=text],input[type=email],input[type=date]{background:rgba(245,238,221,.04);border:1px solid var(--line);border-radius:7px;color:var(--ghost);font:inherit;padding:5px 9px;min-width:0;color-scheme:dark}
+input:focus{outline:0;border-color:var(--gold)}
+input::placeholder,textarea::placeholder{color:rgba(245,238,221,.32)}
+#top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#top label{display:flex;align-items:center;gap:7px;color:rgba(245,238,221,.6)}
+#top .sp{flex:1}
+.star{display:block;width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.35;transition:opacity .3s,transform .3s}
+.star:hover{opacity:.8}
+#drop{display:block;border:1px dashed rgba(217,178,95,.45);border-radius:10px;padding:18px 16px;text-align:center;color:rgba(245,238,221,.6);cursor:pointer;transition:border-color .2s,background .2s}
+#drop.over,#drop:hover{border-color:var(--gold);background:rgba(217,178,95,.06)}
+#drop.has{border-style:solid;color:var(--ghost)}
+#drop input{position:absolute;width:1px;height:1px;opacity:0}
+#add{display:flex;gap:12px;align-items:stretch}
+#t{flex:1;height:92px;background:rgba(245,238,221,.04);border:1px solid var(--line);border-radius:10px;color:var(--ghost);font:inherit;padding:10px 14px;resize:vertical;white-space:pre;overflow:auto;tab-size:18;caret-color:var(--gold)}
+#t:focus{outline:0;border-color:var(--gold)}
+#add .side{display:flex;flex-direction:column;justify-content:space-between;gap:8px;width:230px}
+#add .side label{color:rgba(245,238,221,.6);display:flex;gap:7px;align-items:flex-start;line-height:1.35}
+.btn{border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--gold);font-weight:700;letter-spacing:.05em;transition:background .2s,border-color .2s,opacity .2s;white-space:nowrap}
+.btn:hover{background:rgba(217,178,95,.1);border-color:var(--gold)}
+.btn:disabled{opacity:.3;pointer-events:none}
+.btn.hot{background:var(--gold);color:#1a1200;border-color:var(--gold)}
+#said{color:rgba(245,238,221,.75);white-space:pre-wrap;min-height:1.5em}
+#said.ok{color:var(--jade)}#said.bad{color:var(--red)}
+#roster{display:flex;flex-direction:column;gap:20px}
+.team{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.team header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:rgba(217,178,95,.07);border-bottom:1px solid var(--line)}
+.team h2{margin:0;font-size:14px;color:var(--gold);letter-spacing:.04em}
+.team .n{color:rgba(245,238,221,.6)}
+.team .n b.bad{color:var(--red)}.team .n b.warn{color:var(--amber)}
+.team header .sp{flex:1}
+.dept{display:flex;align-items:baseline;gap:10px;padding:9px 14px 3px;border-top:1px solid var(--line)}
+.team header+.dept{border-top:0}
+.dept h3{margin:0;font-size:12.5px;color:var(--ghost);letter-spacing:.05em}
+.dept .mini{opacity:0}.dept:hover .mini,.dept .mini:focus-visible{opacity:1}
+#who{display:flex;gap:12px;align-items:stretch}
+#w{flex:1;height:92px;background:rgba(245,238,221,.04);border:1px solid var(--line);border-radius:10px;color:var(--ghost);font:inherit;padding:10px 14px;resize:vertical;white-space:pre;overflow:auto;tab-size:18;caret-color:var(--gold)}
+#w:focus{outline:0;border-color:var(--gold)}
+#who .side{display:flex;flex-direction:column;justify-content:flex-end;width:230px}
+summary{cursor:pointer;color:rgba(245,238,221,.6);padding:2px 0 8px}summary:hover{color:var(--gold)}
+.team header input{width:170px}
+.team header input.mail{width:220px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;table-layout:fixed;min-width:980px}
+thead th:first-child{width:25%;text-align:left}thead th:nth-child(2){width:11%}thead th:last-child{width:13%}
+tbody th{overflow:hidden;text-overflow:ellipsis}
+th,td{padding:6px 8px;border-bottom:1px solid rgba(217,178,95,.12);text-align:center;white-space:nowrap}
+thead th{color:rgba(245,238,221,.5);font-weight:400;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+tbody th{text-align:left;font-weight:700}
+tbody th small{font-weight:400;color:rgba(245,238,221,.5);margin-left:8px}
+.tag{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:4px;margin-left:8px;background:#1d4ed8;color:#fff}
+.tag.gone{background:#4b5563}
+tr.left th,tr.left td{color:rgba(245,238,221,.4)}
+.box{display:inline-block;min-width:74px;padding:4px 6px;border:1px solid rgba(245,238,221,.22);border-radius:7px;color:rgba(245,238,221,.75);transition:transform .15s,background .2s}
+.box:hover{transform:scale(1.06);border-color:var(--gold)}
+.box small{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.box.done{background:rgba(127,214,168,.16);border-color:var(--jade);color:var(--jade)}
+.box.over{background:rgba(229,72,77,.16);border-color:var(--red);color:#ff8f93}
+.box.soon{background:rgba(233,185,73,.14);border-color:var(--amber);color:var(--amber)}
+.box.closed{opacity:.35;pointer-events:none}
+.mini{color:rgba(245,238,221,.4);font-size:11px;margin-left:8px;opacity:0;transition:opacity .2s}
+tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px 20px;background:rgba(11,12,23,.94);border-top:1px solid var(--line)}
+#report{display:none}
+@media print{
+  @page{margin:.5in}
+  html,body{background:#fff}
+  body{display:block;padding:0;max-width:none;color:#374151;font:13px/1.5 "Segoe UI",Arial,sans-serif;animation:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body>*:not(#report){display:none!important}
+  #report{display:block}
+  #report .hd{border-bottom:3px solid #1f3a5f;padding-bottom:12px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+  #report .eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#1f3a5f;font-weight:700}
+  #report h1{margin:4px 0;font-size:22px;color:#111827}
+  #report .sub,#report .stamp{color:#6b7280;font-size:12px}#report .stamp b{display:block;color:#111827}
+  #report h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#111827;margin:22px 0 8px}
+  #report .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  #report .tile{border:1px solid #e5e7eb;border-radius:10px;padding:10px 14px}
+  #report .tile .v{font-size:24px;font-weight:700;color:#111827}#report .tile .l{font-size:11px;color:#6b7280}
+  #report .tile.bad .v{color:#b42318}
+  #report .summary{font-size:14px;color:#111827;margin:14px 0;padding:10px 14px;background:#f6f7f9;border-left:3px solid #1f3a5f}
+  #report table{width:100%;border:1px solid #e5e7eb;font-size:12px}
+  #report th,#report td{text-align:left;padding:6px 10px;border-bottom:1px solid #e5e7eb;color:#374151;white-space:normal}
+  #report thead th{background:#f6f7f9;color:#6b7280;font-size:10px;font-weight:600}
+  #report tbody th{color:#111827}
+  #report .r{text-align:right}#report .badtext{color:#b42318;font-weight:600}
+  #report tr{break-inside:avoid}
+  #report .method,#report .empty,#report .foot{color:#6b7280;font-size:11px;margin-top:16px}
+}
+</style></head>
+<body>
+<div id="top">
+  <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
+  <span class="sp"></span>
+  <label>You <input id="me" type="text" placeholder="your name" autocomplete="off"></label>
+  <label>Organization <input id="org" type="text" placeholder="organization" autocomplete="off"></label>
+  <label>As of <input id="asof" type="date"></label>
+</div>
+<label id="drop"><input id="file" type="file" accept=".xlsx"><span id="fname">Drop your check-in workbook here, or click to choose it (.xlsx). First time: paste a hire list below.</span></label>
+<div id="add">
+  <textarea id="t" aria-label="Hire list rows, copied from Excel" spellcheck="false" autocomplete="off" autocapitalize="off"
+    placeholder="Paste the hire list here (copy the rows out of Excel, with the header row if you can).&#10;Name - Last&#9;Name - First&#9;Department Desc&#9;Hire Date&#9;New Hire Date&#9;Termination Date"></textarea>
+  <div class="side">
+    <label><input id="past" type="checkbox"> <span>everything due before today is already in</span></label>
+    <button id="merge" class="btn" type="button" disabled>Add to the roster</button>
+  </div>
+</div>
+<details id="assign">
+  <summary>Who gets which department</summary>
+  <div id="who">
+    <textarea id="w" aria-label="Managers and their departments" spellcheck="false" autocomplete="off" autocapitalize="off"
+      placeholder="One row for each department, copied from Excel: manager, their email, department.&#10;Or typed, a manager to a line:  Sam Lee <sam.lee@example.org>: ICU; Step-Down; Med-Surg 4 West"></textarea>
+    <div class="side"><button id="set" class="btn" type="button" disabled>Set who gets what</button></div>
+  </div>
+</details>
+<div id="said" role="status"></div>
+<div id="roster"></div>
+<div id="bar">
+  <button id="save" class="btn" type="button" disabled>Save workbook</button>
+  <button id="all" class="btn" type="button" disabled>Draft every manager</button>
+  <button id="lead" class="btn" type="button" disabled>Draft leadership report</button>
+  <button id="print" class="btn" type="button" disabled>Print report</button>
+</div>
+<div id="report"></div>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  // Nothing on this page talks to anything: it is served with connect-src 'none'. The roster
+  // lives in one Excel workbook that stays on this computer. The page opens it, works out what
+  // is due, writes it back, and drafts the emails as files Outlook opens. Nothing is kept in
+  // the browser: close the tab and the workbook is all there is.
+  var el = function (id) { return document.getElementById(id); };
+  var said = el('said'), t = el('t'), drop = el('drop');
+  var S = { hires: [], teams: {}, me: { name: '', org: '' } };
+  var handle = null, dirty = false;
+
+  // ------------------------------------------------------------------ days
+  // A date is a count of days since 1970-01-01, so adding thirty is adding thirty.
+  var DAY = 864e5, SOON = 14, LOOKAHEAD = 30;
+  function ymd(y, m, d) { return Math.round(Date.UTC(y, m - 1, d) / DAY); }
+  function parts(e) { var x = new Date(e * DAY); return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()]; }
+  function addMonths(e, n) {
+    var p = parts(e), m = p[1] - 1 + n, y = p[0] + Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return ymd(y, m + 1, Math.min(p[2], new Date(Date.UTC(y, m + 1, 0)).getUTCDate()));
+  }
+  var M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var ML = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function short(e) { var p = parts(e); return M3[p[1] - 1] + ' ' + p[2]; }
+  function medium(e) { var p = parts(e); return M3[p[1] - 1] + ' ' + p[2] + ', ' + p[0]; }
+  function long(e) { var p = parts(e); return ML[p[1] - 1] + ' ' + p[2] + ', ' + p[0]; }
+  function iso(e) { var p = parts(e); return p[0] + '-' + ('0' + p[1]).slice(-2) + '-' + ('0' + p[2]).slice(-2); }
+  function now() { var n = new Date(); return ymd(n.getFullYear(), n.getMonth() + 1, n.getDate()); }
+  function today() { var v = /^(\d{4})-(\d\d)-(\d\d)$/.exec(el('asof').value); return v ? ymd(+v[1], +v[2], +v[3]) : now(); }
+
+  function real(y, m, d) {
+    if (!(y >= 1950 && y <= 2100) || m < 1 || m > 12 || d < 1) return null;
+    var e = ymd(y, m, d), p = parts(e); return p[1] === m && p[2] === d ? e : null;
+  }
+  function month(s) {
+    s = s.toLowerCase().replace(/\.$/, '');
+    for (var i = 0; i < 12; i++) if (s === M3[i].toLowerCase() || s === ML[i].toLowerCase() || (i === 8 && s === 'sept')) return i + 1;
+    return 0;
+  }
+  /** A date however it was written. A bare number in Excel's range is its day count; with no year, the one nearest today. */
+  function parseDate(raw, ref) {
+    var s = String(raw == null ? '' : raw).trim().replace(/^"|"$/g, '').trim(), m, y;
+    if (!s || s.length > 40) return null;
+    s = s.replace(/[ T]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?( ?[AaPp][Mm])?Z?$/, '').replace(/^[A-Za-z]{3,9},\s+(?=[A-Za-z])/, '').replace(/(\d)(st|nd|rd|th)\b/gi, '$1').replace(/\s+/g, ' ');
+    if ((m = /^(\d{5})(\.0+)?$/.exec(s))) return +m[1] >= 20000 && +m[1] <= 80000 ? +m[1] - 25569 : null;
+    var yy = function (v) { return v.length === 2 ? 2000 + +v : +v; };
+    if ((m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(s))) return real(+m[1], +m[2], +m[3]);
+    if ((m = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})$/.exec(s))) return real(yy(m[4]), +m[1], +m[3]);
+    if ((m = /^([A-Za-z]+\.?) (\d{1,2}),? (\d{4})$/.exec(s)) && month(m[1])) return real(+m[3], month(m[1]), +m[2]);
+    if ((m = /^(\d{1,2})[ -]([A-Za-z]+)[ -](\d{4}|\d{2})$/.exec(s)) && month(m[2])) return real(yy(m[3]), month(m[2]), +m[1]);
+    var md = null;
+    if ((m = /^(\d{1,2})\/(\d{1,2})$/.exec(s))) md = [+m[1], +m[2]];
+    else if ((m = /^([A-Za-z]+) (\d{1,2})$/.exec(s)) && month(m[1])) md = [month(m[1]), +m[2]];
+    else if ((m = /^(\d{1,2})[ -]([A-Za-z]+)$/.exec(s)) && month(m[2])) md = [month(m[2]), +m[1]];
+    if (!md) return null;
+    var best = null; y = parts(ref)[0];
+    [-1, 0, 1].forEach(function (k) { var e = real(y + k, md[0], md[1]); if (e != null && (best == null || Math.abs(e - ref) < Math.abs(best - ref))) best = e; });
+    return best;
+  }
+
+  // ------------------------------------------------------------------ what is owed
+  var MS = [
+    { k: '30d', label: '30-day check-in', head: '30 day', due: function (s) { return s + 30; } },
+    { k: '60d', label: '60-day check-in', head: '60 day', due: function (s) { return s + 60; } },
+    { k: '90d', label: '90-day check-in', head: '90 day', due: function (s) { return s + 90; } },
+    { k: 'eval90', label: '90-day evaluation', head: '90-day eval', due: function (s) { return s + 90; } },
+    { k: '6m', label: '6-month check-in', head: '6 month', due: function (s) { return addMonths(s, 6); } },
+    { k: '1y', label: '1-year check-in', head: '1 year', due: function (s) { return addMonths(s, 12); } }
+  ];
+  function status(h, m, td) {
+    if (h.done[m.k] != null) return 'done';
+    if (h.term != null) return 'closed';
+    var due = m.due(h.start);
+    return due < td ? 'over' : due <= td + SOON ? 'soon' : 'up';
+  }
+  function tally(hires, td, only) {
+    var c = { hires: hires.length, done: 0, over: 0, soon: 0, up: 0, closed: 0, term: 0 };
+    hires.forEach(function (h) { if (h.term != null) c.term++; MS.forEach(function (m) { if (!only || m === only) c[status(h, m, td)]++; }); });
+    c.active = c.hires - c.term; c.pct = c.done + c.over > 0 ? Math.round(c.done * 100 / (c.done + c.over)) : null;
+    return c;
+  }
+  function lower(s) { return s.toLowerCase(); }
+  /** A department's name as it is matched: case, spacing and the spacing round an ampersand do not matter. */
+  function dkey(s) { return lower(s).replace(/\s*&\s*/g, ' & ').replace(/\s+/g, ' ').trim(); }
+  function byDueThenName(a, b) { return a.due - b.due || (lower(a.h.name) < lower(b.h.name) ? -1 : lower(a.h.name) > lower(b.h.name) ? 1 : 0); }
+  function overdue(hires, td) {
+    var out = []; hires.forEach(function (h) { MS.forEach(function (m) { if (status(h, m, td) === 'over') out.push({ h: h, m: m, due: m.due(h.start) }); }); });
+    return out.sort(byDueThenName);
+  }
+  function coming(hires, td, days) {
+    var out = []; hires.forEach(function (h) { if (h.term != null) return; MS.forEach(function (m) { var d = m.due(h.start); if (h.done[m.k] == null && d >= td && d <= td + days) out.push({ h: h, m: m, due: d }); }); });
+    return out.sort(byDueThenName);
+  }
+  function order(hires) {
+    return hires.slice().sort(function (a, b) { return (a.term != null) - (b.term != null) || a.start - b.start || (lower(a.name) < lower(b.name) ? -1 : lower(a.name) > lower(b.name) ? 1 : 0); });
+  }
+  /** One list and who it goes to: a department, the person who gets it, their address. */
+  function teams() {
+    var by = {}, keys = [];
+    S.hires.forEach(function (h) { var k = h.dept || 'No department'; if (!by[k]) { by[k] = []; keys.push(k); } by[k].push(h); });
+    keys.sort(function (a, b) { return (/^No /.test(a) - /^No /.test(b)) || (lower(a) < lower(b) ? -1 : 1); });
+    return keys.map(function (k) {
+      var hires = order(by[k]), set = S.teams[dkey(k)] || {}, mgrs = {}, one = '';
+      hires.forEach(function (h) { if (h.mgr) mgrs[h.mgr] = h.mgrEmail || mgrs[h.mgr] || ''; });
+      if (Object.keys(mgrs).length === 1) one = Object.keys(mgrs)[0];
+      return { heading: k, hires: hires, contact: set.contact != null ? set.contact : one, email: set.email != null ? set.email : (one ? mgrs[one] : '') };
+    });
+  }
+  /** Who gets what: one manager may have several departments, and gets one message for all of them. */
+  function managers() {
+    var by = {}, keys = [];
+    teams().forEach(function (t) {
+      var k = t.email ? 'e:' + lower(t.email) : t.contact ? 'n:' + lower(t.contact) : 'd:' + dkey(t.heading);
+      if (!by[k]) { by[k] = { contact: t.contact, email: t.email, teams: [], hires: [], known: k.charAt(0) !== 'd' }; keys.push(k); }
+      by[k].teams.push(t); by[k].hires = by[k].hires.concat(t.hires); if (!by[k].contact) by[k].contact = t.contact;
+    });
+    return keys.map(function (k) { var g = by[k]; g.label = g.contact || g.email || g.teams[0].heading; g.multi = g.teams.length > 1; return g; })
+      .sort(function (a, b) { return (b.known - a.known) || (lower(a.label) < lower(b.label) ? -1 : lower(a.label) > lower(b.label) ? 1 : 0); });
+  }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function personName(s) { var p = s.split(',').map(function (x) { return x.trim(); }); return p.length === 2 && p[0] && p[1] ? p[1] + ' ' + p[0] : s.trim(); }
+  function firstName(who) {
+    if (!who || /^No manager/.test(who)) return '';
+    var w = personName(who).split(' ').filter(function (x) { return x && !/^(dr|mr|mrs|ms|mx)\.?$/i.test(x); });
+    return w[0] || '';
+  }
+  function signature() { return [S.me.name, S.me.org].filter(function (x) { return x; }).join('\n') || 'Human Resources'; }
+
+  // ------------------------------------------------------------------ the emails
+  /** The right message for where a team stands: a nudge, a heads-up, or a thank-you. */
+  function teamEmail(team, td) {
+    var hires = team.hires, od = overdue(hires, td), soon = coming(hires, td, SOON), first = firstName(team.contact), subject, b = '';
+    var who = function (h) { var tags = [].concat(team.multi ? h.dept || 'No department' : [], h.rehire ? 'rehire' : []); return h.name + (tags.length ? ' (' + tags.join(', ') + ')' : ''); };
+    b += first ? 'Hi ' + first + ',\n\n' : 'Hello,\n\n';
+    if (od.length) {
+      subject = 'Action needed: ' + plural(od.length, 'new hire check-in') + ' past due';
+      b += 'A quick reminder that the following new hire ' + (od.length === 1 ? 'check-in is' : 'check-ins are') + ' past due. Please complete and return ' + (od.length === 1 ? 'it' : 'them') + ' to HR as soon as you can:\n\n';
+      od.forEach(function (i) { b += '  • ' + who(i.h) + ': ' + i.m.label + ', was due ' + short(i.due) + ' (' + plural(td - i.due, 'day') + ' ago)\n'; });
+      if (soon.length) { b += '\nAlso coming due in the next two weeks:\n\n'; soon.forEach(function (i) { b += '  • ' + who(i.h) + ': ' + i.m.label + ', due ' + short(i.due) + '\n'; }); }
+    } else if (soon.length) {
+      subject = 'Upcoming: ' + plural(soon.length, 'new hire check-in') + ' due soon';
+      b += 'A heads-up that the following new hire ' + (soon.length === 1 ? 'check-in is' : 'check-ins are') + ' coming due in the next two weeks:\n\n';
+      soon.forEach(function (i) { b += '  • ' + who(i.h) + ': ' + i.m.label + ', due ' + short(i.due) + '\n'; });
+      b += '\nPlease return ' + (soon.length === 1 ? 'it' : 'each one') + ' to HR once it is complete.\n';
+    } else {
+      subject = 'New hire check-ins: your team is current';
+      b += 'Thank you: every new hire check-in due for your team so far has been received. Nothing is needed from you right now.\n';
+      var next = coming(hires, td, 366)[0];
+      if (next) b += '\nThe next one is ' + next.h.name + "'s " + next.m.label + ', due ' + short(next.due) + '.\n';
+    }
+    var left = hires.filter(function (h) { return h.term != null; }).sort(function (a, b) { return lower(a.name) < lower(b.name) ? -1 : 1; });
+    if (left.length) {
+      b += '\nNo longer with us, so nothing further is needed for ' + (left.length === 1 ? 'this person' : 'these') + ':\n\n';
+      left.forEach(function (h) { b += '  • ' + h.name + ': terminated ' + short(h.term) + '\n'; });
+    }
+    b += '\nThe attached workbook lists every check-in for your new ' + (hires.length === 1 ? 'hire' : 'hires') + ' with its due date' + (team.multi ? ', on a tab for each of your departments,' : ',') + ' and shows what HR has received so far. An empty Received box is still owed; you can fill them in as you go to keep your own record.\n';
+    b += '\nThank you,\n' + signature() + '\n';
+    return { subject: subject, body: b };
+  }
+  /** The one sentence a reader takes away. */
+  function summaryLine(td) {
+    var hires = S.hires, c = tally(hires, td), ts = teams();
+    if (!hires.length) return 'No new hires are being tracked.';
+    var head = c.pct == null ? 'No check-ins have come due yet for the ' + plural(hires.length, 'new hire') + ' being tracked.'
+      : c.over === 0 ? 'All ' + plural(c.done, 'item') + ' due to date across ' + plural(hires.length, 'new hire') + ' have been received.'
+      : c.pct + '% of items due to date have been received; ' + plural(c.over, 'item') + ' ' + (c.over === 1 ? 'is' : 'are') + ' past due.';
+    var worst = null; ts.forEach(function (x) { var n = tally(x.hires, td).over; if (n > 0 && (!worst || n > worst.n)) worst = { name: x.heading, n: n }; });
+    return head + (worst && ts.length > 1 ? ' ' + worst.name + ' has the most outstanding (' + worst.n + ').' : '');
+  }
+
+  // ------------------------------------------------------------------ writing a workbook
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  var CRC = (function () { var t = [], n, c, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    var chunks = [], central = [], at = 0, total = 0;
+    var u16 = function (n) { return [n & 255, n >>> 8 & 255]; }, u32 = function (n) { return [n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255]; };
+    Object.keys(files).forEach(function (name) {
+      var n = enc.encode(name), d = enc.encode(files[name]);
+      var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc(d)), u32(d.length), u32(d.length), u16(n.length), u16(0));
+      var local = new Uint8Array([0x50, 0x4B, 3, 4].concat(common));
+      central.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(at))), n);
+      chunks.push(local, n, d); at += local.length + n.length + d.length;
+    });
+    var size = central.reduce(function (a, c) { return a + c.length; }, 0), count = central.length / 2;
+    chunks = chunks.concat(central, [new Uint8Array([0x50, 0x4B, 5, 6].concat(u16(0), u16(0), u16(count), u16(count), u32(size), u32(at), u16(0)))]);
+    chunks.forEach(function (c) { total += c.length; });
+    var out = new Uint8Array(total), o = 0; chunks.forEach(function (c) { out.set(c, o); o += c.length; });
+    return out;
+  }
+  function xesc(s) { return String(s).replace(/[\x00-\x08\x0B-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function ref(r, c) { var s = ''; c++; while (c > 0) { var k = (c - 1) % 26; s = String.fromCharCode(65 + k) + s; c = (c - 1 - k) / 26; } return s + (r + 1); }
+  function mix(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
+  var XHEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+  /** Just enough of .xlsx for a formatted, many-tabbed tracker: an .xlsx is a zip of XML. */
+  function Book() { this.sheets = []; this.styles = []; this.keys = {}; this.sid({}); }
+  Book.prototype.sid = function (o) {
+    var n = [!!o.b, !!o.i, o.sz || 11, o.c || '111827', o.f || null, !!o.bd, o.al || 'left', !!o.w, o.fmt || null], k = JSON.stringify(n);
+    if (this.keys[k] == null) { this.keys[k] = this.styles.length; this.styles.push(n); }
+    return this.keys[k];
+  };
+  Book.prototype.sheet = function (name) {
+    var base = (name.replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '') || 'Sheet').slice(0, 31), unique = base, n = 2, book = this;
+    var taken = function (x) { return book.sheets.some(function (s) { return lower(s.name) === lower(x); }); };
+    while (taken(unique)) { var tail = ' (' + n++ + ')'; unique = base.slice(0, 31 - tail.length) + tail; }
+    var s = { name: unique, rows: {}, hts: {}, wds: {}, merges: [], fr: 0, fc: 0, land: false, rep: null };
+    var put = function (r, c, xml) { (s.rows[r] = s.rows[r] || {})[c] = xml; };
+    s.text = function (r, c, v, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st || {}) + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(v) + '</t></is></c>'); };
+    s.number = function (r, c, v, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st || { al: 'right' }) + '"><v>' + v + '</v></c>'); };
+    s.date = function (r, c, e, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(mix(st, { fmt: st.fmt || 'mmm d, yyyy' })) + '"><v>' + (e + 25569) + '</v></c>'); };
+    s.blank = function (r, c, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st) + '"/>'); };
+    s.merge = function (r, c, r2, c2) { s.merges.push(ref(r, c) + ':' + ref(r2, c2)); };
+    s.width = function (c, w) { s.wds[c] = w; }; s.height = function (r, h) { s.hts[r] = h; };
+    s.freeze = function (r, c) { s.fr = r; s.fc = c; }; s.landscape = function (a, b) { s.land = true; s.rep = [a, b]; };
+    this.sheets.push(s); return s;
+  };
+  Book.prototype.bytes = function () {
+    var sheets = this.sheets, styles = this.styles, files = {}, nums = function (o) { return Object.keys(o).map(Number).sort(function (a, b) { return a - b; }); };
+    files['[Content_Types].xml'] = XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>';
+    files['_rels/.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    var names = sheets.map(function (s, i) { return s.rep ? '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + xesc(s.name.replace(/'/g, "''")) + '\'!$' + (s.rep[0] + 1) + ':$' + (s.rep[1] + 1) + '</definedName>' : ''; }).join('');
+    files['xl/workbook.xml'] = XHEAD + '<workbook xmlns="' + MAIN + '" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+      sheets.map(function (s, i) { return '<sheet name="' + xesc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' + (names ? '<definedNames>' + names + '</definedNames>' : '') + '</workbook>';
+    files['xl/_rels/workbook.xml.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+      '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    // styles: equal looks are written once and shared
+    var uniq = function (list) { var seen = {}, out = []; list.forEach(function (x) { var k = JSON.stringify(x); if (!seen[k]) { seen[k] = 1; out.push(x); } }); return out; };
+    var at = function (list, x) { var k = JSON.stringify(x); for (var i = 0; i < list.length; i++) if (JSON.stringify(list[i]) === k) return i; return -1; };
+    var fmts = uniq(styles.map(function (s) { return s[8]; }).filter(function (x) { return x; }));
+    var fonts = uniq(styles.map(function (s) { return [s[0], s[1], s[2], s[3]]; })), fills = uniq(styles.map(function (s) { return s[4]; }).filter(function (x) { return x; }));
+    var edge = '<color rgb="FFD1D5DB"/>', x = XHEAD + '<styleSheet xmlns="' + MAIN + '">';
+    if (fmts.length) x += '<numFmts count="' + fmts.length + '">' + fmts.map(function (f, i) { return '<numFmt numFmtId="' + (164 + i) + '" formatCode="' + xesc(f) + '"/>'; }).join('') + '</numFmts>';
+    x += '<fonts count="' + fonts.length + '">' + fonts.map(function (f) { return '<font>' + (f[0] ? '<b/>' : '') + (f[1] ? '<i/>' : '') + '<sz val="' + f[2] + '"/><color rgb="FF' + f[3] + '"/><name val="Calibri"/><family val="2"/></font>'; }).join('') + '</fonts>';
+    x += '<fills count="' + (fills.length + 2) + '"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + fills.map(function (f) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + f + '"/><bgColor indexed="64"/></patternFill></fill>'; }).join('') + '</fills>';
+    x += '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin">' + edge + '</left><right style="thin">' + edge + '</right><top style="thin">' + edge + '</top><bottom style="thin">' + edge + '</bottom><diagonal/></border></borders>';
+    x += '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + styles.length + '">';
+    styles.forEach(function (s) {
+      var fill = s[4] ? at(fills, s[4]) + 2 : 0, fmt = s[8] ? 164 + at(fmts, s[8]) : 0;
+      x += '<xf numFmtId="' + fmt + '" fontId="' + at(fonts, [s[0], s[1], s[2], s[3]]) + '" fillId="' + fill + '" borderId="' + (s[5] ? 1 : 0) + '" xfId="0" applyFont="1"' + (fill ? ' applyFill="1"' : '') + (s[5] ? ' applyBorder="1"' : '') + (fmt ? ' applyNumberFormat="1"' : '') +
+        ' applyAlignment="1"><alignment horizontal="' + s[6] + '" vertical="center"' + (s[7] ? ' wrapText="1"' : '') + '/></xf>';
+    });
+    files['xl/styles.xml'] = x + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    sheets.forEach(function (s, i) {
+      var b = XHEAD + '<worksheet xmlns="' + MAIN + '">' + (s.land ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + '<sheetViews><sheetView workbookViewId="0" showGridLines="0">';
+      if (s.fr || s.fc) b += '<pane' + (s.fc ? ' xSplit="' + s.fc + '"' : '') + (s.fr ? ' ySplit="' + s.fr + '"' : '') + ' topLeftCell="' + ref(s.fr, s.fc) + '" activePane="' + (s.fr && s.fc ? 'bottomRight' : s.fr ? 'bottomLeft' : 'topRight') + '" state="frozen"/>';
+      b += '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/>';
+      if (nums(s.wds).length) b += '<cols>' + nums(s.wds).map(function (c) { return '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + s.wds[c] + '" customWidth="1"/>'; }).join('') + '</cols>';
+      b += '<sheetData>';
+      var all = {}; nums(s.rows).concat(nums(s.hts)).forEach(function (r) { all[r] = 1; });
+      nums(all).forEach(function (r) {
+        b += '<row r="' + (r + 1) + '"' + (s.hts[r] ? ' ht="' + s.hts[r] + '" customHeight="1"' : '') + '>';
+        if (s.rows[r]) nums(s.rows[r]).forEach(function (c) { b += s.rows[r][c]; });
+        b += '</row>';
+      });
+      b += '</sheetData>';
+      if (s.merges.length) b += '<mergeCells count="' + s.merges.length + '">' + s.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
+      b += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' + (s.land ? '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '') + '</worksheet>';
+      files['xl/worksheets/sheet' + (i + 1) + '.xml'] = b;
+    });
+    return zip(files);
+  };
+
+  // The looks, the same as the phone's trackers.
+  var NAVY = '1F3A5F', MUTED = '6B7280', GREY = 'F3F4F6';
+  var title = { b: 1, sz: 16, c: NAVY }, sub = { sz: 10, c: MUTED }, strong = { b: 1 };
+  var head = { b: 1, c: 'FFFFFF', f: NAVY, bd: 1, al: 'center', w: 1 }, headLeft = mix(head, { al: 'left' });
+  var subHead = { b: 1, sz: 10, c: '374151', f: 'E8EDF3', bd: 1, al: 'center' };
+  var cell = { bd: 1 }, cellCenter = { bd: 1, al: 'center' };
+  var received = { c: '166534', f: 'DCFCE7', bd: 1, al: 'center' }, pastDue = { b: 1, c: 'B42318', f: 'FEE4E2', bd: 1, al: 'center' };
+  var dueSoon = { b: 1, c: '93500B', f: 'FEF0C7', bd: 1, al: 'center' }, closed = { c: '9CA3AF', f: GREY, bd: 1, al: 'center' };
+  var goneName = { i: 1, c: MUTED, f: GREY, bd: 1 }, rehireTag = { b: 1, c: '1D4ED8', bd: 1 }, note = { sz: 10, c: MUTED, w: 1 };
+  var FIRST = 3, LAST = FIRST + MS.length * 2 - 1;
+  function stamp(td, extra) { return ['As of ' + long(td)].concat(extra || [], S.me.org || [], S.me.name ? 'Prepared by ' + S.me.name : []).join('   ·   '); }
+
+  function teamSheet(s, team, td) {
+    var c = tally(team.hires, td), i, r;
+    s.width(0, 28); s.width(1, 22); s.width(2, 14); for (i = FIRST; i <= LAST; i++) s.width(i, 13.5);
+    s.text(0, 0, 'New Hire Check-in Tracker: ' + team.heading, title); s.merge(0, 0, 0, LAST); s.height(0, 26);
+    s.text(1, 0, stamp(td, team.contact || []), sub); s.merge(1, 0, 1, LAST);
+    s.text(2, 0, [c.active + ' new ' + (c.active === 1 ? 'hire' : 'hires'), c.over + ' past due', c.soon + ' due in the next 14 days', c.done + ' received'].concat(c.term ? c.term + ' terminated' : []).join('   ·   '), strong); s.merge(2, 0, 2, LAST);
+    ['Team member', 'Status', 'Start date'].forEach(function (label, k) { s.text(4, k, label, k ? head : headLeft); s.blank(5, k, head); s.merge(4, k, 5, k); });
+    MS.forEach(function (m, k) { var col = FIRST + k * 2; s.text(4, col, m.label, head); s.blank(4, col + 1, head); s.merge(4, col, 4, col + 1); s.text(5, col, 'Due', subHead); s.text(5, col + 1, 'Received', subHead); });
+    s.height(4, 20); r = 6;
+    team.hires.forEach(function (h) {
+      var gone = h.term != null;
+      s.text(r, 0, h.name, gone ? goneName : { bd: 1, b: 1 });
+      s.text(r, 1, [].concat(h.rehire ? 'Rehire' : [], gone ? 'Terminated ' + short(h.term) : []).join(', '), gone ? mix(goneName, { i: 0, b: 1 }) : h.rehire ? rehireTag : cell);
+      s.date(r, 2, h.start, gone ? closed : cellCenter);
+      MS.forEach(function (m, k) {
+        var col = FIRST + k * 2, st = status(h, m, td), due = m.due(h.start);
+        if (st === 'done') { s.date(r, col, due, received); s.date(r, col + 1, h.done[m.k], received); }
+        else if (st === 'closed') { s.text(r, col, 'n/a', closed); s.text(r, col + 1, 'n/a', closed); }
+        else { s.date(r, col, due, st === 'over' ? pastDue : st === 'soon' ? dueSoon : cellCenter); s.blank(r, col + 1, cellCenter); }
+      });
+      s.height(r, 19); r++;
+    });
+    if (!team.hires.length) { s.text(r, 0, 'No new hires in this department.', sub); r++; }
+    r++;
+    s.text(r, 0, 'Key', strong); s.text(r, 1, 'Received', received); s.text(r, 2, 'Past due', pastDue); s.text(r, 3, 'Due soon', dueSoon); s.text(r, 4, 'Terminated', closed);
+    r += 2;
+    s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date and return the form to HR. An empty Received box is still owed; write the date in it as you go to keep your own record. The 90-day evaluation is due with the 90-day check-in. For a rehire, dates count from the rehire date. Each new copy of this workbook shows everything HR has received so far.', note);
+    s.merge(r, 0, r, LAST); s.height(r, 46); r++;
+    s.text(r, 0, 'Confidential: personnel information.', sub); s.merge(r, 0, r, LAST);
+    s.freeze(6, 1); s.landscape(4, 5);
+  }
+  function tallyLine(s, r, name, goesTo, c, bold) {
+    var base = bold ? { bd: 1, b: 1, f: 'E8EDF3' } : cell, num = mix(base, { al: 'right' });
+    s.text(r, 0, name, mix(base, { b: 1 })); s.text(r, 1, goesTo, base); s.number(r, 2, c.active, num); s.number(r, 3, c.done, num);
+    s.number(r, 4, c.over, c.over ? mix(pastDue, { al: 'right' }) : num); s.number(r, 5, c.soon, c.soon ? mix(dueSoon, { al: 'right' }) : num); s.number(r, 6, c.term, num);
+    if (c.pct == null) s.text(r, 7, 'nothing due yet', mix(base, { c: MUTED, al: 'right' })); else s.number(r, 7, c.pct / 100, mix(num, { fmt: '0%' }));
+  }
+  var SUMMARY_HEAD = ['Department (tab)', 'Goes to', 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Terminated', 'Completion'];
+  function summarySheet(s, ts, tabs, td) {
+    [30, 46, 12, 12, 12, 16, 13, 13].forEach(function (w, c) { s.width(c, w); });
+    s.text(0, 0, 'New Hire Check-in Trackers', title); s.merge(0, 0, 0, 7); s.height(0, 26);
+    s.text(1, 0, stamp(td), sub); s.merge(1, 0, 1, 7);
+    s.text(2, 0, 'One tab per department follows. Each tab is that department’s own list.', sub); s.merge(2, 0, 2, 7);
+    SUMMARY_HEAD.forEach(function (label, c) { s.text(4, c, label, c < 2 ? headLeft : head); }); s.height(4, 20);
+    var r = 5;
+    ts.forEach(function (team, i) { tallyLine(s, r++, tabs[i], [team.contact, team.email].filter(function (x) { return x; }).join('  ·  '), tally(team.hires, td), false); });
+    tallyLine(s, r, 'All departments', '', tally(S.hires, td), true); r += 2;
+    s.text(r, 0, 'Completion is what has been received out of everything that has reached its due date. Nothing is counted as due for an employee who has been terminated.', note); s.merge(r, 0, r, 7); s.height(r, 32);
+    s.freeze(5, 1); s.landscape(4, 4);
+  }
+  // The record this page reads back. Everything else in the workbook is drawn from it.
+  var ROSTER_HEAD = ['Name', 'Department', 'Manager', 'Manager email', 'Start date', 'Rehire', 'First hire date', 'Terminated'].concat(MS.map(function (m) { return m.label; }));
+  function rosterSheet(s, td) {
+    var day = { bd: 1, al: 'center', fmt: 'm/d/yyyy' };
+    [28, 24, 22, 28, 13, 9, 14, 13].forEach(function (w, c) { s.width(c, w); }); MS.forEach(function (m, k) { s.width(8 + k, 17); });
+    s.text(0, 0, 'Roster', title);
+    s.text(1, 0, 'This tab is the record: the check-in page reads it and rebuilds every other tab from it each time it saves. Under a check-in, a date means the form was received that day; empty means not yet. You can type here too.', note);
+    s.merge(1, 0, 1, ROSTER_HEAD.length - 1); s.height(1, 30);
+    ROSTER_HEAD.forEach(function (label, c) { s.text(3, c, label, c < 4 ? headLeft : head); }); s.height(3, 32);
+    order(S.hires).sort(function (a, b) { return lower(a.dept) < lower(b.dept) ? -1 : lower(a.dept) > lower(b.dept) ? 1 : 0; }).forEach(function (h, i) {
+      var r = 4 + i;
+      s.text(r, 0, h.name, { bd: 1, b: 1 }); s.text(r, 1, h.dept, cell); s.text(r, 2, h.mgr, cell); s.text(r, 3, h.mgrEmail, cell);
+      s.date(r, 4, h.start, day); s.text(r, 5, h.rehire ? 'Yes' : '', cellCenter);
+      if (h.first != null) s.date(r, 6, h.first, day); else s.blank(r, 6, day);
+      if (h.term != null) s.date(r, 7, h.term, day); else s.blank(r, 7, day);
+      MS.forEach(function (m, k) { if (h.done[m.k] != null) s.date(r, 8 + k, h.done[m.k], mix(day, { c: '166534', f: 'DCFCE7' })); else s.blank(r, 8 + k, day); });
+    });
+    s.freeze(4, 1);
+  }
+  function setupSheet(s, ts) {
+    s.width(0, 30); s.width(1, 30); s.width(2, 36);
+    s.text(0, 0, 'Setup', title);
+    s.text(1, 0, 'Your name', strong); s.text(1, 1, S.me.name, cell);
+    s.text(2, 0, 'Organization', strong); s.text(2, 1, S.me.org, cell);
+    ['Department', 'Goes to', 'Email'].forEach(function (label, c) { s.text(4, c, label, headLeft); });
+    var seen = {}, rows = ts.map(function (team) { seen[dkey(team.heading)] = 1; return [team.heading, team.contact, team.email]; });
+    // Departments named ahead of anyone being hired into them are kept for when someone is.
+    Object.keys(S.teams).forEach(function (k) { var x = S.teams[k]; if (!seen[k] && (x.contact || x.email)) rows.push([x.name || k, x.contact, x.email]); });
+    rows.forEach(function (row, i) { s.text(5 + i, 0, row[0], mix(cell, { b: 1 })); s.text(5 + i, 1, row[1], cell); s.text(5 + i, 2, row[2], cell); });
+  }
+  /** The whole thing: Summary, the record, then a tab per department. */
+  function masterBook(td) {
+    var b = new Book(), ts = [], summary = b.sheet('Summary'), roster = b.sheet('Roster'), setup = b.sheet('Setup');
+    managers().forEach(function (g) { ts = ts.concat(g.teams); });
+    var tabs = ts.map(function (team) { var s = b.sheet(team.heading); teamSheet(s, team, td); return s.name; });
+    summarySheet(summary, ts, tabs, td); rosterSheet(roster, td); setupSheet(setup, ts);
+    return b.bytes();
+  }
+  /** A manager's own departments, a tab each: the only thing that goes to them. */
+  function groupBook(g, td) { var b = new Book(); g.teams.forEach(function (team) { teamSheet(b.sheet(team.heading), team, td); }); return b.bytes(); }
+  function leadershipRows(td) {
+    var ts = teams(), mgr = S.hires.some(function (h) { return h.mgr; });
+    var line = function (i, n) { return [i.h.name + (i.h.rehire ? ' (rehire)' : ''), i.h.dept || 'No department'].concat(mgr ? [i.h.mgr || 'No manager listed'] : [], [i.m.label, i.due, n]); };
+    return {
+      mgr: mgr, total: tally(S.hires, td), od: overdue(S.hires, td), soon: coming(S.hires, td, LOOKAHEAD),
+      depts: ts.map(function (x) { return [x.heading, tally(x.hires, td)]; }),
+      owners: managers().filter(function (g) { return g.known; }).map(function (g) { return [g.label, tally(g.hires, td)]; }),
+      miles: MS.map(function (m) { return [m.label.charAt(0).toUpperCase() + m.label.slice(1), tally(S.hires, td, m)]; }),
+      left: S.hires.filter(function (h) { return h.term != null; }).sort(function (a, b) { return lower(a.dept + ' ' + a.name) < lower(b.dept + ' ' + b.name) ? -1 : 1; }),
+      line: line
+    };
+  }
+  function leadershipBook(td) {
+    var b = new Book(), s = b.sheet('Report'), L = leadershipRows(td), r = 0, c = L.total;
+    [34, 26, 24, 22, 14, 14].forEach(function (w, k) { s.width(k, w); });
+    s.text(r, 0, 'New Hire Check-in & Evaluation Report', title); s.merge(r, 0, r, 5); s.height(r, 26); r++;
+    s.text(r, 0, stamp(td), sub); s.merge(r, 0, r, 5); r++;
+    s.text(r, 0, summaryLine(td), { b: 1, w: 1 }); s.merge(r, 0, r, 5); s.height(r, 34); r += 2;
+    var table = function (name, heads, rows, each) {
+      s.text(r, 0, name, { b: 1, sz: 12, c: NAVY }); r++;
+      heads.forEach(function (h, k) { s.text(r, k, h, k ? head : headLeft); }); r++;
+      rows.forEach(function (row) { each(row); r++; });
+      if (!rows.length) { s.text(r, 0, 'None.', sub); r++; }
+      r++;
+    };
+    var counts = function (row) {
+      var x = row[1]; s.text(r, 0, row[0], mix(cell, { b: 1 })); s.number(r, 1, x.active, { bd: 1, al: 'right' }); s.number(r, 2, x.done, { bd: 1, al: 'right' });
+      s.number(r, 3, x.over, x.over ? mix(pastDue, { al: 'right' }) : { bd: 1, al: 'right' }); s.number(r, 4, x.soon, { bd: 1, al: 'right' });
+      if (x.pct == null) s.text(r, 5, 'nothing due yet', { bd: 1, al: 'right', c: MUTED }); else s.number(r, 5, x.pct / 100, { bd: 1, al: 'right', fmt: '0%' });
+    };
+    table('By department', ['Department', 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Completion'], L.depts.concat([['All departments', c]]), counts);
+    if (L.owners.length) table('By manager', ['Manager', 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Completion'], L.owners, counts);
+    table('By milestone', ['Milestone', 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Completion'], L.miles, counts);
+    var item = function (label) { return ['Employee', 'Department'].concat(L.mgr ? ['Manager'] : [], ['Item', 'Due', label]); };
+    var put = function (bad) { return function (row) { row.forEach(function (v, k) { if (typeof v === 'number' && k === row.length - 2) s.date(r, k, v, cellCenter); else if (typeof v === 'number') s.number(r, k, v, bad ? mix(pastDue, { al: 'right' }) : { bd: 1, al: 'right' }); else s.text(r, k, v, k ? cell : mix(cell, { b: 1 })); }); }; };
+    table('Past due', item('Days past due'), L.od.map(function (i) { return L.line(i, td - i.due); }), put(true));
+    table('Due in the next ' + LOOKAHEAD + ' days', item('Days out'), L.soon.map(function (i) { return L.line(i, i.due - td); }), put(false));
+    if (L.left.length) table('Terminated during tracking', ['Employee', 'Department', 'Start date', 'Terminated', 'Received before leaving'], L.left, function (h) {
+      s.text(r, 0, h.name, mix(cell, { b: 1 })); s.text(r, 1, h.dept || 'No department', cell); s.date(r, 2, h.start, cellCenter); s.date(r, 3, h.term, cellCenter); s.text(r, 4, Object.keys(h.done).length + ' of ' + MS.length, { bd: 1, al: 'right' });
+    });
+    s.text(r, 0, 'Completion is the share of items received out of all items that have reached their due date (items received early count as received). Past due means not received by the due date. Nothing is counted as due or past due for an employee who has been terminated. For a rehire, dates count from the rehire date.', note);
+    s.merge(r, 0, r, 5); s.height(r, 44); r++;
+    s.text(r, 0, 'Confidential: personnel information.', sub);
+    s.landscape(0, 0); s.rep = null;
+    return b.bytes();
+  }
+
+  // ------------------------------------------------------------------ reading a workbook
+  async function inflate(bytes) {
+    var s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  async function unzip(buf) {
+    var b = new Uint8Array(buf), v = new DataView(buf), end = -1;
+    for (var i = b.length - 22; i >= Math.max(0, b.length - 66000); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw new Error('not a workbook');
+    var count = v.getUint16(end + 10, true), at = v.getUint32(end + 16, true), files = {};
+    for (var n = 0; n < count; n++) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw new Error('not a workbook');
+      var method = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), nameLen = v.getUint16(at + 28, true);
+      var extra = v.getUint16(at + 30, true), comment = v.getUint16(at + 32, true), local = v.getUint32(at + 42, true);
+      var name = dec.decode(b.subarray(at + 46, at + 46 + nameLen));
+      var start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+      var data = b.subarray(start, start + size);
+      if (method === 8) data = await inflate(data); else if (method !== 0) throw new Error('not a workbook');
+      files[name] = data;
+      at += 46 + nameLen + extra + comment;
+    }
+    return files;
+  }
+  /** Every tab as rows of cells: text as text, numbers as numbers. Reads what this page writes and what Excel saves over it. */
+  function readBook(files) {
+    var xml = function (name) { return files[name] ? new DOMParser().parseFromString(dec.decode(files[name]), 'application/xml') : null; };
+    var tags = function (node, name) { return Array.prototype.slice.call(node.getElementsByTagNameNS('*', name)); };
+    var wb = xml('xl/workbook.xml'), rels = xml('xl/_rels/workbook.xml.rels'), sst = xml('xl/sharedStrings.xml'), strings = [], target = {};
+    if (!wb || !rels) throw new Error('not a workbook');
+    var textOf = function (node) { return tags(node, 't').filter(function (x) { return x.parentNode.localName !== 'rPh'; }).map(function (x) { return x.textContent; }).join(''); };
+    if (sst) strings = tags(sst, 'si').map(textOf);
+    tags(rels, 'Relationship').forEach(function (r) { target[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    return tags(wb, 'sheet').map(function (sh) {
+      var id = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'), path = target[id] || '';
+      var doc = xml(path.charAt(0) === '/' ? path.slice(1) : 'xl/' + path), rows = [];
+      if (doc) tags(doc, 'row').forEach(function (row) {
+        var r = +row.getAttribute('r') - 1, out = rows[r] = rows[r] || [];
+        tags(row, 'c').forEach(function (c) {
+          var m = /^([A-Z]+)/.exec(c.getAttribute('r') || ''), col = 0, k, type = c.getAttribute('t'), v = tags(c, 'v')[0], val;
+          if (!m) return; for (k = 0; k < m[1].length; k++) col = col * 26 + m[1].charCodeAt(k) - 64;
+          if (type === 'inlineStr') val = textOf(c); else if (!v) return; else if (type === 's') val = strings[+v.textContent] || ''; else if (type === 'str' || type === 'b' || type === 'e') val = v.textContent; else val = +v.textContent;
+          out[col - 1] = val;
+        });
+      });
+      for (var i = 0; i < rows.length; i++) rows[i] = rows[i] || [];
+      return { name: sh.getAttribute('name'), rows: rows };
+    });
+  }
+  function str(v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
+  function day(v, ref) { return typeof v === 'number' ? (v >= 20000 && v <= 80000 ? Math.floor(v) - 25569 : null) : parseDate(v, ref); }
+  /** The roster out of a workbook: from its Roster tab, or failing that from department tabs laid out the way the phone writes them. */
+  function fromBook(sheets, td) {
+    var out = { hires: [], teams: {}, me: { name: '', org: '' } }, find = function (n) { return sheets.filter(function (s) { return lower(s.name) === n; })[0]; };
+    var roster = find('roster'), setup = find('setup'), summary = find('summary');
+    if (setup) setup.rows.forEach(function (r, i) {
+      var a = lower(str(r[0]));
+      if (a === 'your name') out.me.name = str(r[1]); else if (a === 'organization') out.me.org = str(r[1]);
+      else if (i > 4 && a) out.teams[dkey(a)] = { contact: str(r[1]), email: str(r[2]), name: str(r[0]) };
+    });
+    if (roster) {
+      var at = -1, cols = {};
+      roster.rows.some(function (r, i) { if (lower(str(r[0])) === 'name') { at = i; return true; } return false; });
+      if (at < 0) throw new Error('no roster');
+      roster.rows[at].forEach(function (h, c) { cols[lower(str(h))] = c; });
+      roster.rows.slice(at + 1).forEach(function (r) {
+        var get = function (k) { return cols[k] == null ? null : r[cols[k]]; }, name = str(get('name')), start = day(get('start date'), td);
+        if (!name || start == null) return;
+        var h = { name: name, dept: str(get('department')), mgr: str(get('manager')), mgrEmail: str(get('manager email')), start: start, rehire: /^(y|yes|true|x|1)$/i.test(str(get('rehire'))), first: day(get('first hire date'), td), term: day(get('terminated'), td), done: {} };
+        MS.forEach(function (m) {
+          var v = get(lower(m.label)), d = day(v, td);
+          // A tick or a "yes" is as good as a date: taken as received on the day it was due.
+          if (d != null) h.done[m.k] = d; else if (str(v)) h.done[m.k] = m.due(start);
+        });
+        out.hires.push(h);
+      });
+      return out;
+    }
+    // The phone's workbook: a tab per department, each headed "New Hire Check-in Tracker: <department>".
+    var PRE = 'New Hire Check-in Tracker: ';
+    sheets.forEach(function (s) {
+      var head = str((s.rows[0] || [])[0]); if (head.indexOf(PRE) !== 0) return;
+      var dept = head.slice(PRE.length), at = -1; if (dept === 'No department') dept = '';
+      s.rows.some(function (r, i) { if (str(r[0]) === 'Team member') { at = i; return true; } return false; });
+      if (at < 0) return;
+      for (var i = at + 2; i < s.rows.length; i++) {
+        var r = s.rows[i], name = str(r[0]), start = day(r[2], td); if (!name || name === 'Key') break; if (start == null) continue;
+        var tag = str(r[1]), gone = /Terminated (.+)$/.exec(tag), h = { name: name, dept: dept, mgr: '', mgrEmail: '', start: start, rehire: /Rehire/.test(tag), first: null, term: null, done: {} };
+        if (gone) { var e = parseDate(gone[1].replace(/,.*$/, ''), td); h.term = e != null && e < start ? addMonths(e, 12) : e; if (h.term == null) h.term = td; }
+        MS.forEach(function (m, k) { var d = day(r[FIRST + k * 2 + 1], td); if (d != null) h.done[m.k] = d; });
+        out.hires.push(h);
+      }
+    });
+    if (summary) {
+      var names = {}; sheets.forEach(function (s) { var head = str((s.rows[0] || [])[0]); if (head.indexOf(PRE) === 0) names[lower(s.name)] = head.slice(PRE.length); });
+      summary.rows.forEach(function (r, i) {
+        var tab = lower(str(r[0])), to = str(r[1]).split(/\s+·\s+/);
+        if (i > 4 && names[tab] && str(r[1]) && !setup) out.teams[dkey(names[tab])] = to.length > 1 ? { contact: to[0], email: to[1] } : /@/.test(to[0]) ? { contact: '', email: to[0] } : { contact: to[0], email: '' };
+      });
+      var bits = str((summary.rows[1] || [])[0]).split(/\s+·\s+/).slice(1);
+      if (!setup) bits.forEach(function (x) { if (/^Prepared by /.test(x)) out.me.name = x.slice(12); else out.me.org = x; });
+    }
+    if (!out.hires.length) throw new Error('no roster');
+    return out;
+  }
+
+  // ------------------------------------------------------------------ reading a pasted list
+  function clean(s) { return s.trim().replace(/^"+|"+$/g, '').trim().replace(/\s+/g, ' '); }
+  function split(line, d) {
+    if (d === '  ') return line.trim().split(/\s{2,}/).map(clean);
+    var out = [], cur = '', q = false;
+    for (var i = 0; i < line.length; i++) {
+      var c = line[i];
+      if (q && c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = !q; else if (c === d && !q) { out.push(clean(cur)); cur = ''; } else cur += c;
+    }
+    out.push(clean(cur)); return out;
+  }
+  function column(cellText) {
+    var h = lower(cellText).replace(/[^a-z0-9]/g, ''), has = function (list) { return list.some(function (x) { return h.indexOf(x) >= 0; }); };
+    var boss = has(['manager', 'supervisor', 'mgr', 'leader', 'reportsto', 'director']);
+    if (!h) return null;
+    if (has(['mail'])) return boss ? 'mgrEmail' : null;
+    if (boss) return 'mgr';
+    if (['first', 'firstname', 'namefirst', 'fname', 'givenname', 'preferredname'].indexOf(h) >= 0) return 'first';
+    if (['last', 'lastname', 'namelast', 'lname', 'surname', 'familyname'].indexOf(h) >= 0) return 'last';
+    if (has(['terminat', 'termdate', 'separat', 'lastday', 'enddate']) || h === 'term') return 'term';
+    if (has(['newhiredate', 'rehire', 'newstart', 'returndate'])) return 'rehire';
+    if (has(['start', 'hiredate', 'dateofhire', 'doh', 'hired', 'orientation']) || h === 'date') return 'start';
+    if (has(['dept', 'department', 'unit', 'costcenter', 'division', 'area', 'team']) && !has(['member'])) return 'dept';
+    if (has(['name', 'employee', 'newhire', 'hire', 'associate', 'staff', 'teammember']) && h.slice(-2) !== 'id' && !has(['number'])) return 'name';
+    return null;
+  }
+  function mapHeader(cells) { var m = {}; cells.forEach(function (c, i) { var k = column(c); if (k && m[k] == null) m[k] = i; }); return m; }
+  var PAYROLL = ['Name - Last', 'Name - First', 'Department Desc', 'Hire Date', 'New Hire Date', 'Termination Date'];
+  /** Whether rows with no header look like the payroll export: surname, given name, department, hire date. */
+  function fitsPayroll(rows, td) {
+    var realRows = rows.filter(function (r) { return r.some(function (x) { return x; }); }); if (!realRows.length) return false;
+    var nameLike = function (x) { return x && parseDate(x, td) == null && /[A-Za-zÀ-ɏ]/.test(x); };
+    var ok = realRows.filter(function (r) { return nameLike(r[0]) && nameLike(r[1]) && parseDate(r[3] || '', td) != null && parseDate(r[2] || '', td) == null; }).length;
+    if (ok < realRows.length * 0.7) return false;
+    return realRows.filter(function (r) { return r[0] && r[0].indexOf(' ') < 0; }).length >= realRows.length * 0.25;
+  }
+  function parseList(text, td) {
+    var lines = text.replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).filter(function (l) { return l.trim(); });
+    var out = { hires: [], skipped: [], read: '' }; if (!lines.length) return out;
+    var d = lines.some(function (l) { return l.indexOf('\t') >= 0; }) ? '\t' : null;
+    if (!d) { var best = [',', ';', '|'].sort(function (a, b) { return lines.filter(function (l) { return l.indexOf(b) >= 0; }).length - lines.filter(function (l) { return l.indexOf(a) >= 0; }).length; })[0]; d = lines.filter(function (l) { return l.indexOf(best) >= 0; }).length * 2 >= lines.length ? best : '  '; }
+    var rows = lines.map(function (l) { return split(l, d); }), at = -1;
+    for (var i = 0; i < Math.min(5, rows.length) && at < 0; i++) if (rows[i].filter(column).length >= 2 && !rows[i].some(function (x) { return parseDate(x, td) != null; })) at = i;
+    var body = rows.slice(at + 1), cols = at >= 0 ? mapHeader(rows[at]) : fitsPayroll(body, td) ? mapHeader(PAYROLL) : null;
+    out.read = at >= 0 ? 'by its header row' : cols ? 'as the payroll export (last, first, department, hire date, new hire date, termination date)' : 'by what each row holds (name, department, manager, the date as the start date)';
+    body.forEach(function (cells, n) {
+      if (!cells.some(function (x) { return x; })) return;
+      var raw = lines[n + at + 1].trim().replace(/\t/g, '  '), h = null;
+      if (cols) {
+        var get = function (k) { return cols[k] == null ? '' : cells[cols[k]] || ''; }, hired = parseDate(get('start'), td), re = parseDate(get('rehire'), td), start = re != null ? re : hired;
+        if (start == null && cols.start == null && cols.rehire == null) cells.some(function (x) { start = parseDate(x, td); return start != null; });
+        if (start != null) {
+          var term = parseDate(get('term'), td);
+          h = { name: personName(get('name') || [get('first'), get('last')].filter(function (x) { return x; }).join(' ')), dept: get('dept'), mgr: personName(get('mgr')), mgrEmail: get('mgrEmail'), start: start,
+            rehire: re != null && re !== hired, first: re != null && hired != null && hired !== re ? hired : null, term: term != null && term >= start ? term : null };
+        }
+      } else {
+        var s0 = null, mail = '', words = [];
+        cells.forEach(function (x) { if (!x) return; var e = s0 == null ? parseDate(x, td) : null; if (e != null) s0 = e; else if (x.indexOf('@') >= 0 && x.indexOf(' ') < 0) { if (!mail) mail = x; } else words.push(x); });
+        if (s0 != null) h = { name: personName(words[0] || ''), dept: words[1] || '', mgr: personName(words[2] || ''), mgrEmail: mail, start: s0, rehire: false, first: null, term: null };
+      }
+      if (!h) out.skipped.push(raw + ' (no start date found)'); else if (!h.name) out.skipped.push(raw + ' (no name found)'); else out.hires.push(h);
+    });
+    // A manager's address given on one row is their address on every row.
+    var known = {}; out.hires.forEach(function (h) { if (h.mgr && h.mgrEmail) known[lower(h.mgr)] = h.mgrEmail; });
+    out.hires.forEach(function (h) { if (!h.mgrEmail && h.mgr) h.mgrEmail = known[lower(h.mgr)] || ''; });
+    return out;
+  }
+  /** Adds a list to the roster the way the phone does: nobody twice, terminations picked up, a return starts over. */
+  function mergeList(parsed, past, td) {
+    var n = { added: 0, same: 0, back: 0, left: 0 };
+    parsed.forEach(function (p) {
+      var same = S.hires.filter(function (h) { return lower(h.name) === lower(p.name) && h.start === p.start; })[0];
+      var back = !same && p.rehire ? S.hires.filter(function (h) { return lower(h.name) === lower(p.name) && h.start < p.start; })[0] : null;
+      if (same) {
+        if (p.term != null && same.term == null) n.left++;
+        same.dept = p.dept || same.dept; same.mgr = same.mgr || p.mgr; same.mgrEmail = same.mgrEmail || p.mgrEmail; same.rehire = same.rehire || p.rehire;
+        if (same.first == null) same.first = p.first; if (p.term != null) same.term = p.term; n.same++;
+      } else if (back) {
+        back.first = back.first != null ? back.first : p.first != null ? p.first : back.start;
+        back.dept = p.dept || back.dept; back.start = p.start; back.done = {}; back.rehire = true; back.term = p.term; n.back++;
+      } else {
+        var h = { name: p.name, dept: p.dept, mgr: p.mgr, mgrEmail: p.mgrEmail, start: p.start, rehire: p.rehire, first: p.first, term: p.term, done: {} };
+        if (past) MS.forEach(function (m) { if (m.due(h.start) < td) h.done[m.k] = m.due(h.start); });
+        S.hires.push(h); n.added++;
+      }
+    });
+    return n;
+  }
+
+  // ------------------------------------------------------------------ a draft Outlook opens
+  function b64(bytes) { var s = '', i; for (i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/(.{76})/g, '$1\r\n'); }
+  function word(s) { return /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + btoa(String.fromCharCode.apply(null, enc.encode(s))) + '?='; }
+  function fileName(s) { return s.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /** An unsent message, as a file: classic Outlook opens it as a draft from your own account, attachment in place. */
+  function eml(to, name, subject, body, attachName, attachBytes) {
+    var bound = '----=_draft_' + Math.random().toString(36).slice(2) + Date.now().toString(36), addr = to.replace(/[\r\n<>]/g, '').trim();
+    var ascii = attachName.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+    var lines = ['X-Unsent: 1'];
+    if (addr) lines.push('To: ' + (name ? '"' + word(name.replace(/["\r\n]/g, '')) + '" ' : '') + '<' + addr + '>');
+    lines.push('Subject: ' + word(subject), 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary="' + bound + '"', '',
+      '--' + bound, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(enc.encode(body.replace(/\r?\n/g, '\r\n'))), '',
+      '--' + bound, 'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name="' + ascii + '"', 'Content-Transfer-Encoding: base64',
+      'Content-Disposition: attachment; filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(attachName), '', b64(attachBytes), '', '--' + bound + '--', '');
+    return enc.encode(lines.join('\r\n'));
+  }
+  function download(bytes, name, type) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: type })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  var XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  function draftGroup(g) {
+    var td = today(), mail = teamEmail(g, td), label = fileName(g.label);
+    download(eml(g.email, g.contact, mail.subject, mail.body, 'New hire check-ins - ' + label + '.xlsx', groupBook(g, td)), 'Check-ins - ' + label + '.eml', 'message/rfc822');
+  }
+
+  // ------------------------------------------------------------------ the page
+  function say(text, tone) { said.textContent = text; said.className = tone || ''; }
+  function touched() { dirty = true; el('save').classList.add('hot'); }
+  function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function render() {
+    var td = today(), box = el('roster'), any = S.hires.length > 0;
+    box.textContent = '';
+    ['save', 'all', 'lead', 'print'].forEach(function (id) { el(id).disabled = !any; });
+    var counts = function (c) {
+      var n = node('span', 'n');
+      n.appendChild(document.createTextNode(plural(c.active, 'hire') + ' \u00b7 ')); n.appendChild(node('b', c.over ? 'bad' : '', c.over + ' past due'));
+      n.appendChild(document.createTextNode(' \u00b7 ')); n.appendChild(node('b', c.soon ? 'warn' : '', c.soon + ' due soon')); n.appendChild(document.createTextNode(' \u00b7 ' + c.done + ' in'));
+      return n;
+    };
+    managers().forEach(function (g) {
+      var sec = node('section', 'team'), hd = node('header');
+      hd.appendChild(node('h2', '', g.known ? g.label : g.teams[0].heading)); hd.appendChild(counts(tally(g.hires, td))); hd.appendChild(node('span', 'sp'));
+      var who = node('input'), mail = node('input', 'mail'), go = node('button', 'btn draft', 'Draft email');
+      who.type = 'text'; who.placeholder = 'goes to (name)'; who.value = g.contact; who.setAttribute('aria-label', 'Who gets ' + g.teams.map(function (x) { return x.heading; }).join(', '));
+      mail.type = 'email'; mail.placeholder = 'their email'; mail.value = g.email; mail.setAttribute('aria-label', 'Their email');
+      // What is typed here is for every department under this heading.
+      var keep = function () {
+        g.contact = who.value.trim(); g.email = mail.value.trim(); g.label = g.contact || g.email || g.teams[0].heading;
+        g.teams.forEach(function (x) { S.teams[dkey(x.heading)] = { contact: g.contact, email: g.email, name: x.heading }; x.contact = g.contact; x.email = g.email; });
+        touched();
+      };
+      who.addEventListener('input', keep); mail.addEventListener('input', keep);
+      go.type = 'button'; go.addEventListener('click', function () { draftGroup(g); say('Draft for ' + g.label + ' is in your downloads. Open it and Outlook shows it ready to send' + (g.email ? '.' : '; it has no address yet.'), 'ok'); });
+      hd.appendChild(who); hd.appendChild(mail); hd.appendChild(go); sec.appendChild(hd);
+      g.teams.forEach(function (team) {
+      if (g.known) {
+        var dh = node('div', 'dept'), off = node('button', 'mini', 'someone else gets this');
+        dh.appendChild(node('h3', '', team.heading)); dh.appendChild(counts(tally(team.hires, td)));
+        off.type = 'button'; off.addEventListener('click', function () { S.teams[dkey(team.heading)] = { contact: '', email: '', name: team.heading }; touched(); render(); });
+        dh.appendChild(off); sec.appendChild(dh);
+      }
+      var wrap = node('div', 'scroll'), table = node('table'), thead = node('thead'), tr = node('tr'), tb = node('tbody');
+      ['Team member', 'Start'].concat(MS.map(function (m) { return m.head; }), ['']).forEach(function (x) { tr.appendChild(node('th', '', x)); });
+      thead.appendChild(tr); table.appendChild(thead);
+      team.hires.forEach(function (h) {
+        var row = node('tr', h.term != null ? 'left' : ''), th = node('th', '', h.name);
+        th.scope = 'row';
+        if (h.rehire) th.appendChild(node('span', 'tag', 'Rehire'));
+        if (h.term != null) th.appendChild(node('span', 'tag gone', 'Terminated ' + short(h.term)));
+        row.appendChild(th); row.appendChild(node('td', '', medium(h.start)));
+        MS.forEach(function (m) {
+          var st = status(h, m, td), cellNode = node('td'), b = node('button', 'box ' + st);
+          b.type = 'button';
+          b.appendChild(node('small', '', st === 'done' ? 'in' : st === 'over' ? 'past due' : st === 'soon' ? 'due soon' : st === 'closed' ? 'n/a' : 'due'));
+          b.appendChild(document.createTextNode(st === 'done' ? short(h.done[m.k]) : st === 'closed' ? '–' : short(m.due(h.start))));
+          b.setAttribute('aria-label', h.name + ', ' + m.label + (st === 'done' ? ', received ' + medium(h.done[m.k]) + '. Click to undo.' : ', due ' + medium(m.due(h.start)) + '. Click when it is in.'));
+          b.addEventListener('click', function () { if (h.done[m.k] != null) delete h.done[m.k]; else h.done[m.k] = today(); touched(); render(); });
+          cellNode.appendChild(b); row.appendChild(cellNode);
+        });
+        var end = node('td'), gone = node('button', 'mini', h.term != null ? 'still here' : 'has left'), del = node('button', 'mini', 'remove');
+        gone.type = del.type = 'button';
+        gone.addEventListener('click', function () { h.term = h.term != null ? null : today(); touched(); render(); });
+        del.addEventListener('click', function () { if (!confirm('Remove ' + h.name + ' from the roster?')) return; S.hires.splice(S.hires.indexOf(h), 1); touched(); render(); });
+        end.appendChild(gone); end.appendChild(del); row.appendChild(end); tb.appendChild(row);
+      });
+      table.appendChild(tb); wrap.appendChild(table); sec.appendChild(wrap);
+      });
+      box.appendChild(sec);
+    });
+  }
+
+  async function load(file, h) {
+    if (!file) return;
+    if (dirty && !confirm('The roster on screen has changes that are not saved. Open this workbook instead?')) return;
+    try {
+      var got = fromBook(readBook(await unzip(await file.arrayBuffer())), today());
+      S = got; handle = h || null; dirty = false; el('save').classList.remove('hot');
+      el('me').value = S.me.name; el('org').value = S.me.org;
+      el('fname').textContent = file.name + ' · ' + plural(S.hires.length, 'person'); drop.classList.add('has');
+      say(handle ? 'Opened. Save writes straight back to this file.' : 'Opened. Save gives you the updated workbook to put in its place.', 'ok');
+      render();
+    } catch (e) {
+      say(e.message === 'no roster' ? 'That workbook has no Roster tab and no department tabs this page can read.' : 'That is not an Excel workbook this page can read.', 'bad');
+    }
+  }
+  var PICK = { types: [{ description: 'Excel workbook', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] };
+  drop.addEventListener('click', function (e) {
+    if (!window.showOpenFilePicker) return;
+    e.preventDefault();
+    window.showOpenFilePicker(PICK).then(function (hs) { return hs[0].getFile().then(function (f) { return load(f, hs[0]); }); }).catch(function () {});
+  });
+  el('file').addEventListener('change', function (e) { load(e.target.files[0], null); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) {
+    var item = e.dataTransfer.items && e.dataTransfer.items[0], file = e.dataTransfer.files[0];
+    if (item && item.getAsFileSystemHandle) item.getAsFileSystemHandle().then(function (h) { load(file, h && h.kind === 'file' ? h : null); }, function () { load(file, null); });
+    else load(file, null);
+  });
+
+  t.addEventListener('input', function () { el('merge').disabled = !t.value.trim(); });
+  el('merge').addEventListener('click', function () {
+    var td = today(), got = parseList(t.value, td);
+    if (!got.hires.length) { say('Nobody could be read from that. Each row needs a name and a start date.' + (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 5).join(' | ') : ''), 'bad'); return; }
+    var n = mergeList(got.hires, el('past').checked, td);
+    t.value = ''; el('merge').disabled = true; touched(); render();
+    say(plural(got.hires.length, 'row') + ' read ' + got.read + ': ' + n.added + ' new, ' + n.same + ' already here' + (n.back ? ', ' + n.back + ' back as a rehire' : '') + (n.left ? ', ' + n.left + ' now terminated' : '') + '.' +
+      (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 8).join(' | ') + (got.skipped.length > 8 ? ' | and ' + (got.skipped.length - 8) + ' more' : '') : ''), got.skipped.length ? '' : 'ok');
+  });
+  /** "Manager, email, department" rows, or "Manager <email>: department; department". Returns [{contact, email, depts}]. */
+  function parseOwners(text) {
+    var out = [], last = null;
+    text.replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var cells, head, m;
+      if (line.indexOf('\t') >= 0) cells = line.split('\t').map(clean);
+      else if ((m = /^([^:]+?)(?:\s+has)?\s*:\s*(.+)$/.exec(line))) cells = [m[1]].concat(m[2].split(/[;,]/)).map(clean);
+      else cells = line.trim().split(/\s{2,}|\s*\|\s*/).map(clean);
+      if (/^(manager|name|goes to|supervisor|nurse manager)$/i.test(cells[0])) return;
+      if (cells[0]) {
+        head = cells.shift(); m = /^(.*?)\s*<?([^\s<>]+@[^\s<>]+)>?\s*$/.exec(head);
+        last = { contact: personName(m ? m[1] : head), email: m ? m[2] : '', depts: [] }; out.push(last);
+      }
+      if (!last) return;
+      cells.forEach(function (c) { if (!c) return; if (c.indexOf('@') >= 0 && c.indexOf(' ') < 0) { if (!last.email) last.email = c.replace(/[<>]/g, ''); } else c.split(';').map(clean).forEach(function (d) { if (d) last.depts.push(d); }); });
+    });
+    // The same manager on several rows is one manager.
+    var by = {}, merged = [];
+    out.forEach(function (o) { var k = lower(o.contact); if (!by[k]) { by[k] = o; merged.push(o); } else { by[k].depts = by[k].depts.concat(o.depts); by[k].email = by[k].email || o.email; } });
+    return merged.filter(function (o) { return o.depts.length; });
+  }
+  el('w').addEventListener('input', function () { el('set').disabled = !el('w').value.trim(); });
+  el('set').addEventListener('click', function () {
+    var owners = parseOwners(el('w').value), on = {}, n = 0, missing = [];
+    if (!owners.length) { say('No manager with a department could be read from that. Give each row a manager and a department.', 'bad'); return; }
+    S.hires.forEach(function (h) { on[dkey(h.dept || 'No department')] = 1; });
+    owners.forEach(function (o) { o.depts.forEach(function (d) { S.teams[dkey(d)] = { contact: o.contact, email: o.email, name: d }; n++; if (!on[dkey(d)]) missing.push(d); }); });
+    var bare = managers().filter(function (g) { return !g.known; }).map(function (g) { return g.teams[0].heading; });
+    el('w').value = ''; el('set').disabled = true; touched(); render();
+    say(plural(n, 'department') + ' set for ' + plural(owners.length, 'manager') + '.' +
+      (missing.length ? '\nNot on the roster (check the spelling; kept in case someone is hired there): ' + missing.join(', ') : '') +
+      (bare.length ? '\nStill with nobody: ' + bare.join(', ') : ''), missing.length || bare.length ? '' : 'ok');
+  });
+  el('me').addEventListener('input', function () { S.me.name = el('me').value.trim(); touched(); });
+  el('org').addEventListener('input', function () { S.me.org = el('org').value.trim(); touched(); });
+  el('asof').value = iso(now());
+  el('asof').addEventListener('change', render);
+
+  el('save').addEventListener('click', async function () {
+    var bytes = masterBook(today()), done = function (text) { dirty = false; el('save').classList.remove('hot'); say(text, 'ok'); };
+    if (handle) {
+      try { var w = await handle.createWritable(); await w.write(bytes); await w.close(); done('Saved to ' + handle.name + '.'); return; }
+      catch (e) { download(bytes, handle.name, XLSX); done('Could not write to ' + handle.name + ' (it may be open in Excel). The updated workbook is in your downloads instead: put it in place of the old one.'); return; }
+    }
+    download(bytes, 'New hire check-ins.xlsx', XLSX);
+    done('The workbook is in your downloads. Keep it somewhere safe on this computer: it is the only record, and what you open here next time.');
+  });
+  el('all').addEventListener('click', function () {
+    var gs = managers(), i = 0;
+    (function next() { if (i >= gs.length) return; draftGroup(gs[i++]); setTimeout(next, 350); })();
+    var bare = gs.filter(function (x) { return !x.email; }).map(function (x) { return x.label; });
+    say(plural(gs.length, 'draft') + ' in your downloads, one for each manager (your browser may ask once to allow several files).' + (bare.length ? '\nNo address yet for: ' + bare.join(', ') : ''), bare.length ? '' : 'ok');
+  });
+  el('lead').addEventListener('click', function () {
+    var td = today(), body = 'Hello,\n\nAttached is the new hire check-in and evaluation report as of ' + long(td) + '.\n\n' + summaryLine(td) + '\n\nThank you,\n' + signature() + '\n';
+    download(eml('', '', 'New hire check-in report: ' + medium(td), body, 'New hire check-in report ' + iso(td) + '.xlsx', leadershipBook(td)), 'Check-in report ' + iso(td) + '.eml', 'message/rfc822');
+    say('The leadership draft is in your downloads, with the report attached as a workbook. Add who it goes to in Outlook.', 'ok');
+  });
+
+  // The report for leadership, laid out for paper: printing shows this and nothing else.
+  function hesc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function report(td) {
+    var L = leadershipRows(td), c = L.total;
+    var tile = function (v, l, bad) { return '<div class="tile' + (bad ? ' bad' : '') + '"><div class="v">' + v + '</div><div class="l">' + l + '</div></div>'; };
+    var counts = function (name, first, rows) {
+      return '<h2>' + name + '</h2><table><thead><tr><th>' + first + '</th><th class="r">New hires</th><th class="r">Received</th><th class="r">Past due</th><th class="r">Due soon</th><th class="r">Completion</th></tr></thead><tbody>' +
+        rows.map(function (r) { var x = r[1]; return '<tr><th scope="row">' + hesc(r[0]) + '</th><td class="r">' + x.active + '</td><td class="r">' + x.done + '</td><td class="r' + (x.over ? ' badtext' : '') + '">' + x.over + '</td><td class="r">' + x.soon + '</td><td class="r">' + (x.pct == null ? 'nothing due yet' : x.pct + '%') + '</td></tr>'; }).join('') + '</tbody></table>';
+    };
+    var items = function (name, label, list, n, bad, none) {
+      if (!list.length) return '<h2>' + name + '</h2><p class="empty">' + none + '</p>';
+      return '<h2>' + name + '</h2><table><thead><tr><th>Employee</th><th>Department</th>' + (L.mgr ? '<th>Manager</th>' : '') + '<th>Item</th><th>Due</th><th class="r">' + label + '</th></tr></thead><tbody>' +
+        list.map(function (i) { return '<tr><th scope="row">' + hesc(i.h.name + (i.h.rehire ? ' (rehire)' : '')) + '</th><td>' + hesc(i.h.dept || 'No department') + '</td>' + (L.mgr ? '<td>' + hesc(i.h.mgr || 'No manager listed') + '</td>' : '') + '<td>' + i.m.label + '</td><td>' + medium(i.due) + '</td><td class="r' + (bad ? ' badtext' : '') + '">' + n(i) + '</td></tr>'; }).join('') + '</tbody></table>';
+    };
+    return '<div class="hd"><div><div class="eyebrow">' + hesc(S.me.org || 'Human Resources') + '</div><h1>New Hire Check-in &amp; Evaluation Report</h1><div class="sub">30, 60 and 90-day check-ins, 90-day evaluations, 6-month and 1-year check-ins</div></div>' +
+      '<div class="stamp"><b>As of ' + long(td) + '</b>' + (S.me.name ? 'Prepared by ' + hesc(S.me.name) : '') + '</div></div>' +
+      '<div class="tiles">' + tile(c.active, 'New hires tracked' + (c.term ? ' (' + c.term + ' more terminated)' : '')) + tile(c.pct == null ? '–' : c.pct + '%', 'Completion of items due to date') + tile(c.over, 'Past due', c.over > 0) + tile(L.soon.length, 'Due in the next ' + LOOKAHEAD + ' days') + '</div>' +
+      '<p class="summary">' + hesc(summaryLine(td)) + '</p>' + counts('By department', 'Department', L.depts) + (L.owners.length ? counts('By manager', 'Manager', L.owners) : '') + counts('By milestone', 'Milestone', L.miles) +
+      items('Past due', 'Days past due', L.od, function (i) { return td - i.due; }, true, 'Nothing is past due.') + items('Due in the next ' + LOOKAHEAD + ' days', 'Days out', L.soon, function (i) { return i.due - td; }, false, 'Nothing comes due in this window.') +
+      (L.left.length ? '<h2>Terminated during tracking</h2><table><thead><tr><th>Employee</th><th>Department</th><th>Start date</th><th>Terminated</th><th class="r">Received before leaving</th></tr></thead><tbody>' +
+        L.left.map(function (h) { return '<tr><th scope="row">' + hesc(h.name) + '</th><td>' + hesc(h.dept || 'No department') + '</td><td>' + medium(h.start) + '</td><td>' + medium(h.term) + '</td><td class="r">' + Object.keys(h.done).length + ' of ' + MS.length + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+      '<p class="method">Completion is the share of items received out of all items that have reached their due date (items received early count as received). Past due means not received by the due date. Nothing is counted as due or past due for an employee who has been terminated. For a rehire, dates count from the rehire date. Check-ins fall 30, 60 and 90 days, 6 months and 1 year after the start date; the 90-day evaluation falls with the 90-day check-in.</p>' +
+      '<p class="foot">Confidential: personnel information. For the named recipient only.</p>';
+  }
+  el('print').addEventListener('click', function () { el('report').innerHTML = report(today()); window.print(); });
+  window.addEventListener('afterprint', function () { el('report').textContent = ''; });
+
+  el('back').addEventListener('click', function () {
+    if (history.length > 1) history.back();
+    else location.search = location.search.replace(/&checkins\b=?/, '');
+  });
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('pagehide', function () { t.value = ''; S = { hires: [], teams: {}, me: { name: '', org: '' } }; handle = null; });
+  render();
+})();
+</script>
+</body></html>

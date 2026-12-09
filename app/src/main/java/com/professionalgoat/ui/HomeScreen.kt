@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,7 +56,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.professionalgoat.CasesActivity
 import com.professionalgoat.CheckInsActivity
+import com.professionalgoat.cases.Case
+import com.professionalgoat.cases.Cases
 import com.professionalgoat.PeopleActivity
 import com.professionalgoat.ReportActivity
 import com.professionalgoat.TasksActivity
@@ -66,10 +70,12 @@ import com.professionalgoat.checkins.DropInbox
 import com.professionalgoat.checkins.HireImport
 import com.professionalgoat.checkins.Hire
 import com.professionalgoat.checkins.Item
+import com.professionalgoat.checkins.PortalUpdate
 import com.professionalgoat.checkins.Sender
 import com.professionalgoat.checkins.Tally
 import com.professionalgoat.data.CalendarEvent
 import com.professionalgoat.data.CalendarRepository
+import com.professionalgoat.data.CaseRepository
 import com.professionalgoat.data.HireRepository
 import com.professionalgoat.data.Person
 import com.professionalgoat.data.PersonRepository
@@ -109,6 +115,12 @@ data class HomeState(
     val version: String,
     /** New hires sent from the paste page and not yet reviewed. */
     val received: Int = 0,
+    /** Injury cases and leaves, under placeholders. */
+    val cases: List<Case> = emptyList(),
+    /** Notes about cases sent from the paste page and not yet filed. */
+    val caseNotes: Int = 0,
+    /** An update to the site's plugin, held there until approved here. */
+    val portalUpdate: PortalUpdate? = null,
     val zone: ZoneId = ZoneId.systemDefault(),
 )
 
@@ -116,6 +128,7 @@ class HomeActions(
     val openCheckIns: () -> Unit = {},
     val addHires: () -> Unit = {},
     val openTasks: () -> Unit = {},
+    val openCases: () -> Unit = {},
     val openPeople: () -> Unit = {},
     val voiceNote: () -> Unit = {},
     val leadershipReport: () -> Unit = {},
@@ -125,6 +138,7 @@ class HomeActions(
     val completeTask: (Task) -> Unit = {},
     val receive: (Item) -> Unit = {},
     val dismissBrief: (Brief) -> Unit = {},
+    val reviewPortalUpdate: () -> Unit = {},
 )
 
 /**
@@ -210,10 +224,17 @@ fun HomeScreen(
 
     // A list sent from the paste page: collected whenever Home is up, shown until reviewed.
     var received by remember { mutableIntStateOf(0) }
+    var cases by remember { mutableStateOf(listOf<Case>()) }
+    var caseNotes by remember { mutableIntStateOf(0) }
+    var portalUpdate by remember { mutableStateOf(PortalUpdate.parse(settings.dropUpdate)) }
+    var showPortalUpdate by remember { mutableStateOf(false) }
     LaunchedEffect(resumeTick) {
+        cases = withContext(Dispatchers.IO) { try { CaseRepository(context).load() } catch (_: Exception) { emptyList() } }
         while (true) {
             received = withContext(Dispatchers.IO) {
                 DropInbox.collect(settings)
+                caseNotes = settings.casePending.lines().count { it.isNotBlank() }
+                portalUpdate = PortalUpdate.parse(settings.dropUpdate)
                 settings.dropPending.takeIf { it.isNotBlank() }?.let { HireImport.parse(it, today, settings.hireHeader).hires.size } ?: 0
             }
             if (!settings.dropPaired) break
@@ -228,11 +249,12 @@ fun HomeScreen(
     }
 
     HomeContent(
-        state = HomeState(now, hasCalendar, events, tasks, people, hires, briefs, deskState, aiDigest ?: localDigest, version, received),
+        state = HomeState(now, hasCalendar, events, tasks, people, hires, briefs, deskState, aiDigest ?: localDigest, version, received, cases, caseNotes, portalUpdate),
         actions = HomeActions(
             openCheckIns = { context.startActivity(Intent(context, CheckInsActivity::class.java)) },
             addHires = { context.startActivity(Intent(context, CheckInsActivity::class.java).putExtra(CheckInsActivity.EXTRA_ADD, true)) },
             openTasks = { context.startActivity(Intent(context, TasksActivity::class.java)) },
+            openCases = { context.startActivity(Intent(context, CasesActivity::class.java)) },
             openPeople = { context.startActivity(Intent(context, PeopleActivity::class.java)) },
             voiceNote = voiceNote,
             leadershipReport = {
@@ -251,6 +273,7 @@ fun HomeScreen(
             },
             clockFace = onClockFace,
             settings = { showSettings = true },
+            reviewPortalUpdate = { showPortalUpdate = true },
             grantCalendar = onGrantCalendar,
             completeTask = { t -> tasksRepo.setDone(t.id, true); tasks = tasksRepo.open() },
             receive = { item -> hiresRepo.setDone(item.hire.id, item.milestone, today); hires = hiresRepo.load() },
@@ -262,6 +285,12 @@ fun HomeScreen(
         ),
     )
 
+    portalUpdate?.takeIf { showPortalUpdate }?.let { update ->
+        PortalUpdateDialog(settings = settings, update = update, onDone = { decided ->
+            showPortalUpdate = false
+            if (decided) { settings.dropUpdate = ""; portalUpdate = null }
+        })
+    }
     if (showSettings) {
         SettingsDialog(settings = settings, onDismiss = { showSettings = false }, onDeskChanged = onDeskChanged)
     }
@@ -399,6 +428,24 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
             }
         }
 
+        // An update to the site's plugin waits there until it is approved here.
+        state.portalUpdate?.let { update ->
+            item {
+                Text(
+                    text = "Portal update ${update.version} is waiting for your approval · Review",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF05240F),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.tertiary)
+                        .clickable(onClick = actions.reviewPortalUpdate)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+        }
+
         // -------------------------------------------------------- check-ins
         item {
             HomeCard {
@@ -470,6 +517,33 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
             }
         }
 
+        // -------------------------------------------------------------- cases
+        // Only once there is something to show: doctor visits and returns coming up, and notes waiting to be filed.
+        val caseAttention = Cases.attention(state.cases, today)
+        if (caseAttention.isNotEmpty() || state.caseNotes > 0) item {
+            HomeCard {
+                val open = state.cases.count { it.isOpen }
+                CardTitle("Cases · $open open", "See all", actions.openCases)
+                if (state.caseNotes > 0) {
+                    Text(
+                        text = (if (state.caseNotes == 1) "1 note" else "${state.caseNotes} notes") + " received from your computer · File",
+                        fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink.Jade,
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = actions.openCases).padding(vertical = 6.dp),
+                    )
+                }
+                caseAttention.take(3).forEach { a ->
+                    Row(modifier = Modifier.fillMaxWidth().clickable(onClick = actions.openCases).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(a.case.person, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink.Ghost, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(a.what, fontSize = 13.sp, color = if (a.overdue(today)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
+                        }
+                        a.on?.let { Text(it.format(homeDay), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (a.overdue(today)) MaterialTheme.colorScheme.error else Ink.Gold) }
+                    }
+                }
+                if (caseAttention.size > 3) Text("and ${caseAttention.size - 3} more", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+
         // -------------------------------------------------------- follow-ups
         item {
             HomeCard {
@@ -507,12 +581,15 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
                     HomeTile(Icons.Filled.CheckCircle, "Check-ins", Modifier.weight(1f).fillMaxHeight(), actions.openCheckIns)
+                    HomeTile(Icons.Filled.Warning, "Cases", Modifier.weight(1f).fillMaxHeight(), actions.openCases)
                     HomeTile(Icons.AutoMirrored.Filled.List, "Follow-ups", Modifier.weight(1f).fillMaxHeight(), actions.openTasks)
-                    HomeTile(Icons.Filled.Person, "People", Modifier.weight(1f).fillMaxHeight(), actions.openPeople)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+                    HomeTile(Icons.Filled.Person, "People", Modifier.weight(1f).fillMaxHeight(), actions.openPeople)
                     HomeTile(Icons.Filled.Add, "Add hires", Modifier.weight(1f).fillMaxHeight(), actions.addHires)
                     HomeTile(Icons.Filled.Email, "Leadership report", Modifier.weight(1f).fillMaxHeight(), actions.leadershipReport)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
                     HomeTile(Icons.Filled.Create, "Voice note", Modifier.weight(1f).fillMaxHeight(), actions.voiceNote)
                 }
             }
