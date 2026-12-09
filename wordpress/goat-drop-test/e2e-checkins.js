@@ -125,6 +125,49 @@ const LIST = [
   c = await clip();
   ok('the leadership report is copied the same way', c['text/plain'].startsWith('New hire check-in report: Dec 2, 2026') && /By supervisor/.test(c['text/html']) && /Brandt, Ana/.test(c['text/html']) && /has the most outstanding/.test(c['text/plain']), c['text/plain']);
   ok('none of that downloaded anything', files.length === 0, files);
+
+  // --- one supervisor's own file, the forms, the 90-day link
+  const save = async (p, who) => { const [d] = await Promise.all([p.waitForEvent('download'), p.locator(`.team:has(h2:text-is("${who}")) .copy.file`).click()]); const to = out + '/' + d.suggestedFilename(); await d.saveAs(to); return { name: d.suggestedFilename(), files: unzip(fs.readFileSync(to)) }; };
+  let own = await save(page, 'Lee, Sam'), all = Object.values(own.files).join('\n');
+  ok('Save their file gives that supervisor their people and nobody else', own.name === 'Check-ins - Lee, Sam.xlsx' && (own.files['xl/workbook.xml'].match(/<sheet /g) || []).length === 1 && all.includes('Park, Kim') && all.includes('Okafor, Dana') && !/Nguyen|De La Cruz|Quinn|Wells|sam\.lee@/.test(all), own.name);
+  ok('their tab has no Status column, and says how a rehire and a leaver are shown', !/>Status</.test(all) && />Name in blue</.test(all) && />Name in grey</.test(all) && /use the employee’s job description as the evaluation form/.test(all));
+  let formsFile = null;
+  try {
+    formsFile = out + '/made-up forms.xlsx';
+    execFileSync('python3', ['-I', '-c', `
+import sys, openpyxl
+wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Form text'
+ws.append(['Form text']); ws.append(['made up for the test']); ws.append([]); ws.append(['Form', 'Line', 'Text'])
+for r in [('30-day', 'title', 'THIRTY DAY CHAT'), ('30-day', 'field', 'NAME:'), ('30-day', 'heading', 'Questions'), ('30-day', 'question', '1. How is the coffee?'), ('30-day', 'question', 'Is the chair comfortable?'), ('30-day', 'signature', 'Please sign'), ('30 day', 'box', 'Anything to follow up'),
+          ('90-day', 'title', 'NINETY DAY CHAT'), ('90-day', 'wobble', 'An unknown kind of line is plain text'), ('weekly', 'title', 'Not a form this page knows')]:
+    ws.append(list(r))
+wb.save(sys.argv[1])`, formsFile]);
+  } catch (e) { formsFile = null; console.log('  skip  (no python3 with openpyxl to make a forms file)'); }
+  if (formsFile) {
+    await page.setInputFiles('#file', formsFile); await page.waitForFunction(() => /check-in forms are in: 30-day, 90-day/.test(document.getElementById('said').textContent));
+    ok('a forms file is added to what is open, not opened in its place', (await names()).length === 7 && (await page.inputValue('.team:has(h2:text-is("Lee, Sam")) input[type=email]')) === 'sam.lee@example.org');
+  }
+  const jd = page.locator('.team:has(h2:text-is("Lee, Sam")) input.jd');
+  await jd.fill('javascript:alert(1)'); await jd.blur();
+  ok('a link that is not a web address is not kept', /has to start with http/.test(await page.textContent('#said')));
+  await jd.fill('https://drive.example.org/jd/lee?x=1&y=2'); await jd.blur();
+  await page.evaluate(() => { document.getElementById('assign').open = true; });
+  await page.fill('#w', 'Brandt, Ana\tana.brandt@example.org\thttps://drive.example.org/jd/brandt'); await page.click('#set');
+  ok('a link can come with the pasted list', /1 supervisor set, with 1 job description link/.test(await page.textContent('#said')) && (await page.inputValue('.team:has(h2:text-is("Brandt, Ana")) input.jd')) === 'https://drive.example.org/jd/brandt', await page.textContent('#said'));
+  own = await save(page, 'Lee, Sam'); all = Object.values(own.files).join('\n');
+  const rels = Object.keys(own.files).filter(n => /_rels\/sheet\d+\.xml\.rels$/.test(n)).map(n => own.files[n]).join('\n');
+  ok('their link is a real hyperlink on their tab', /<hyperlink ref="A4"/.test(own.files['xl/worksheets/sheet1.xml']) && rels.includes('Target="https://drive.example.org/jd/lee?x=1&amp;y=2" TargetMode="External"'), rels);
+  if (formsFile) {
+    const wbx = own.files['xl/workbook.xml'];
+    ok('and the forms follow as tabs, numbered and with room to write', ['Lee, Sam', '30-day form', '90-day form'].every(n => wbx.includes(`name="${n}"`)) && (wbx.match(/<sheet /g) || []).length === 3 && all.includes('THIRTY DAY CHAT') && all.includes('1.  How is the coffee?') && all.includes('2.  Is the chair comfortable?') && all.includes('Anything to follow up') && all.includes('An unknown kind of line is plain text') && !all.includes('Not a form this page knows') && !/>Form text</.test(wbx), wbx);
+    ok('the 90-day form carries the instruction and their link', /sheet3\.xml\.rels/.test(Object.keys(own.files).join()) && own.files['xl/worksheets/sheet3.xml'].includes('job description as the evaluation form'));
+  }
+  await page.locator('.team:has(h2:text-is("Brandt, Ana")) .copy.message').click();
+  c = await clip();
+  ok('a message about a 90-day evaluation says to use the job description, with the link', c['text/plain'].includes("use the employee's job description as the evaluation form. Job descriptions: https://drive.example.org/jd/brandt") && c['text/html'].includes('<a href="https://drive.example.org/jd/brandt">'), c['text/plain']);
+  await sam.locator('.copy.message').click();
+  ok('and one with no evaluation due does not', !/job description/.test((await clip())['text/plain']));
+  files.length = 0;
   await page.evaluate(() => { window.print = () => { window.__printed = document.getElementById('report').innerHTML; }; });
   await page.click('#print');
   const printed = await page.evaluate(() => window.__printed);
@@ -135,7 +178,8 @@ const LIST = [
   const saved = out + '/' + dl.suggestedFilename(); await dl.saveAs(saved);
   const book = unzip(fs.readFileSync(saved)), wb = book['xl/workbook.xml'];
   ok('the workbook has a summary, the record, and a tab per supervisor', ['Summary', 'Roster', 'Setup', 'Brandt, Ana', 'Lee, Sam', 'Ortiz, Lena'].every(n => wb.includes(`name="${n}"`)), wb);
-  ok('the record keeps hire date, adjusted hire date and supervisor', ['Hire date', 'Adjusted hire date', 'Supervisor'].every(n => book['xl/worksheets/sheet2.xml'].includes('>' + n + '<')));
+  ok('the record keeps hire date, adjusted hire date and supervisor, with no Rehire column', ['Hire date', 'Adjusted hire date', 'Supervisor', 'Left'].every(n => book['xl/worksheets/sheet2.xml'].includes('>' + n + '<')) && !/>Rehire</.test(book['xl/worksheets/sheet2.xml']) && !/>Status</.test(Object.values(book).join('')));
+  if (formsFile) ok('the forms and their wording are kept in the workbook', ['30-day form', '90-day form', 'Form text'].every(n => wb.includes(`name="${n}"`)), wb);
   ok('the workbook is the only file the page handed over', files.join() === 'New hire check-ins.xlsx', files);
   ok('nothing was asked of the network', wire.length === 0, wire);
 
@@ -145,6 +189,8 @@ const LIST = [
   const snap = (p) => p.$$eval('#roster tbody tr', l => l.map(x => x.textContent).join('|'));
   ok('opened again, the roster is exactly as it was left', (await snap(again)) === (await snap(page)), [await snap(again), await snap(page)]);
   ok('with the addresses, the rehire and who you are', (await again.inputValue('.team:has(h2:text-is("Lee, Sam")) input[type=email]')) === 'sam.lee@example.org' && (await again.locator('tr:has-text("De La Cruz, Maria") .tag').getAttribute('title')) === 'First hired Jan 5, 2024' && (await again.inputValue('#me')) === 'Alex Rivera' && (await again.inputValue('#org')) === 'Mercy General Hospital');
+  ok('with the job description links', (await again.inputValue('.team:has(h2:text-is("Lee, Sam")) input.jd')) === 'https://drive.example.org/jd/lee?x=1&y=2');
+  if (formsFile) { const o2 = await save(again, 'Ortiz, Lena'); ok('and with the forms, which go on into a supervisor\u2019s file', Object.values(o2.files).join('\n').includes('2.  Is the chair comfortable?') && !/Okafor|Nguyen/.test(Object.values(o2.files).join('\n'))); }
 
   // --- as Excel would hand it back: re-saved by another program, with a date typed into the record
   let resaved = null;
