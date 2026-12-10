@@ -40,6 +40,10 @@ contextBridge.exposeInMainWorld("roostRoam", {
   find: (action, text) => call("find", { action, text }),
   zoom: (dir) => call("zoom", { dir }),
   clip: (what) => call("clip", { what }),       // page | image — into the Trove
+  printers: () => call("printers"),             // what the OS can print to
+  // Print this tab or every tab: { scope: "tab"|"all", deviceName } for paper,
+  // { scope, pdf: true } for one folder of numbered PDFs.
+  print: (opts) => call("print", opts || {}),
   // Research leads: which container new clips are filed into, from the bar.
   // The bar never touches the file itself — no fs here, by design.
   lead: (id) => call("lead", { id: id || null }), // null switches the routing off

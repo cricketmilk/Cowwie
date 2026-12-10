@@ -2834,6 +2834,54 @@ function roamWc() {
   return t && !t.view.webContents.isDestroyed() ? t.view.webContents : null;
 }
 
+// Print the active tab or every tab — the strip's order is the print order,
+// so the cluster of tabs you lined up IS the document set. Silently to a
+// named printer (one job per tab, no dialogs), or each tab to its own
+// numbered PDF in one new folder, for machines whose browsers cannot print a
+// pile of tabs in one go. The blank new-tab page is never worth paper.
+async function roamPrint({ scope, deviceName, pdf, dir } = {}) {
+  const ids = scope === "all" ? roamOrder.slice() : [roamTabActive];
+  const tabs = ids
+    .map((id) => roamTabs.get(id))
+    .filter((t) => t && !t.blank && t.view && !t.view.webContents.isDestroyed());
+  if (!tabs.length) return { error: "nothing to print" };
+
+  if (pdf) {
+    // "Wilds print 2026-12-10 14.30" sorts and says what it is; the folder is
+    // opened at the end so the pile is in hand, not hunted for. A caller that
+    // names its own dir (the test harness, an agent) gets no window opened.
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
+    const folder = dir || path.join(app.getPath("downloads"), `Wilds print ${stamp}`);
+    try { fs.mkdirSync(folder, { recursive: true }); } catch (e) { return { error: "cannot write there: " + e.message }; }
+    let n = 0; let failedCount = 0;
+    for (const t of tabs) {
+      try {
+        const bytes = await t.view.webContents.printToPDF({ printBackground: true });
+        const base = String(t.title || t.url || "page").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "page";
+        fs.writeFileSync(path.join(folder, `${String(n + 1).padStart(2, "0")} - ${base}.pdf`), bytes);
+        n++;
+      } catch { failedCount++; }
+    }
+    if (n && !dir) shell.openPath(folder).catch(() => {});
+    return { ok: n > 0, printed: n, failed: failedCount, folder };
+  }
+
+  if (!deviceName) return { error: "no printer named" };
+  let n = 0; let failedCount = 0;
+  for (const t of tabs) {
+    try {
+      await new Promise((resolve, reject) => {
+        t.view.webContents.print(
+          { silent: true, deviceName, printBackground: true },
+          (okd, reason) => (okd ? resolve() : reject(new Error(reason || "failed"))),
+        );
+      });
+      n++;
+    } catch { failedCount++; }
+  }
+  return { ok: n > 0, printed: n, failed: failedCount };
+}
+
 // Put the caret in the address bar. The view has to take focus first — a
 // renderer cannot focus an input in a view the compositor is not pointing at,
 // which is why this is two steps rather than one message.
@@ -4130,6 +4178,21 @@ ipcMain.handle("roost:roam", (_e, action, payload = {}) => {
       return clipPage(cfg, { pageURL: tab.url, titleText: tab.title }, "wilds-bar", tab.view.webContents)
         .then(() => ({ ok: true, kind: "page" }));
     }
+
+    // The printers the OS knows about, for the bar's picker. Any live tab can
+    // answer; with none there is nothing to print anyway.
+    case "printers": {
+      const wc = roamWc();
+      if (!wc) return { printers: [] };
+      return wc.getPrintersAsync()
+        .then((list) => ({ printers: list.map((x) => ({ name: x.name, displayName: x.displayName || x.name, isDefault: !!x.isDefault })) }))
+        .catch(() => ({ printers: [] }));
+    }
+
+    // Print this tab or the whole strip — silently to a named printer, or
+    // each tab to a PDF in one folder. See roamPrint.
+    case "print":
+      return roamPrint(p);
 
     // Research leads, from the bar's picker. The bar never touches the file
     // itself — it has no fs, by design — it asks here, and this appends the

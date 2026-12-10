@@ -382,6 +382,22 @@ async function online() {
       // browser's bar is not a right-click.
       ok("filed under the gesture that actually made it", filed && filed.agent === "wilds-bar", filed?.agent);
 
+      // ---- the strip prints as one set -------------------------------------
+      // Line up a cluster of tabs and put the whole pile out in one go — which
+      // a locked-down work browser will not do. A named dir keeps the suite
+      // out of the real Downloads folder and stops the folder-open at the end.
+      const printersAnswer = await roam("printers");
+      ok("the printer list answers, even with no printer", Array.isArray(printersAnswer.printers), printersAnswer);
+      const printDir = path.join(dataDir, "prints");
+      const realTabs = (await roam("state")).tabs.filter((t) => !t.blank).length;
+      const printed = await roam("print", { scope: "all", pdf: true, dir: printDir });
+      ok("every tab in the strip prints to its own PDF", printed.ok === true && printed.printed === realTabs && printed.failed === 0, printed);
+      let pdfs = [];
+      try { pdfs = fs.readdirSync(printDir).sort(); } catch {}
+      ok("numbered in strip order, named for their pages",
+        pdfs.length === realTabs && pdfs.every((n, i) => n.startsWith(String(i + 1).padStart(2, "0") + " - ") && n.endsWith(".pdf")),
+        pdfs);
+
       // Hibernate the whole browser and come back to the same pages. This one
       // caught a real bug: the debounced session write fired after teardown
       // and replaced the saved tabs with nothing.

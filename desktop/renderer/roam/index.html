@@ -203,6 +203,7 @@
   #jars { right: 10px; width: 232px; padding: 5px; }
   #cohorts { right: 10px; width: 310px; padding: 5px; }
   #leads { right: 10px; width: 292px; padding: 5px; }
+  #prints { right: 10px; width: 300px; padding: 5px; }
   .newlead { display: flex; gap: 6px; padding: 4px 6px 6px; }
   .newlead input {
     flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--rule);
@@ -290,6 +291,7 @@
     <button id="clip" title="Clip this page into the Trove (Ctrl+D)">⌗</button>
     <button class="jarbtn leadbtn" id="lead" title="Clips go into the Trove, unsorted — click to route them into a research lead"><i></i><span>no lead</span></button>
     <button class="jarbtn" id="jar" title="Which cookie jar this tab browses in"><i></i><span>roam</span></button>
+    <button id="print" title="Print — this tab, or every tab at once">⎙</button>
     <button id="sys"  title="Hand this page to your system browser">↗</button>
   </div>
 </div>
@@ -298,6 +300,7 @@
 <div class="sheet" id="drop"></div>
 <div class="sheet" id="jars"></div>
 <div class="sheet" id="leads"></div>
+<div class="sheet" id="prints"></div>
 <div class="oops" id="oops"></div>
 
 <script>
@@ -305,7 +308,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 let S = { tabs: [], personas: [], recent: [], pins: [], leads: [] };
-let sheet = null;          // null | "drop" | "jars" | "leads"
+let sheet = null;          // null | "drop" | "jars" | "leads" | "prints"
 let sugg = [];
 let sel = -1;
 let editing = false;
@@ -391,6 +394,7 @@ function render() {
   if (sheet === "drop") drawDrop();
   if (sheet === "jars") drawJars();
   if (sheet === "leads") drawLeads();
+  if (sheet === "prints") drawPrints();
 }
 
 // ------------------------------------------------------------- the overlays
@@ -401,15 +405,16 @@ function expand(on) {
 }
 function openSheet(which) {
   sheet = which;
-  for (const id of ["drop", "jars", "leads"]) $(id).classList.toggle("open", which === id);
+  for (const id of ["drop", "jars", "leads", "prints"]) $(id).classList.toggle("open", which === id);
   expand(true);
   if (which === "drop") drawDrop();
   if (which === "jars") drawJars();
   if (which === "leads") drawLeads();
+  if (which === "prints") drawPrints();
 }
 function closeSheet() {
   sheet = null;
-  for (const id of ["drop", "jars", "leads"]) $(id).classList.remove("open");
+  for (const id of ["drop", "jars", "leads", "prints"]) $(id).classList.remove("open");
   if (!S.failed) expand(false);
   sel = -1;
 }
@@ -485,6 +490,51 @@ function drawLeads() {
      a link, a chat — into one research trail. While one is chosen, <b>every</b> clip you make lands
      in it: the ⌗ button, <b>Ctrl+D</b>, right-click, even an agent's browsing. The leads
      themselves live in the Trove.</div>`;
+}
+
+// The print picker: scope first (this tab, or the whole strip), then where.
+// Each printer is one silent job per tab — the cluster of tabs you lined up
+// prints in strip order with no dialog apiece. "A folder of PDFs" is the same
+// pile as files, for machines with no printer in reach.
+let printScope = "all";
+let printers = null;        // null = not asked yet, false = being fetched
+let printBusy = false;
+let printSaid = null;
+async function drawPrints() {
+  const real = S.tabs.filter((t) => !t.blank).length;
+  if (printers === null) {
+    printers = false;
+    roostRoam.printers().then((r) => { printers = (r && r.printers) || []; if (sheet === "prints") drawPrints(); });
+  }
+  const list = Array.isArray(printers) ? printers : [];
+  const scopes = [
+    { id: "tab", b: "This tab", i: S.title || S.url || "the page in front" },
+    { id: "all", b: `Every tab (${real})`, i: "left to right, as the strip stands" },
+  ];
+  let html = `<div class="grp"><span>Print</span></div>` +
+    scopes.map((s) => `
+      <div class="opt ${printScope === s.id ? "cur" : ""}" data-scope="${s.id}">
+        <span class="mark">${printScope === s.id ? "◉" : "○"}</span>
+        <span class="txt"><b>${esc(s.b)}</b><i>${esc(s.i)}</i></span>
+      </div>`).join("") +
+    `<div class="grp"><span>To</span></div>`;
+  if (printBusy) {
+    html += `<div class="empty">Printing…</div>`;
+  } else {
+    html += list.map((p) => `
+      <div class="opt" data-printer="${esc(p.name)}">
+        <span class="mark">⎙</span>
+        <span class="txt"><b>${esc(p.displayName)}</b><i>${p.isDefault ? "the usual printer · " : ""}one job per tab, no dialogs</i></span>
+      </div>`).join("");
+    if (printers !== false && !list.length) html += `<div class="empty">No printer is set up on this machine.</div>`;
+    html += `
+      <div class="opt" data-printer="::pdf">
+        <span class="mark">⇩</span>
+        <span class="txt"><b>A folder of PDFs</b><i>one numbered file per tab, into Downloads</i></span>
+      </div>`;
+  }
+  if (printSaid) html += `<div class="note">${esc(printSaid)}</div>`;
+  $("prints").innerHTML = html;
 }
 
 // ------------------------------------------------------------------ actions
@@ -661,6 +711,29 @@ $("leads").addEventListener("keydown", async (e) => {
     if (v) { await roostRoam.leadNew(v); closeSheet(); }
   }
 });
+
+// Printing. Picking a scope redraws; picking a destination prints.
+$("print").onclick = () => { if (sheet === "prints") closeSheet(); else { printSaid = null; openSheet("prints"); } };
+$("prints").addEventListener("click", async (e) => {
+  const sc = e.target.closest("[data-scope]");
+  if (sc) { printScope = sc.dataset.scope; drawPrints(); return; }
+  const pr = e.target.closest("[data-printer]");
+  if (!pr || printBusy) return;
+  printBusy = true; drawPrints();
+  const pdf = pr.dataset.printer === "::pdf";
+  const r = await roostRoam.print(pdf
+    ? { scope: printScope, pdf: true }
+    : { scope: printScope, deviceName: pr.dataset.printer });
+  printBusy = false;
+  printSaid = r && r.ok
+    ? (pdf ? `${r.printed} PDF${r.printed === 1 ? "" : "s"} saved — the folder is open.`
+           : `${r.printed} tab${r.printed === 1 ? "" : "s"} sent to the printer.`)
+      + (r.failed ? ` ${r.failed} would not print.` : "")
+    : ((r && r.error) || "Nothing printed.");
+  drawPrints();
+  setTimeout(() => { if (sheet === "prints" && !printBusy) closeSheet(); }, 2400);
+});
+
 $("oops").addEventListener("click", (e) => { if (e.target.id === "retry") roostRoam.nav("reload"); });
 
 document.addEventListener("keydown", (e) => {
