@@ -235,7 +235,9 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function skey(s) { return lower(s).replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ').trim(); }
   /** A link is a web address and nothing else. */
   function okLink(x) { return /^https?:\/\/[^\s<>"']+$/i.test(x) ? x : ''; }
-  var EVAL = "For the 90-day evaluation, use the employee's job description as the evaluation form.";
+  /** Where the job descriptions live on the shared drive, stated on every 90-day evaluation instruction. */
+  var JD_PATH = 'PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS > [CHOOSE DEPT] > [CHOOSE JOB]';
+  var EVAL = "For the 90-day evaluation, use the employee's job description as the evaluation form, found on the shared drive at " + JD_PATH + ".";
   /** One list and who it goes to: a supervisor, their people, their address. */
   function teams() {
     var by = {}, keys = [], shown = {};
@@ -433,7 +435,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.text(0, 0, 'New Hire Check-in Tracker: ' + team.heading, title); s.merge(0, 0, 0, LAST); s.height(0, 26);
     s.text(1, 0, stamp(td, team.contact || []), sub); s.merge(1, 0, 1, LAST);
     s.text(2, 0, [c.active + ' new ' + (c.active === 1 ? 'hire' : 'hires'), c.over + ' past due', c.soon + ' due in the next 14 days', c.done + ' received'].concat(c.term ? c.term + ' left' : []).join('   ·   '), strong); s.merge(2, 0, 2, LAST);
-    var evalNote = '90-day evaluation: use the employee\u2019s job description as the evaluation form.';
+    var evalNote = '90-day evaluation: use the employee\u2019s job description as the evaluation form, found at ' + JD_PATH + '.';
     if (team.link) s.link(3, 0, evalNote + ' Job descriptions: ' + team.link, team.link, { b: 1 }); else s.text(3, 0, evalNote, { b: 1, c: '374151' });
     s.merge(3, 0, 3, LAST);
     ['Team member', 'Start date'].forEach(function (label, k) { s.text(4, k, label, k ? head : headLeft); s.blank(5, k, head); s.merge(4, k, 5, k); });
@@ -457,7 +459,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.text(r, 0, 'Name in blue', rehireName); s.text(r, 1, 'A rehire: every date counts from the adjusted hire date.', sub); s.merge(r, 1, r, LAST); r++;
     s.text(r, 0, 'Name in grey', goneName); s.text(r, 1, 'No longer here: nothing further is owed.', sub); s.merge(r, 1, r, LAST);
     r += 2;
-    s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date and return the form to HR. An empty Received box is still owed; write the date in it as you go to keep your own record. The 90-day evaluation is due with the 90-day check-in' + (S.forms.length ? '. The forms are on the tabs that follow.' : '.') , note);
+    s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date and return the form to HR. An empty Received box is still owed; write the date in it as you go to keep your own record. The 90-day evaluation is due with the 90-day check-in. The forms are on the tabs that follow.', note);
     s.merge(r, 0, r, LAST); s.height(r, 46); r++;
     s.text(r, 0, 'Confidential: personnel information.', sub); s.merge(r, 0, r, LAST);
     s.freeze(6, 1); s.landscape(4, 5);
@@ -513,10 +515,83 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     Object.keys(S.teams).forEach(function (k) { var x = S.teams[k]; if (!seen[k] && (x.email || x.link)) rows.push([x.name || k, x.email || '', x.link || '']); });
     rows.forEach(function (row, i) { s.text(5 + i, 0, row[0], mix(cell, { b: 1 })); s.text(5 + i, 1, row[1], cell); if (row[2]) s.link(5 + i, 2, row[2], row[2], cell); else s.blank(5 + i, 2, cell); });
   }
-  // The check-in forms. Their wording is not part of this page: it is kept in the workbook's Form text
-  // tab, a line to a row, and the form tabs are drawn from it.
+  // The check-in forms. The wording below is the default, written into every workbook's Form text
+  // tab (a line to a row) on save; edit it there in Excel, or drop a forms file, and that wording
+  // wins from then on. The form tabs are drawn from whatever wording is in.
+  // Keep the defaults in step with the phone's (app .../checkins/CheckInForms.kt).
   var FORMS = [['30-day', '30-day form'], ['60-day', '60-day form'], ['90-day', '90-day form'], ['6-month', '6-month form'], ['1-year', '1-year form']];
   var KINDS = ['title', 'note', 'heading', 'text', 'bullet', 'field', 'question', 'box', 'signature'];
+  var DEFAULT_FORMS = (function () {
+    var out = [];
+    function add(form, kind, text) { out.push({ form: form, kind: kind, text: text }); }
+    function front(form, title, note) {
+      add(form, 'title', title); add(form, 'note', note);
+      ['Employee name', 'Department / unit', 'Supervisor', 'Date'].forEach(function (f) { add(form, 'field', f); });
+    }
+    function back(form) {
+      add(form, 'box', 'Follow-ups agreed (what, who, by when)');
+      add(form, 'signature', 'Employee signature'); add(form, 'signature', 'Supervisor signature');
+    }
+    front('30-day', '30-Day Check-In', 'Complete this with your team member around their 30th day and return it to HR. The conversation matters more than the paperwork — use the questions as a guide.');
+    add('30-day', 'heading', 'Settling in');
+    add('30-day', 'question', 'How has your first month been? What stands out so far?');
+    add('30-day', 'question', 'Is the job what you expected? If not, where does it differ?');
+    add('30-day', 'question', 'How is training going? Is anything unclear or still needed?');
+    add('30-day', 'question', 'Do you have the equipment, access and supplies you need?');
+    add('30-day', 'question', 'How is the team? Do you know who to go to with questions?');
+    add('30-day', 'box', 'Anything else on your mind (schedule, workload, concerns)');
+    add('30-day', 'heading', 'For the supervisor');
+    add('30-day', 'question', 'Wins to recognize, and anything to address early');
+    back('30-day');
+    front('60-day', '60-Day Check-In', 'Complete this with your team member around their 60th day and return it to HR.');
+    add('60-day', 'heading', 'Finding a rhythm');
+    add('60-day', 'question', 'What is going well? What has gotten easier since your 30-day?');
+    add('60-day', 'question', 'Where do you still feel unsure, and what would help?');
+    add('60-day', 'question', 'How are the workload and schedule working for you?');
+    add('60-day', 'question', 'How are things with the team and the departments you work with?');
+    add('60-day', 'question', 'Would more training or shadowing help in the next month?');
+    add('60-day', 'box', 'Anything else to discuss');
+    add('60-day', 'heading', 'For the supervisor');
+    add('60-day', 'question', 'Progress against expectations, and anything to course-correct before the 90-day');
+    back('60-day');
+    front('90-day', '90-Day Check-In', 'Complete this with your team member around their 90th day, together with the 90-day evaluation, and return both to HR.');
+    add('90-day', 'heading', 'Looking back');
+    add('90-day', 'question', 'How do the first three months feel overall?');
+    add('90-day', 'question', 'What do you enjoy most about the job? What is hardest?');
+    add('90-day', 'question', 'Is there anything you need to be fully effective in your role?');
+    add('90-day', 'heading', 'Looking ahead');
+    add('90-day', 'question', 'What would you like to learn or work toward in the next six months?');
+    add('90-day', 'question', 'What should we keep doing, and what should we change?');
+    add('90-day', 'box', 'Anything else to discuss');
+    add('90-day', 'heading', 'For the supervisor');
+    add('90-day', 'question', 'Strengths observed, and areas to develop');
+    back('90-day');
+    front('6-month', '6-Month Check-In', 'Complete this with your team member around their sixth month and return it to HR.');
+    add('6-month', 'heading', 'The half-year mark');
+    add('6-month', 'question', 'How has the role developed since your 90-day? What has changed?');
+    add('6-month', 'question', 'What accomplishment are you most proud of so far?');
+    add('6-month', 'question', 'Is anything getting in the way of doing your best work?');
+    add('6-month', 'question', 'How supported do you feel by your supervisor and team?');
+    add('6-month', 'question', 'Is there cross-training or growth we should plan for?');
+    add('6-month', 'box', 'Anything else to discuss');
+    add('6-month', 'heading', 'For the supervisor');
+    add('6-month', 'question', 'How the first half year has gone, in a few lines');
+    back('6-month');
+    front('1-year', '1-Year Check-In', 'Complete this with your team member around their first anniversary and return it to HR.');
+    add('1-year', 'heading', 'The first year');
+    add('1-year', 'question', 'Looking back on the year, how do you feel about joining us?');
+    add('1-year', 'question', 'What went well this year? What was hardest?');
+    add('1-year', 'question', 'What are your goals for year two?');
+    add('1-year', 'question', 'What would make you want to stay and grow here?');
+    add('1-year', 'question', 'Is there anything leadership should hear?');
+    add('1-year', 'box', 'Anything else to discuss');
+    add('1-year', 'heading', 'For the supervisor');
+    add('1-year', 'question', 'A year in: how it has gone, and what is next for them');
+    back('1-year');
+    return out;
+  })();
+  // The forms are in from the first save; supplied wording replaces them.
+  if (!S.forms.length) S.forms = DEFAULT_FORMS.slice();
   function formKey(x) { var k = lower(x).replace(/[^a-z0-9]/g, ''); return FORMS.map(function (f) { return f[0]; }).filter(function (f) { return f.replace('-', '') === k || k.indexOf(f.replace('-', '')) === 0; })[0] || ''; }
   function formSheet(s, key, link) {
     var W = 96, r = 0, n = 0, lines = function (t, per) { return Math.max(1, Math.ceil(t.length / per)); };
@@ -844,7 +919,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
         file.type = 'button';
         file.addEventListener('click', function () {
           download(supervisorBook(team, today()), 'Check-ins - ' + team.heading.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() + '.xlsx', XLSX);
-          say('The file for ' + team.heading + ' is in your downloads: their people' + (S.forms.length ? ', the forms' : '') + ' and nobody else. Attach it to your message.' + (S.forms.length ? '' : '\nNo check-in forms are in it: drop the forms file on this page to add them.'), 'ok');
+          say('The file for ' + team.heading + ' is in your downloads: their people, the forms and nobody else. Attach it to your message.', 'ok');
         });
         hd.appendChild(file);
       }
@@ -894,7 +969,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       S = got; handle = h || null; dirty = false; copied = {}; el('save').classList.remove('hot');
       el('me').value = S.me.name; el('org').value = S.me.org;
       el('fname').textContent = file.name + ' · ' + plural(S.hires.length, 'person'); drop.classList.add('has');
-      say((handle ? 'Opened. Save writes straight back to this file.' : 'Opened. Save gives you the updated workbook to put in its place.') + (S.forms.length ? '' : '\nNo check-in forms are in this workbook yet: drop the forms file here to add them.'), 'ok');
+      say(handle ? 'Opened. Save writes straight back to this file.' : 'Opened. Save gives you the updated workbook to put in its place.', 'ok');
       render();
     } catch (e) {
       say(e.message === 'no roster' ? 'That workbook has no Roster tab this page can read.' : 'That is not an Excel workbook this page can read.', 'bad');

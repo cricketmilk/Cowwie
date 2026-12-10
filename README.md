@@ -171,10 +171,14 @@ Dashboard → **📋 Check-ins**.
   coming due, or a thank-you when everything is in.
 - **Every department at once, as one Excel workbook.** *Send all departments
   as one Excel workbook* drafts a single message to your work email with one
-  `.xlsx` attached: a Summary tab, then a tab per department. Each tab lists
+  `.xlsx` attached: a Summary tab, then a tab per department, then a printable
+  tab for each check-in form (30-day through 1-year), so the forms travel with
+  the sheet. Each department tab lists
   every check-in with a Due column (red past due, gold due soon, green in) and
   a Received column that shows the date a form came in or is an empty box for
-  the manager to fill. Rehires and terminated staff are marked. The workbook
+  the manager to fill. Rehires and terminated staff are marked. Every 90-day
+  evaluation instruction states where the job descriptions live: `PUBLIC DRIVE
+  > HUMAN RESOURCES > JOB DESCRIPTIONS > [CHOOSE DEPT] > [CHOOSE JOB]`. The workbook
   is built from the roster at that moment, so anything marked received since
   the last send shows as received in the next. Under the attachment, each
   department's message is laid out with who it goes to and which tab is theirs.

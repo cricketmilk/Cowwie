@@ -51,6 +51,9 @@ object TrackerWorkbook {
         val summary = book.sheet("Summary")
         val tabs = teams.map { team -> book.sheet(team.heading).also { teamSheet(it, team, today, sender) }.name }
         summarySheet(summary, teams, tabs, today, sender)
+        // The check-in forms ride at the end, one printable tab each, so the
+        // form always travels with the sheet.
+        CheckInForms.sheets(book)
         return Built(book.bytes(), tabs)
     }
 
@@ -122,9 +125,11 @@ object TrackerWorkbook {
         r += 2
         s.text(r, 0, "How to use this: complete each check-in with your team member by its Due date and return the form to HR. " +
             "An empty Received box is still owed; write the date in it as you go to keep your own record. " +
-            "The 90-day evaluation is due with the 90-day check-in. For a rehire, dates count from the rehire date. " +
+            "The check-in forms are on the tabs at the end of this workbook. " +
+            "The 90-day evaluation is due with the 90-day check-in; use the employee's job description as the evaluation form, " +
+            "found at ${CheckInForms.JD_PATH}. For a rehire, dates count from the rehire date. " +
             "Each new copy of this workbook shows everything HR has received so far.", note)
-        s.merge(r, 0, r, lastCol); s.height(r, 46.0)
+        s.merge(r, 0, r, lastCol); s.height(r, 60.0)
         r += 1
         s.text(r, 0, "Confidential: personnel information.", sub); s.merge(r, 0, r, lastCol)
 

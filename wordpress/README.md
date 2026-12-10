@@ -263,25 +263,28 @@ file the page ever writes.
   of supervisor and address from Excel, or `Lee, Sam <sam.lee@example.org>`.
   Names that are nobody's supervisor on the roster are listed back, so a typo
   shows. Addresses are kept in the workbook's Setup tab.
-- **The 90-day evaluation.** Each supervisor can have a *job descriptions
-  link* (their department's folder on the shared drive): the field beside
-  their address, or a third column in the *Supervisor emails* paste. Only
-  `http://` and `https://` links are taken. Their tab, the 90-day form in
-  their file and *Copy message* (whenever a 90-day is past due or coming due)
-  then say: use the employee's job description as the evaluation form, with
-  the link to click. Without a link the instruction stands alone.
+- **The 90-day evaluation.** The employee's job description is the evaluation
+  form, and every instruction about it — the supervisor's tab, the 90-day form
+  tab, and *Copy message* whenever a 90-day is past due or coming due — states
+  where to find it: `PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS >
+  [CHOOSE DEPT] > [CHOOSE JOB]`. A supervisor can also have a *job
+  descriptions link* (their department's folder on the shared drive): the
+  field beside their address, or a third column in the *Supervisor emails*
+  paste. Only `http://` and `https://` links are taken; when one is set it is
+  added beside the path, clickable.
 - **Their own file, on request.** *Save their file* beside the Copy buttons
   saves `Check-ins - <supervisor>.xlsx`: that supervisor's tab and the forms,
   nobody else's people. Nothing is saved unless the button is clicked; the
   workbook stays the one record.
 - **The forms.** The workbook carries a printable tab per check-in form
-  (30-day, 60-day, 90-day, 6-month, 1-year). Their wording is not in the
-  plugin: it lives in the workbook's **Form text** tab, one row per line
-  (Form, Line, Text; Line is one of title, note, heading, text, bullet, field,
-  question, box, signature). Drop a workbook holding just a Form text tab on
-  the page once and the forms travel in the workbook from then on; edit the
-  wording in that tab in Excel and the form tabs follow on the next save.
-  Until then the workbook is written without form tabs and the page says so.
+  (30-day, 60-day, 90-day, 6-month, 1-year), so the forms always travel with
+  the sheet — in the main workbook and in each supervisor's own file. The
+  wording starts as the built-in default and is written into the workbook's
+  **Form text** tab on every save, one row per line (Form, Line, Text; Line is
+  one of title, note, heading, text, bullet, field, question, box, signature).
+  To use your own wording, edit that tab in Excel — the form tabs follow on
+  the next save — or drop a workbook holding just a Form text tab on the page
+  once, and your wording replaces the default from then on.
 - **Emails, by copy and paste.** Each supervisor has *Copy address*, *Copy
   subject* and *Copy message*. Start a message in Outlook and paste each in.
   The message pastes as a formatted table (who, which check-in, when it was

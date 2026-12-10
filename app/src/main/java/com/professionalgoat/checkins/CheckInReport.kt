@@ -75,9 +75,12 @@ object CheckInReport {
             left.forEach { b.append("  • ${it.name}: terminated ${it.terminatedOn!!.format(short)}\n") }
         }
         if (attachment == "workbook") {
-            b.append("\nThe attached workbook lists every check-in for your new ${if (hires.size == 1) "hire" else "hires"} with its due date, and shows what HR has received so far. An empty Received box is still owed; you can fill them in as you go to keep your own record.\n")
+            b.append("\nThe attached workbook lists every check-in for your new ${if (hires.size == 1) "hire" else "hires"} with its due date, and shows what HR has received so far. An empty Received box is still owed; you can fill them in as you go to keep your own record. The check-in forms are on the tabs at the end of the workbook — print the one you need.\n")
         } else {
             b.append("\nThe attached tracker shows every milestone for your new ${if (hires.size == 1) "hire" else "hires"}, so you can see what is ahead.\n")
+        }
+        if ((overdue + soon).any { it.milestone == Milestone.EVAL90 }) {
+            b.append("\n${CheckInForms.EVAL}\n")
         }
         b.append("\nThank you,\n")
         b.append(listOf(sender.name, sender.organization).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Human Resources" })
@@ -205,7 +208,7 @@ object CheckInReport {
 </section>
 <section class="note">
   <h2>What to do</h2>
-  <p>Complete each check-in with your team member by its due date and return the form to HR. The 90-day evaluation is due at the same time as the 90-day check-in.</p>
+  <p>Complete each check-in with your team member by its due date and return the form to HR. The forms are on the tabs at the end of the attached workbook. The 90-day evaluation is due at the same time as the 90-day check-in: use the employee's job description as the evaluation form, found at ${CheckInForms.JD_PATH}.</p>
 </section>""",
         )
     }

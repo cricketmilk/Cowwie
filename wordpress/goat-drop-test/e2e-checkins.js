@@ -129,7 +129,7 @@ const LIST = [
   // --- one supervisor's own file, the forms, the 90-day link
   const save = async (p, who) => { const [d] = await Promise.all([p.waitForEvent('download'), p.locator(`.team:has(h2:text-is("${who}")) .copy.file`).click()]); const to = out + '/' + d.suggestedFilename(); await d.saveAs(to); return { name: d.suggestedFilename(), files: unzip(fs.readFileSync(to)) }; };
   let own = await save(page, 'Lee, Sam'), all = Object.values(own.files).join('\n');
-  ok('Save their file gives that supervisor their people and nobody else', own.name === 'Check-ins - Lee, Sam.xlsx' && (own.files['xl/workbook.xml'].match(/<sheet /g) || []).length === 1 && all.includes('Park, Kim') && all.includes('Okafor, Dana') && !/Nguyen|De La Cruz|Quinn|Wells|sam\.lee@/.test(all), own.name);
+  ok('Save their file gives that supervisor their people, the forms and nobody else', own.name === 'Check-ins - Lee, Sam.xlsx' && (own.files['xl/workbook.xml'].match(/<sheet /g) || []).length === 6 && all.includes('Park, Kim') && all.includes('Okafor, Dana') && !/Nguyen|De La Cruz|Quinn|Wells|sam\.lee@/.test(all), own.name);
   ok('their tab has no Status column, and says how a rehire and a leaver are shown', !/>Status</.test(all) && />Name in blue</.test(all) && />Name in grey</.test(all) && /use the employee’s job description as the evaluation form/.test(all));
   let formsFile = null;
   try {
@@ -164,7 +164,7 @@ wb.save(sys.argv[1])`, formsFile]);
   }
   await page.locator('.team:has(h2:text-is("Brandt, Ana")) .copy.message').click();
   c = await clip();
-  ok('a message about a 90-day evaluation says to use the job description, with the link', c['text/plain'].includes("use the employee's job description as the evaluation form. Job descriptions: https://drive.example.org/jd/brandt") && c['text/html'].includes('<a href="https://drive.example.org/jd/brandt">'), c['text/plain']);
+  ok('a message about a 90-day evaluation says to use the job description, with the path and the link', c['text/plain'].includes("use the employee's job description as the evaluation form, found on the shared drive at PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS > [CHOOSE DEPT] > [CHOOSE JOB]. Job descriptions: https://drive.example.org/jd/brandt") && c['text/html'].includes('<a href="https://drive.example.org/jd/brandt">'), c['text/plain']);
   await sam.locator('.copy.message').click();
   ok('and one with no evaluation due does not', !/job description/.test((await clip())['text/plain']));
   files.length = 0;
@@ -179,7 +179,7 @@ wb.save(sys.argv[1])`, formsFile]);
   const book = unzip(fs.readFileSync(saved)), wb = book['xl/workbook.xml'];
   ok('the workbook has a summary, the record, and a tab per supervisor', ['Summary', 'Roster', 'Setup', 'Brandt, Ana', 'Lee, Sam', 'Ortiz, Lena'].every(n => wb.includes(`name="${n}"`)), wb);
   ok('the record keeps hire date, adjusted hire date and supervisor, with no Rehire column', ['Hire date', 'Adjusted hire date', 'Supervisor', 'Left'].every(n => book['xl/worksheets/sheet2.xml'].includes('>' + n + '<')) && !/>Rehire</.test(book['xl/worksheets/sheet2.xml']) && !/>Status</.test(Object.values(book).join('')));
-  if (formsFile) ok('the forms and their wording are kept in the workbook', ['30-day form', '90-day form', 'Form text'].every(n => wb.includes(`name="${n}"`)), wb);
+  ok('the check-in forms and their wording are kept in the workbook', ['30-day form', '90-day form', 'Form text'].every(n => wb.includes(`name="${n}"`)), wb);
   ok('the workbook is the only file the page handed over', files.join() === 'New hire check-ins.xlsx', files);
   ok('nothing was asked of the network', wire.length === 0, wire);
 
