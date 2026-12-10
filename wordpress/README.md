@@ -304,10 +304,47 @@ file the page ever writes.
 
 The file is `checkins.html`.
 
-The check-ins, label and names pages show the plugin's version faintly at the top right (`check-ins ·
-1.12.0`), so it is never a guess which version is on screen after an update.
+The check-ins, label, names and newsletter pages show the plugin's version faintly at the top right (`check-ins ·
+1.13.0`), so it is never a guess which version is on screen after an update.
 If it shows an older number than Settings → Goat Drop does, reload with
 Ctrl+F5.
+
+## The newsletter maker
+
+The small page icon beside the bell (shown once the portal is unlocked) opens
+a page that turns several flyers into one newsletter. Like the label maker it
+is forbidden to connect to anything; the flyers never leave the computer.
+
+- **Flyers in.** Drop pictures (PNG, JPG) or PDFs, several at once. Each
+  becomes one item, with the flyer shown beside its fields (click it to read
+  it large). A PDF's words are read off on the spot as a first draft: the
+  largest words become the headline, a line with a date or time becomes
+  *When*, a line naming a place *Where*, a line with a phone, an address or
+  "contact" *Who to contact*, a web address the link, the rest the body. A
+  picture's words are typed. Either way the text is yours to trim.
+- **An item** is a kind (Event, Reminder, Deadline, Training, Benefits,
+  Recognition, Announcement), a headline, when, where, a few lines, who to
+  contact and an optional link (`http://` or `https://` only). Items move up
+  and down; *Add an item without a flyer* makes one from nothing.
+- **The newsletter** has a masthead (title, issue, from, an opening line, one
+  of six colours), *Dates at a glance* when two or more items have a date,
+  then the items in one consistent form, each with its flyer as a small
+  picture if wanted. The preview on the right is exactly what goes out.
+- **Out.** *Copy for Outlook* puts it on the clipboard as a formatted table
+  (and as plain text): start a message and paste. Pictures travel inside the
+  copy; untick *Flyer pictures in the email* to send words only. *Print or
+  save as PDF* lays the same thing out on letter paper; choosing *Save as
+  PDF* as the printer gives the attachment.
+- **Kept.** *Save issue* writes one `.json` file holding the issue and its
+  pictures. Drop it on the page to carry on or to start next month from this
+  one. Nothing is stored in the browser.
+
+The file is `newsletter.html`. PDFs are read with pdf.js (Mozilla, Apache-2.0,
+version 3.11.174), which ships in `lib/` and is sent through the page's own
+address; it runs in the page, with no worker and no downloads. This page
+alone allows inline style attributes (`style-src-attr 'unsafe-inline'`),
+because a table with its styles on each cell is the only form Outlook keeps;
+everything typed is escaped before it is placed.
 
 ## Updates, approved on the phone
 
@@ -416,6 +453,11 @@ is the check-in tracker: it pastes rows, saves the workbook, opens it again
 Copy button, drops in a forms file (made-up wording), saves one supervisor's
 file, and checks the form tabs, the job descriptions link, that nothing is
 handed over unless asked for and that no request was made.
+`goat-drop-test/e2e-news.js <door> <dir>` is the newsletter maker: it makes
+a picture flyer and a PDF flyer, drops them in, and checks the draft read off
+the PDF, the preview, what Copy puts on the clipboard, saving and reopening an
+issue, the print layout, and that the page fetched nothing but itself and the
+PDF reader.
 `goat-drop-test/e2e-talk.js <phone.txt> <dir> <wp dir>` is the eye and the
 chat: Node plays the paired phone and Chromium the computer. The eye opens and
 shuts with the phone, text and a 10 MB file cross each way byte for byte, the
