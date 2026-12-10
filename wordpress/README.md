@@ -273,16 +273,19 @@ file the page ever writes.
   paste. Only `http://` and `https://` links are taken; when one is set it is
   added beside the path, clickable.
 - **Their own file, on request.** *Save their file* beside the Copy buttons
-  saves `Check-ins - <supervisor>.zip`, one file to attach: inside are
-  `Check-ins - <supervisor>.xlsx` (that supervisor's tab and the form tabs,
-  nobody else's people) and each check-in form as a Word document. Nothing is
-  saved unless the button is clicked; the workbook stays the one record.
-- **The forms as Word documents.** Drop your own blank forms (.docx) on the
-  page, several at once if you like. The file name has to begin with the form
-  it is (`30-Day Check-in.docx`, `6 month Check-in 1.docx`, ...). Each is kept
-  byte for byte inside the workbook, in a hidden **Form files** tab, from the
-  next *Save workbook*, and goes out exactly as given in every supervisor's
-  zip, so drop the blank form, never a filled-in copy. A form you have not
+  saves `Check-ins - <supervisor>.xlsx`: that supervisor's tab, the form tabs
+  and the forms as Word documents, nobody else's people. Nothing is saved
+  unless the button is clicked; the workbook stays the one record.
+- **The forms as Word documents.** Every workbook the page saves has a
+  **Word forms** tab with each check-in form embedded as a Word document:
+  double-click one in Excel and it opens in Word, to print or save a copy.
+  To use your own, drop your blank forms (.docx) on the page, several at once
+  if you like. The file name has to begin with the form it is (`30-Day
+  Check-in.docx`, `6 month Check-in 1.docx`, ...). Each is kept byte for byte
+  in the workbook (a hidden **Form files** tab is the page's own copy, so the
+  forms survive a re-save by a program that drops embedded objects) and is
+  embedded exactly as given in the main workbook and in every supervisor's
+  file, so drop the blank form, never a filled-in copy. A form you have not
   dropped is written as a Word document from the wording below. *Save the
   Word forms* gives the forms alone as `Check-in forms.zip`. Like the
   wording, your documents live only in your workbook, never in the plugin or
@@ -307,7 +310,8 @@ file the page ever writes.
 - **The workbook.** A Summary tab, a **Roster** tab (name, hire date,
   adjusted hire date, supervisor, left, then a date under each
   check-in received), a Setup tab, a tab per supervisor, then the form tabs,
-  Form text and (hidden, once a Word form has been dropped) Form files. The supervisor tabs have no status column: a rehire's name
+  Word forms, Form text and (hidden, once a Word form has been dropped) Form
+  files. The supervisor tabs have no status column: a rehire's name
   is blue, someone who has left is grey, and the key says so. The Roster tab
   is the record; every other tab is rebuilt from it on each save. A date typed
   under a check-in on the Roster tab in Excel counts as received that day.
@@ -465,7 +469,7 @@ that no request was made.
 is the check-in tracker: it pastes rows, saves the workbook, opens it again
 (also after another program has re-saved it), reads the clipboard after each
 Copy button, drops in a forms file (made-up wording) and a Word form, saves
-one supervisor's file, and checks the Word documents beside the sheet, the form tabs, the job descriptions link, that nothing is
+one supervisor's file, and checks the Word documents embedded in it, the form tabs, the job descriptions link, that nothing is
 handed over unless asked for and that no request was made.
 `goat-drop-test/e2e-news.js <door> <dir>` is the newsletter maker: it makes
 a picture flyer and a PDF flyer, drops them in, and checks the draft read off
