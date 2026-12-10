@@ -110,7 +110,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   <label>Organization <input id="org" type="text" placeholder="organization" autocomplete="off"></label>
   <label>As of <input id="asof" type="date"></label>
 </div>
-<label id="drop"><input id="file" type="file" accept=".xlsx"><span id="fname">Drop your check-in workbook here, or click to choose it (.xlsx). First time: paste the rows below. The forms file can be dropped here too.</span></label>
+<label id="drop"><input id="file" type="file" accept=".xlsx,.docx" multiple><span id="fname">Drop your check-in workbook here, or click to choose it (.xlsx). First time: paste the rows below. Your blank check-in forms (Word, .docx) can be dropped here too: they are then embedded in every workbook the page saves.</span></label>
 <div id="add">
   <textarea id="t" aria-label="Hire list rows, copied from Excel" spellcheck="false" autocomplete="off" autocapitalize="off"
     placeholder="Paste the rows here, copied out of Excel: name, hire date, adjusted hire date, supervisor.&#10;Okafor, Dana&#9;10/19/2026&#9;&#9;Lee, Sam&#10;(the adjusted date counts only when it differs from the hire date, and marks a rehire)"></textarea>
@@ -133,6 +133,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   <button id="save" class="btn" type="button" disabled>Save workbook</button>
   <button id="lead" class="btn" type="button" disabled>Copy leadership report</button>
   <button id="print" class="btn" type="button" disabled>Print report</button>
+  <button id="words" class="btn" type="button">Save the Word forms</button>
 </div>
 <div id="report"></div>
 <script nonce="{{NONCE}}">
@@ -144,7 +145,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   // workbook is the only file it ever writes. Nothing is kept in the browser.
   var el = function (id) { return document.getElementById(id); };
   var said = el('said'), t = el('t'), drop = el('drop');
-  var S = { hires: [], teams: {}, me: { name: '', org: '' }, forms: [] };
+  var S = { hires: [], teams: {}, me: { name: '', org: '' }, forms: [], files: [] };
   var handle = null, dirty = false, copied = {};
 
   // ------------------------------------------------------------------ days
@@ -323,7 +324,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     var chunks = [], central = [], at = 0, total = 0;
     var u16 = function (n) { return [n & 255, n >>> 8 & 255]; }, u32 = function (n) { return [n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255]; };
     Object.keys(files).forEach(function (name) {
-      var n = enc.encode(name), d = enc.encode(files[name]);
+      var n = enc.encode(name), d = typeof files[name] === 'string' ? enc.encode(files[name]) : files[name];
       var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc(d)), u32(d.length), u32(d.length), u16(n.length), u16(0));
       var local = new Uint8Array([0x50, 0x4B, 3, 4].concat(common));
       central.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(at))), n);
@@ -351,7 +352,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     var base = (name.replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '') || 'Sheet').slice(0, 31), unique = base, n = 2, book = this;
     var taken = function (x) { return book.sheets.some(function (s) { return lower(s.name) === lower(x); }); };
     while (taken(unique)) { var tail = ' (' + n++ + ')'; unique = base.slice(0, 31 - tail.length) + tail; }
-    var s = { name: unique, rows: {}, hts: {}, wds: {}, merges: [], links: [], fr: 0, fc: 0, land: false, tall: false, rep: null };
+    var s = { name: unique, rows: {}, hts: {}, wds: {}, merges: [], links: [], oles: [], fr: 0, fc: 0, land: false, tall: false, rep: null };
     var put = function (r, c, xml) { (s.rows[r] = s.rows[r] || {})[c] = xml; };
     s.text = function (r, c, v, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st || {}) + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(v) + '</t></is></c>'); };
     s.number = function (r, c, v, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st || { al: 'right' }) + '"><v>' + v + '</v></c>'); };
@@ -359,6 +360,8 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.blank = function (r, c, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st) + '"/>'); };
     s.link = function (r, c, v, url, st) { s.text(r, c, v, mix(st || {}, { c: '1D4ED8' })); s.links.push([ref(r, c), url]); };
     s.portrait = function () { s.tall = true; };
+    // A Word document embedded in the sheet, shown as a picture over rows r to r2 of column c: double-click opens it in Word.
+    s.embed = function (r, c, r2, docx, png) { s.oles.push({ r: r, c: c, r2: r2, docx: docx, png: png }); };
     s.merge = function (r, c, r2, c2) { s.merges.push(ref(r, c) + ':' + ref(r2, c2)); };
     s.width = function (c, w) { s.wds[c] = w; }; s.height = function (r, h) { s.hts[r] = h; };
     s.freeze = function (r, c) { s.fr = r; s.fc = c; }; s.landscape = function (a, b) { s.land = true; s.rep = [a, b]; };
@@ -366,12 +369,12 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   };
   Book.prototype.bytes = function () {
     var sheets = this.sheets, styles = this.styles, files = {}, nums = function (o) { return Object.keys(o).map(Number).sort(function (a, b) { return a - b; }); };
-    files['[Content_Types].xml'] = XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    files['[Content_Types].xml'] = XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' + (sheets.some(function (s) { return s.oles.length; }) ? '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/><Default Extension="png" ContentType="image/png"/><Default Extension="docx" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>' : '') + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
       sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>';
     files['_rels/.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
     var names = sheets.map(function (s, i) { return s.rep ? '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + xesc(s.name.replace(/'/g, "''")) + '\'!$' + (s.rep[0] + 1) + ':$' + (s.rep[1] + 1) + '</definedName>' : ''; }).join('');
     files['xl/workbook.xml'] = XHEAD + '<workbook xmlns="' + MAIN + '" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
-      sheets.map(function (s, i) { return '<sheet name="' + xesc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' + (names ? '<definedNames>' + names + '</definedNames>' : '') + '</workbook>';
+      sheets.map(function (s, i) { return '<sheet name="' + xesc(s.name) + '" sheetId="' + (i + 1) + '"' + (s.hid ? ' state="hidden"' : '') + ' r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' + (names ? '<definedNames>' + names + '</definedNames>' : '') + '</workbook>';
     files['xl/_rels/workbook.xml.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
       '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
@@ -392,6 +395,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
         ' applyAlignment="1"><alignment horizontal="' + s[6] + '" vertical="center"' + (s[7] ? ' wrapText="1"' : '') + '/></xf>';
     });
     files['xl/styles.xml'] = x + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    var embedded = 0;
     sheets.forEach(function (s, i) {
       var b = XHEAD + '<worksheet xmlns="' + MAIN + '" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' + (s.land || s.tall ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + '<sheetViews><sheetView workbookViewId="0" showGridLines="0">';
       if (s.fr || s.fc) b += '<pane' + (s.fc ? ' xSplit="' + s.fc + '"' : '') + (s.fr ? ' ySplit="' + s.fr + '"' : '') + ' topLeftCell="' + ref(s.fr, s.fc) + '" activePane="' + (s.fr && s.fc ? 'bottomRight' : s.fr ? 'bottomLeft' : 'topRight') + '" state="frozen"/>';
@@ -406,12 +410,30 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       });
       b += '</sheetData>';
       if (s.merges.length) b += '<mergeCells count="' + s.merges.length + '">' + s.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
-      if (s.links.length) {
-        b += '<hyperlinks>' + s.links.map(function (l, k) { return '<hyperlink ref="' + l[0] + '" r:id="rId' + (k + 1) + '"/>'; }).join('') + '</hyperlinks>';
-        files['xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-          s.links.map(function (l, k) { return '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + xesc(l[1]) + '" TargetMode="External"/>'; }).join('') + '</Relationships>';
+      var rels = s.links.map(function (l, k) { return '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + xesc(l[1]) + '" TargetMode="External"/>'; }), tail = '';
+      if (s.links.length) b += '<hyperlinks>' + s.links.map(function (l, k) { return '<hyperlink ref="' + l[0] + '" r:id="rId' + (k + 1) + '"/>'; }).join('') + '</hyperlinks>';
+      if (s.oles.length) {
+        // Each embedded document is a part of its own, a picture to show for it, and a shape that places the picture.
+        var vml = '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="' + (i + 1) + '"/></o:shapelayout>' +
+          '<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype>';
+        var vrels = '', vid = rels.length + 1;
+        rels.push('<Relationship Id="rId' + vid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing' + (i + 1) + '.vml"/>');
+        tail = '<legacyDrawing r:id="rId' + vid + '"/><oleObjects>';
+        s.oles.forEach(function (o, k) {
+          var n = ++embedded, shape = (i + 1) * 1024 + k + 1, rid = rels.length + 1;
+          files['xl/embeddings/Microsoft_Word_Document' + n + '.docx'] = o.docx; files['xl/media/image' + n + '.png'] = o.png;
+          rels.push('<Relationship Id="rId' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/Microsoft_Word_Document' + n + '.docx"/>');
+          vrels += '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image' + n + '.png"/>';
+          vml += '<v:shape id="_x0000_s' + shape + '" type="#_x0000_t75" style="position:absolute;margin-left:120pt;margin-top:60pt;width:230pt;height:76pt;z-index:' + (k + 1) + '" filled="t" fillcolor="window [65]" stroked="f" o:insetmode="auto"><v:fill color2="window [65]"/><v:imagedata o:relid="rId' + (k + 1) + '" o:title=""/>' +
+            '<x:ClientData ObjectType="Pict"><x:SizeWithCells/><x:Anchor>' + [o.c, 4, o.r, 2, o.c + 1, 0, o.r2 + 1, 0].join(', ') + '</x:Anchor><x:CF>Pict</x:CF><x:AutoPict/></x:ClientData></v:shape>';
+          tail += '<oleObject progId="Word.Document.12" dvAspect="DVASPECT_ICON" shapeId="' + shape + '" r:id="rId' + rid + '"/>';
+        });
+        tail += '</oleObjects>';
+        files['xl/drawings/vmlDrawing' + (i + 1) + '.vml'] = vml + '</xml>';
+        files['xl/drawings/_rels/vmlDrawing' + (i + 1) + '.vml.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + vrels + '</Relationships>';
       }
-      b += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' + (s.land ? '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : s.tall ? '<pageSetup orientation="portrait" fitToWidth="1" fitToHeight="0"/>' : '') + '</worksheet>';
+      if (rels.length) files['xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join('') + '</Relationships>';
+      b += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' + (s.land ? '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : s.tall ? '<pageSetup orientation="portrait" fitToWidth="1" fitToHeight="0"/>' : '') + tail + '</worksheet>';
       files['xl/worksheets/sheet' + (i + 1) + '.xml'] = b;
     });
     return zip(files);
@@ -459,7 +481,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.text(r, 0, 'Name in blue', rehireName); s.text(r, 1, 'A rehire: every date counts from the adjusted hire date.', sub); s.merge(r, 1, r, LAST); r++;
     s.text(r, 0, 'Name in grey', goneName); s.text(r, 1, 'No longer here: nothing further is owed.', sub); s.merge(r, 1, r, LAST);
     r += 2;
-    s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date and return the form to HR. An empty Received box is still owed; write the date in it as you go to keep your own record. The 90-day evaluation is due with the 90-day check-in. The forms are on the tabs that follow.', note);
+    s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date and return the form to HR. An empty Received box is still owed; write the date in it as you go to keep your own record. The 90-day evaluation is due with the 90-day check-in. The forms are on the tabs that follow, and as Word documents on the Word forms tab.', note);
     s.merge(r, 0, r, LAST); s.height(r, 46); r++;
     s.text(r, 0, 'Confidential: personnel information.', sub); s.merge(r, 0, r, LAST);
     s.freeze(6, 1); s.landscape(4, 5);
@@ -638,16 +660,145 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     });
     return out.slice(0, 600);
   }
+  // The forms as Word documents. A blank form dropped on the page (.docx) is kept byte for byte in
+  // the workbook's Form files tab, so it travels with the record, and goes out as it is with every
+  // supervisor's file. A form nobody has dropped is written as a Word document from the wording.
+  var WORD_LABEL = { '30-day': '30-Day', '60-day': '60-Day', '90-day': '90-Day', '6-month': '6-Month', '1-year': '1-Year' }, CHUNK = 30000, WORD_MAX = 3000000;
+  function b64(bytes) { var out = '', i; for (i = 0; i < bytes.length; i += 8190) out += btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + 8190))); return out; }
+  function unb64(text) { var bin = atob(text), out = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  function formFilesSheet(s) {
+    s.width(0, 12); s.width(1, 40); s.width(2, 8); s.width(3, 60);
+    s.text(0, 0, 'Form files', title);
+    s.text(1, 0, 'Your check-in forms as Word documents, kept here so they travel with the workbook. The check-in page reads this tab and hands the documents out with each supervisor’s file. This tab is hidden and is not to be edited: to change a form, drop the new Word file on the page.', note);
+    s.merge(1, 0, 1, 3); s.height(1, 32);
+    ['Form', 'File name', 'Part', 'Data'].forEach(function (label, c) { s.text(3, c, label, headLeft); });
+    var r = 4;
+    S.files.forEach(function (f) {
+      var data = b64(f.bytes), k, part = 1;
+      for (k = 0; k < data.length; k += CHUNK) { s.text(r, 0, f.form, cell); s.text(r, 1, f.name, cell); s.number(r, 2, part++, cell); s.text(r, 3, data.slice(k, k + CHUNK), { sz: 8, c: MUTED }); s.height(r, 16); r++; }
+    });
+    s.freeze(4, 0); s.hid = true;
+  }
+  /** The Word documents out of a workbook's Form files tab. */
+  function filesFrom(sheets) {
+    var tab = sheets.filter(function (s) { return lower(s.name) === 'form files'; })[0], at = -1, got = {}, order = [], out = [];
+    if (!tab) return out;
+    tab.rows.some(function (r, i) { if (lower(str(r[0])) === 'form' && lower(str(r[1])) === 'file name') { at = i; return true; } return false; });
+    if (at < 0) return out;
+    tab.rows.slice(at + 1).forEach(function (r) {
+      var form = formKey(str(r[0])), data = r[3] == null ? '' : String(r[3]).replace(/\s+/g, '');
+      if (!form || !data) return;
+      if (!got[form]) { got[form] = { form: form, name: str(r[1]), data: '' }; order.push(form); }
+      got[form].data += data;
+    });
+    order.forEach(function (form) {
+      try { var bytes = unb64(got[form].data); if (bytes[0] === 0x50 && bytes[1] === 0x4B) out.push({ form: form, name: wordName(got[form].name, form), bytes: bytes }); } catch (e) {}
+    });
+    return out;
+  }
+  function wordName(name, form) { var n = String(name || '').replace(/[\\/:*?"<>|\x00-\x1F]/g, ' ').replace(/\s+/g, ' ').trim(); return /\.docx$/i.test(n) && n.length > 5 ? n.slice(0, 120) : WORD_LABEL[form] + ' Check-in.docx'; }
+  var WNS = ' xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  var WORD_PARTS = {
+    '[Content_Types].xml': XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>',
+    '_rels/.rels': XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    'word/_rels/document.xml.rels': XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>',
+    'word/settings.xml': XHEAD + '<w:settings' + WNS + '><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'
+  };
+  /** One form as a Word document, drawn from the wording: the same lines as its tab, with room to write. */
+  function formDocx(key, link) {
+    var W = 10080, n = 0, body = '';
+    var run = function (t, o) { return '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' + (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') + '<w:color w:val="' + (o.c || '111827') + '"/><w:sz w:val="' + (o.sz || 22) + '"/><w:szCs w:val="' + (o.sz || 22) + '"/></w:rPr><w:t xml:space="preserve">' + xesc(t) + '</w:t></w:r>'; };
+    var para = function (t, o) { o = o || {}; return '<w:p><w:pPr>' + (o.keep ? '<w:keepNext/>' : '') + (o.f ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.f + '"/>' : '') + '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 100 : o.after) + '"/></w:pPr>' + (t ? run(t, o) : '') + '</w:p>'; };
+    var edge = function (side) { return '<w:' + side + ' w:val="single" w:sz="6" w:space="0" w:color="9CA3AF"/>'; };
+    // Room to write: an empty ruled box of a fixed height that grows if it is typed into.
+    var room = function (h) {
+      return '<w:tbl><w:tblPr><w:tblW w:w="' + W + '" w:type="dxa"/><w:tblBorders>' + edge('top') + edge('left') + edge('bottom') + edge('right') + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="' + W + '"/></w:tblGrid>' +
+        '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="' + h + '" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="' + W + '" w:type="dxa"/></w:tcPr>' + para('', { after: 0 }) + '</w:tc></w:tr></w:tbl>' + para('', { after: 0, sz: 8 });
+    };
+    S.forms.filter(function (f) { return f.form === key; }).forEach(function (f) {
+      var t = f.text;
+      if (f.kind === 'title') body += para(t, { b: 1, sz: 32, c: NAVY, before: body ? 240 : 0, after: 80 });
+      else if (f.kind === 'note') body += para(t, { i: 1, sz: 20, c: MUTED, after: 160 });
+      else if (f.kind === 'heading') { body += para(t, { b: 1, c: 'FFFFFF', f: NAVY, before: 200, after: 120, keep: 1 }); n = 0; }
+      else if (f.kind === 'bullet') body += para('•  ' + t);
+      else if (f.kind === 'field') body += para(t.replace(/[:\s_]+$/, '') + ': ______________________________________________', { b: 1, after: 140 });
+      else if (f.kind === 'question') { n++; body += para(n + '.  ' + t.replace(/^\s*\d+\s*[.)]\s*/, ''), { b: 1, before: 80, after: 60, keep: 1 }) + room(900); }
+      else if (f.kind === 'box') body += para(t, { b: 1, f: 'E8EDF3', before: 80, after: 60, keep: 1 }) + room(1300);
+      else if (f.kind === 'signature') body += para(t.replace(/[:\s_]+$/, '') + ': ______________________________        Date: ______________', { b: 1, before: 320 });
+      else body += para(t);
+    });
+    if (key === '90-day') body += para(EVAL + (link ? ' Job descriptions: ' + link : ''), { b: 1, before: 240 });
+    var files = mix(WORD_PARTS, {});
+    files['word/document.xml'] = XHEAD + '<w:document' + WNS + '><w:body>' + body + '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="540" w:footer="540" w:gutter="0"/></w:sectPr></w:body></w:document>';
+    return zip(files);
+  }
+  /** Every form as a Word document, by file name: yours where you gave one, otherwise written from the wording. */
+  function wordForms(link) {
+    var out = {};
+    FORMS.forEach(function (f) {
+      var own = S.files.filter(function (x) { return x.form === f[0]; })[0], name = own ? own.name : WORD_LABEL[f[0]] + ' Check-in.docx';
+      if (own) out[name] = own.bytes; else if (S.forms.some(function (x) { return x.form === f[0]; })) out[name] = formDocx(f[0], link);
+    });
+    return out;
+  }
+  /** The picture that stands for an embedded form: a page with a W, the form's name, and what to do. */
+  function wordPicture(label, name) {
+    var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 600; c.height = 200;
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 600, 200); g.strokeStyle = '#9CA3AF'; g.lineWidth = 2; g.strokeRect(1, 1, 598, 198);
+    g.fillStyle = '#1F3A5F'; g.fillRect(24, 30, 108, 140); g.fillStyle = '#FFFFFF'; g.font = 'bold 84px Calibri, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('W', 78, 104);
+    g.textAlign = 'left'; g.fillStyle = '#111827'; g.font = 'bold 34px Calibri, Arial, sans-serif'; g.fillText(label, 156, 62, 424);
+    g.fillStyle = '#374151'; g.font = '22px Calibri, Arial, sans-serif'; g.fillText(name, 156, 108, 424);
+    g.fillStyle = '#1D4ED8'; g.font = 'bold 22px Calibri, Arial, sans-serif'; g.fillText('Double-click to open in Word', 156, 150, 424);
+    return unb64(c.toDataURL('image/png').split(',')[1]);
+  }
+  /** The forms themselves, as Word documents embedded in the workbook: one file carries everything. */
+  function wordSheet(s, link) {
+    var docs = wordForms(link), r = 4;
+    s.width(0, 30); s.width(1, 46); s.width(2, 40);
+    s.text(0, 0, 'Check-in forms (Word)', title); s.height(0, 26);
+    s.text(1, 0, 'Each form below is a Word document kept inside this workbook. Double-click one to open it in Word, then print it or use Save As to keep a copy. If Excel asks, choose Enable Editing first.', note);
+    s.merge(1, 0, 1, 2); s.height(1, 32);
+    ['Form', 'Word document'].forEach(function (label, c) { s.text(3, c, label, headLeft); });
+    FORMS.forEach(function (f) {
+      var own = S.files.filter(function (x) { return x.form === f[0]; })[0], name = own ? own.name : WORD_LABEL[f[0]] + ' Check-in.docx';
+      if (!docs[name]) return;
+      s.text(r, 0, WORD_LABEL[f[0]] + ' check-in', { b: 1 }); s.text(r + 1, 0, name, sub);
+      for (var k = 0; k < 4; k++) s.height(r + k, 20);
+      s.embed(r, 1, r + 3, docs[name], wordPicture(WORD_LABEL[f[0]] + ' check-in', name)); r += 5;
+    });
+    s.portrait();
+  }
+  /** A Word form dropped on the page: which form it is comes from its file name. */
+  async function addWord(file) {
+    var form = formKey(file.name.replace(/\.docx$/i, '')), bytes;
+    if (!form) return { bad: file.name + ': the file name has to begin with the form it is (30-day, 60-day, 90-day, 6-month or 1-year), so the page knows which one it replaces.' };
+    if (file.size > WORD_MAX) return { bad: file.name + ': too large to keep in the workbook (3 MB at most).' };
+    try { bytes = new Uint8Array(await file.arrayBuffer()); if (!(await unzip(bytes.buffer))['word/document.xml']) throw 0; } catch (e) { return { bad: file.name + ': not a Word document (.docx) this page can read.' }; }
+    S.files = S.files.filter(function (x) { return x.form !== form; }).concat({ form: form, name: wordName(file.name, form), bytes: bytes });
+    return { form: form };
+  }
+  /** Whatever was dropped or chosen: Word forms are added to what is open, a workbook is opened. */
+  async function take(files, h) {
+    var list = Array.prototype.slice.call(files || []), words = list.filter(function (f) { return /\.docx$/i.test(f.name); }), book = list.filter(function (f) { return !/\.docx$/i.test(f.name); })[0];
+    if (book) await load(book, words.length ? null : h);
+    if (!words.length) return;
+    var ok = [], bad = [];
+    for (var i = 0; i < words.length; i++) { var got = await addWord(words[i]); if (got.bad) bad.push(got.bad); else ok.push(got.form); }
+    if (ok.length) touched();
+    var have = FORMS.map(function (f) { return f[0]; }).filter(function (k) { return S.files.some(function (x) { return x.form === k; }); });
+    say((ok.length ? 'Word ' + (ok.length === 1 ? 'form' : 'forms') + ' in: ' + have.join(', ') + '. Save workbook keeps ' + (have.length === 1 ? 'it' : 'them') + ' inside your workbook, and every workbook this page saves carries ' + (have.length === 1 ? 'it' : 'them') + ' exactly as given, to open from its Word forms tab, so make sure each is the blank form and not a filled-in copy.' : '') +
+      (bad.length ? (ok.length ? '\n' : '') + 'Not used: ' + bad.join(' | ') : ''), bad.length ? (ok.length ? '' : 'bad') : 'ok');
+  }
   /** The whole thing: Summary, the record, a tab per supervisor, then the forms. */
   function masterBook(td) {
     var b = new Book(), ts = teams(), summary = b.sheet('Summary'), roster = b.sheet('Roster'), setup = b.sheet('Setup');
     var tabs = ts.map(function (team) { var s = b.sheet(team.heading); teamSheet(s, team, td); return s.name; });
     summarySheet(summary, ts, tabs, td); rosterSheet(roster, td); setupSheet(setup, ts);
-    formSheets(b, ''); if (S.forms.length) formTextSheet(b.sheet('Form text'));
+    formSheets(b, ''); wordSheet(b.sheet('Word forms'), ''); if (S.forms.length) formTextSheet(b.sheet('Form text')); if (S.files.length) formFilesSheet(b.sheet('Form files'));
     return b.bytes();
   }
   /** One supervisor's own file: their people, the forms, their link. Nobody else is in it. */
-  function supervisorBook(team, td) { var b = new Book(); teamSheet(b.sheet(team.heading), team, td); formSheets(b, team.link); return b.bytes(); }
+  function supervisorBook(team, td) { var b = new Book(); teamSheet(b.sheet(team.heading), team, td); formSheets(b, team.link); wordSheet(b.sheet('Word forms'), team.link); return b.bytes(); }
   function leadershipRows(td) {
     return {
       total: tally(S.hires, td), od: overdue(S.hires, td), soon: coming(S.hires, td, LOOKAHEAD),
@@ -723,7 +874,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function dkey(s) { return lower(s).replace(/\s*&\s*/g, ' & ').replace(/\s+/g, ' ').trim(); }
   /** The roster out of a workbook: from its Roster tab, or failing that from department tabs laid out the way the phone writes them. */
   function fromBook(sheets, td) {
-    var out = { hires: [], teams: {}, me: { name: '', org: '' }, forms: formsFrom(sheets) }, find = function (n) { return sheets.filter(function (s) { return lower(s.name) === n; })[0]; };
+    var out = { hires: [], teams: {}, me: { name: '', org: '' }, forms: formsFrom(sheets), files: filesFrom(sheets) }, find = function (n) { return sheets.filter(function (s) { return lower(s.name) === n; })[0]; };
     var roster = find('roster'), setup = find('setup'), summary = find('summary'), depts = {};
     // Workbooks from before supervisors: a department went to someone. That someone is now the supervisor.
     var olden = setup && lower(str((setup.rows[4] || [])[0])) === 'department';
@@ -919,7 +1070,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
         file.type = 'button';
         file.addEventListener('click', function () {
           download(supervisorBook(team, today()), 'Check-ins - ' + team.heading.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() + '.xlsx', XLSX);
-          say('The file for ' + team.heading + ' is in your downloads: their people, the forms and nobody else. Attach it to your message.', 'ok');
+          say('The file for ' + team.heading + ' is in your downloads: their people and nobody else, with the check-in forms inside it as Word documents (the Word forms tab). Attach it to your message.', 'ok');
         });
         hd.appendChild(file);
       }
@@ -964,8 +1115,9 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
         say('The check-in forms are in: ' + FORMS.filter(function (f) { return wording.some(function (x) { return x.form === f[0]; }); }).map(function (f) { return f[0]; }).join(', ') + '. They are kept in your workbook from the next save.', 'ok');
         return;
       }
-      var got = fromBook(sheets, today()), had = S.forms;
+      var got = fromBook(sheets, today()), had = S.forms, hadFiles = S.files;
       if (!got.forms.length) got.forms = had;
+      if (!got.files.length) got.files = hadFiles;
       S = got; handle = h || null; dirty = false; copied = {}; el('save').classList.remove('hot');
       el('me').value = S.me.name; el('org').value = S.me.org;
       el('fname').textContent = file.name + ' · ' + plural(S.hires.length, 'person'); drop.classList.add('has');
@@ -975,19 +1127,21 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       say(e.message === 'no roster' ? 'That workbook has no Roster tab this page can read.' : 'That is not an Excel workbook this page can read.', 'bad');
     }
   }
-  var PICK = { types: [{ description: 'Excel workbook', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] };
+  var PICK = { multiple: true, types: [{ description: 'Excel workbook or Word forms', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] } }] };
   drop.addEventListener('click', function (e) {
     if (!window.showOpenFilePicker) return;
     e.preventDefault();
-    window.showOpenFilePicker(PICK).then(function (hs) { return hs[0].getFile().then(function (f) { return load(f, hs[0]); }); }).catch(function () {});
+    window.showOpenFilePicker(PICK).then(function (hs) { return Promise.all(hs.map(function (x) { return x.getFile(); })).then(function (fs) { return take(fs, hs.length === 1 ? hs[0] : null); }); }).catch(function () {});
   });
-  el('file').addEventListener('change', function (e) { load(e.target.files[0], null); e.target.value = ''; });
+  el('file').addEventListener('change', function (e) { take(e.target.files, null).then(function () { e.target.value = ''; }); });
   ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
   ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
   drop.addEventListener('drop', function (e) {
     var item = e.dataTransfer.items && e.dataTransfer.items[0], file = e.dataTransfer.files[0];
-    if (item && item.getAsFileSystemHandle) item.getAsFileSystemHandle().then(function (h) { load(file, h && h.kind === 'file' ? h : null); }, function () { load(file, null); });
-    else load(file, null);
+    var all = e.dataTransfer.files;
+    if (!file) return;
+    if (all.length === 1 && !/\.docx$/i.test(file.name) && item && item.getAsFileSystemHandle) item.getAsFileSystemHandle().then(function (h) { load(file, h && h.kind === 'file' ? h : null); }, function () { load(file, null); });
+    else take(all, null);
   });
 
   t.addEventListener('input', function () { el('merge').disabled = !t.value.trim(); });
@@ -1041,6 +1195,10 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     }
     download(bytes, 'New hire check-ins.xlsx', XLSX);
     done('The workbook is in your downloads. Keep it somewhere safe on this computer: it is the only record, and what you open here next time.');
+  });
+  el('words').addEventListener('click', function () {
+    download(zip(wordForms('')), 'Check-in forms.zip', 'application/zip');
+    say('The check-in forms are in your downloads as Check-in forms.zip, one Word document each.', 'ok');
   });
   el('lead').addEventListener('click', function () {
     var m = leadershipMail(today());

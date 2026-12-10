@@ -16,7 +16,7 @@ const SITE = 'http://127.0.0.1:8088';
 const [door, out, oldBook] = process.argv.slice(2);
 let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   ' : '  FAIL ') + name + (cond ? '' : '  ' + JSON.stringify(extra))); if (!cond) fails++; };
 
-function unzip(buf) {
+function unzip(buf, raw) {
   const files = {}; let end = buf.length - 22; while (buf.readUInt32LE(end) !== 0x06054b50) end--;
   let at = buf.readUInt32LE(end + 16);
   for (let n = buf.readUInt16LE(end + 10); n > 0; n--) {
@@ -24,7 +24,7 @@ function unzip(buf) {
     const name = buf.subarray(at + 46, at + 46 + nl).toString();
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const data = buf.subarray(start, start + size);
-    files[name] = (method === 8 ? zlib.inflateRawSync(data) : data).toString();
+    files[name] = method === 8 ? zlib.inflateRawSync(data) : data; if (!raw) files[name] = files[name].toString();
     at += 46 + nl + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
   }
   return files;
@@ -127,10 +127,12 @@ const LIST = [
   ok('none of that downloaded anything', files.length === 0, files);
 
   // --- one supervisor's own file, the forms, the 90-day link
-  const save = async (p, who) => { const [d] = await Promise.all([p.waitForEvent('download'), p.locator(`.team:has(h2:text-is("${who}")) .copy.file`).click()]); const to = out + '/' + d.suggestedFilename(); await d.saveAs(to); return { name: d.suggestedFilename(), files: unzip(fs.readFileSync(to)) }; };
+  const save = async (p, who) => { const [d] = await Promise.all([p.waitForEvent('download'), p.locator(`.team:has(h2:text-is("${who}")) .copy.file`).click()]); const to = out + '/' + d.suggestedFilename(); await d.saveAs(to); const raw = unzip(fs.readFileSync(to), true), files = unzip(fs.readFileSync(to)); for (const n of Object.keys(files)) if (/\.(docx|png)$/.test(n)) delete files[n]; return { name: d.suggestedFilename(), files, words: Object.keys(raw).filter(n => /^xl\/embeddings\/.*\.docx$/.test(n)).map(n => raw[n]) }; };
   let own = await save(page, 'Lee, Sam'), all = Object.values(own.files).join('\n');
-  ok('Save their file gives that supervisor their people, the forms and nobody else', own.name === 'Check-ins - Lee, Sam.xlsx' && (own.files['xl/workbook.xml'].match(/<sheet /g) || []).length === 6 && all.includes('Park, Kim') && all.includes('Okafor, Dana') && !/Nguyen|De La Cruz|Quinn|Wells|sam\.lee@/.test(all), own.name);
+  ok('Save their file gives that supervisor their people, the forms and nobody else', own.name === 'Check-ins - Lee, Sam.xlsx' && (own.files['xl/workbook.xml'].match(/<sheet /g) || []).length === 7 && all.includes('Park, Kim') && all.includes('Okafor, Dana') && !/Nguyen|De La Cruz|Quinn|Wells|sam\.lee@/.test(all), own.name);
   ok('their tab has no Status column, and says how a rehire and a leaver are shown', !/>Status</.test(all) && />Name in blue</.test(all) && />Name in grey</.test(all) && /use the employee’s job description as the evaluation form/.test(all));
+  const word = (b) => unzip(b)['word/document.xml'];
+  ok('inside it, every form is also an embedded Word document, written from the wording', own.words.length === 5 && own.files['xl/workbook.xml'].includes('name="Word forms"') && (own.files['xl/worksheets/sheet7.xml'].match(/<oleObject progId="Word\.Document\.12"/g) || []).length === 5 && /vmlDrawing/.test(own.files['xl/worksheets/_rels/sheet7.xml.rels']) && word(own.words[0]).includes('30-Day Check-In') && word(own.words[2]).includes('PUBLIC DRIVE &gt; HUMAN RESOURCES &gt; JOB DESCRIPTIONS') && !/Park, Kim|Okafor/.test(own.words.map(word).join('')), own.words.length);
   let formsFile = null;
   try {
     formsFile = out + '/made-up forms.xlsx';
@@ -159,8 +161,24 @@ wb.save(sys.argv[1])`, formsFile]);
   ok('their link is a real hyperlink on their tab', /<hyperlink ref="A4"/.test(own.files['xl/worksheets/sheet1.xml']) && rels.includes('Target="https://drive.example.org/jd/lee?x=1&amp;y=2" TargetMode="External"'), rels);
   if (formsFile) {
     const wbx = own.files['xl/workbook.xml'];
-    ok('and the forms follow as tabs, numbered and with room to write', ['Lee, Sam', '30-day form', '90-day form'].every(n => wbx.includes(`name="${n}"`)) && (wbx.match(/<sheet /g) || []).length === 3 && all.includes('THIRTY DAY CHAT') && all.includes('1.  How is the coffee?') && all.includes('2.  Is the chair comfortable?') && all.includes('Anything to follow up') && all.includes('An unknown kind of line is plain text') && !all.includes('Not a form this page knows') && !/>Form text</.test(wbx), wbx);
+    ok('and the forms follow as tabs, numbered and with room to write', ['Lee, Sam', '30-day form', '90-day form'].every(n => wbx.includes(`name="${n}"`)) && (wbx.match(/<sheet /g) || []).length === 4 && all.includes('THIRTY DAY CHAT') && all.includes('1.  How is the coffee?') && all.includes('2.  Is the chair comfortable?') && all.includes('Anything to follow up') && all.includes('An unknown kind of line is plain text') && !all.includes('Not a form this page knows') && !/>Form text</.test(wbx), wbx);
     ok('the 90-day form carries the instruction and their link', /sheet3\.xml\.rels/.test(Object.keys(own.files).join()) && own.files['xl/worksheets/sheet3.xml'].includes('job description as the evaluation form'));
+  }
+  // --- the user's own Word forms, dropped on the page
+  const docx = (text) => { const f = out + '/src.txt'; fs.writeFileSync(f, text); execFileSync('soffice', ['--headless', '--convert-to', 'docx:MS Word 2007 XML', '--outdir', out, f], { stdio: 'ignore' }); return fs.readFileSync(out + '/src.docx'); };
+  let mine = null; try { mine = docx('EMPLOYEE 30 DAY CHECK-IN\nNAME:\nHow is your experience going thus far?\n'); } catch (e) { console.log('  skip  (no soffice to make a Word form)'); }
+  if (mine) {
+    const drop = (list) => page.setInputFiles('#file', list.map(([name, buffer]) => ({ name, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer })));
+    await drop([['Our onboarding form.docx', mine], ['60-day.docx', Buffer.from('not a word file at all')]]);
+    await page.waitForFunction(() => /Not used/.test(document.getElementById('said').textContent));
+    ok('a Word file that does not say which form it is, or is not one, is refused and says why', /Our onboarding form\.docx: the file name has to begin/.test(await page.textContent('#said')) && /60-day\.docx: not a Word document/.test(await page.textContent('#said')) && (await names()).length === 7, await page.textContent('#said'));
+    await drop([['30-Day Check-in 1.docx', mine]]);
+    await page.waitForFunction(() => /Word form in: 30-day/.test(document.getElementById('said').textContent));
+    ok('a blank Word form is added to what is open, with a warning about filled-in copies', /not a filled-in copy/.test(await page.textContent('#said')) && (await names()).length === 7);
+    own = await save(page, 'Lee, Sam');
+    ok('and is embedded in a supervisor\u2019s file byte for byte, in place of the written one', own.words.length === 2 && own.words[0].equals(mine) && word(own.words[1]).includes('NINETY DAY CHAT') && Object.values(own.files).join('').includes('30-Day Check-in 1.docx'), own.words.length);
+    const [fz] = await Promise.all([page.waitForEvent('download'), page.click('#words')]); await fz.saveAs(out + '/forms.zip');
+    ok('Save the Word forms gives the forms alone', fz.suggestedFilename() === 'Check-in forms.zip' && Object.keys(unzip(fs.readFileSync(out + '/forms.zip'), true)).every(n => /\.docx$/.test(n)));
   }
   await page.locator('.team:has(h2:text-is("Brandt, Ana")) .copy.message').click();
   c = await clip();
@@ -190,6 +208,7 @@ wb.save(sys.argv[1])`, formsFile]);
   ok('opened again, the roster is exactly as it was left', (await snap(again)) === (await snap(page)), [await snap(again), await snap(page)]);
   ok('with the addresses, the rehire and who you are', (await again.inputValue('.team:has(h2:text-is("Lee, Sam")) input[type=email]')) === 'sam.lee@example.org' && (await again.locator('tr:has-text("De La Cruz, Maria") .tag').getAttribute('title')) === 'First hired Jan 5, 2024' && (await again.inputValue('#me')) === 'Alex Rivera' && (await again.inputValue('#org')) === 'Mercy General Hospital');
   ok('with the job description links', (await again.inputValue('.team:has(h2:text-is("Lee, Sam")) input.jd')) === 'https://drive.example.org/jd/lee?x=1&y=2');
+  if (mine) { const o3 = await save(again, 'Ortiz, Lena'); ok('and with the Word form, kept in the workbook\u2019s Form files tab', /name="Form files" sheetId="\d+" state="hidden"/.test(wb) && o3.words.length === 2 && o3.words[0].equals(mine) && !Object.values(o3.files).join('').includes('Form files')); }
   if (formsFile) { const o2 = await save(again, 'Ortiz, Lena'); ok('and with the forms, which go on into a supervisor\u2019s file', Object.values(o2.files).join('\n').includes('2.  Is the chair comfortable?') && !/Okafor|Nguyen/.test(Object.values(o2.files).join('\n'))); }
 
   // --- as Excel would hand it back: re-saved by another program, with a date typed into the record
@@ -207,6 +226,7 @@ wb.save(sys.argv[2])`, saved, resaved]);
   if (resaved) {
     await again.setInputFiles('#file', resaved); await again.waitForFunction(() => /resaved/.test(document.getElementById('fname').textContent));
     ok('a workbook re-saved by another program opens the same', (await again.$$eval('#roster tbody th', l => l.length)) === 7 && (await again.locator('tr:has-text("Okafor, Dana") .box.done').count()) === 1);
+    if (mine) { const o4 = await save(again, 'Ortiz, Lena'); ok('and still carries the Word form', o4.words.length === 2 && o4.words[0].equals(mine)); }
     ok('a date typed under a check-in in the Roster tab counts as received', (await again.locator('tr:has-text("Nguyen, Tom") .box.done').count()) === 1 && (await again.locator('tr:has-text("Nguyen, Tom") .box.done').textContent()).includes('Jul 20'));
   }
 
