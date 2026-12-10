@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.12.0
+ * Version: 1.13.0
  * Update URI: https://github.com/cricketmilk/Cowwie
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -548,6 +548,9 @@ add_action('init', function () {
     if (isset($_GET['a'])) {
         goat_drop_art($_GET['a']);
     }
+    if (isset($_GET['j'])) {
+        goat_drop_lib($_GET['j']);
+    }
     $nonce = base64_encode(random_bytes(18));
     nocache_headers();
     header('Content-Type: text/html; charset=utf-8');
@@ -561,6 +564,16 @@ add_action('init', function () {
         // connect to anything at all, this site included. The browser enforces it.
         header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
         echo strtr(file_get_contents(plugin_dir_path(__FILE__) . (isset($_GET['checkins']) ? 'checkins.html' : (isset($_GET['names']) ? 'names.html' : 'labels.html'))), array('{{NONCE}}' => esc_attr($nonce), '{{VERSION}}' => esc_html(goat_drop_version())));
+        exit;
+    }
+    if (isset($_GET['news'])) {
+        // The newsletter maker reads flyers on this computer and connects to nothing. It may show pictures made here
+        // (blob: and data:) and run the PDF reader that is sent with the plugin, through this same address.
+        header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; style-src-attr 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        // Inline style attributes are allowed here and only here: the newsletter is built as a table with its styles
+        // written on each cell, which is the only form Outlook keeps. Everything typed is escaped before it goes in.
+        $lib = '?' . ($by_slug ? 'goat-drop=' . rawurlencode(goat_drop_slug()) : 'd=' . rawurlencode(goat_drop_door())) . '&j=';
+        echo strtr(file_get_contents(plugin_dir_path(__FILE__) . 'newsletter.html'), array('{{NONCE}}' => esc_attr($nonce), '{{VERSION}}' => esc_html(goat_drop_version()), '{{LIB}}' => esc_attr($lib)));
         exit;
     }
     if (isset($_GET['talk'])) {
@@ -594,6 +607,27 @@ function goat_drop_art($name) {
         ob_end_clean();
     }
     header('Content-Type: image/webp');
+    header('Content-Length: ' . $size);
+    header('Cache-Control: private, max-age=604800');
+    header('X-Robots-Tag: noindex, nofollow, noarchive');
+    header('X-Content-Type-Options: nosniff');
+    readfile($file);
+    exit;
+}
+
+/** The PDF reader (pdf.js, Mozilla, Apache-2.0) the newsletter maker runs, sent the same way as the drawings. */
+function goat_drop_lib($name) {
+    $known = array('pdf' => 'pdf.min.js', 'pdfworker' => 'pdf.worker.min.js');
+    $file = is_string($name) && isset($known[$name]) ? plugin_dir_path(__FILE__) . 'lib/' . $known[$name] : '';
+    $size = $file === '' ? 0 : @filesize($file);
+    if (!$size) {
+        status_header(404);
+        exit;
+    }
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    header('Content-Type: text/javascript; charset=utf-8');
     header('Content-Length: ' . $size);
     header('Cache-Control: private, max-age=604800');
     header('X-Robots-Tag: noindex, nofollow, noarchive');
