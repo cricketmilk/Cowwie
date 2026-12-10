@@ -356,6 +356,14 @@ tab, nothing is sent and nothing is kept.
   rest of that entry's row, with anything shaped like a Social Security
   number masked to its last four digits. *Copy results* puts the rows on the
   clipboard for Excel; *Print* gives a dated record naming both files.
+- **The DSW check letter.** Under the results, type your name, title,
+  organization, phone, fax and email and press *Make the letter (.docx)*: a
+  Word document dated as you set it, stating that the list was checked
+  against the active employees and naming what is attached (the list and the
+  employee list, each with its as-of date, taken from the files' own dates
+  until you change them). The top 2.5 inches are left clear for letterhead.
+  *Remember who I am on this computer* keeps those six fields, and nothing
+  else, in the browser; it is off unless ticked.
 - It is a reason to look, not a finding: confirm each one by Social Security
   number. Someone listed under a former name will not show.
 

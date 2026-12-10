@@ -43,10 +43,19 @@ tr.first td{border-top:1px solid rgba(217,178,95,.35)}
 .t1{color:var(--red);font-weight:700}.t2{color:#ffc46b;font-weight:700}.t3{color:rgba(245,238,221,.75)}
 .rest{color:rgba(245,238,221,.6);overflow-wrap:anywhere}
 #note{color:rgba(245,238,221,.55)}
+#letter{border-top:1px solid rgba(217,178,95,.3);padding-top:14px}
+#letter h2{margin:0 0 4px;font-size:12.5px;letter-spacing:.1em;color:var(--gold);text-transform:uppercase}
+#letter p{margin:0 0 10px;color:rgba(245,238,221,.55)}
+#lf{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px}
+@media (max-width:820px){#lf{grid-template-columns:1fr}}
+#lf label{display:flex;flex-direction:column;gap:3px;color:rgba(245,238,221,.7)}
+#lf input{background:#14152a;color:var(--ghost);border:1px solid rgba(217,178,95,.3);border-radius:6px;font:inherit;padding:5px 8px;color-scheme:dark}
+#lf input:focus{outline:0;border-color:var(--gold)}
+#lb{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-top:12px;color:rgba(245,238,221,.8)}
 #ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
 @media print{
   html,body{background:#fff}body{color:#000;padding:0;max-width:none;animation:none}
-  #ver,#top,#two,#opts,#said{display:none!important}
+  #ver,#top,#two,#opts,#said,#letter{display:none!important}
   th,td{border-bottom:1px solid #bbb}thead th,.side h2,#sum b{color:#000}.t1,.t2,.t3,.rest,#note{color:#000}
 }
 </style></head>
@@ -77,6 +86,25 @@ tr.first td{border-top:1px solid rgba(217,178,95,.35)}
 <div id="sum"></div>
 <div id="out"></div>
 <div id="note" hidden>A name on this page is a reason to look, not a finding. Confirm each one against the list by Social Security number before acting on it. Someone listed under a former or different name will not show here.</div>
+<div id="letter">
+  <h2>The DSW check letter</h2>
+  <p>Type who you are and the page writes the letter as a Word document, with room left at the top for letterhead, ready to print and sign.</p>
+  <div id="lf">
+    <label>Your name <input id="l-name" type="text" autocomplete="off"></label>
+    <label>Title <input id="l-title" type="text" autocomplete="off"></label>
+    <label>Organization <input id="l-org" type="text" autocomplete="off" placeholder="the hospital's name"></label>
+    <label>Phone <input id="l-phone" type="text" autocomplete="off"></label>
+    <label>Fax <input id="l-fax" type="text" autocomplete="off"></label>
+    <label>Email <input id="l-email" type="text" autocomplete="off"></label>
+    <label>Date of the letter <input id="l-date" type="date"></label>
+    <label>Adverse action list as of <input id="l-a" type="date"></label>
+    <label>Employee list as of <input id="l-b" type="date"></label>
+  </div>
+  <div id="lb">
+    <button id="l-make" class="btn" type="button">Make the letter (.docx)</button>
+    <label><input id="l-keep" type="checkbox"> remember who I am on this computer (name, title, organization, phone, fax, email only)</label>
+  </div>
+</div>
 <script nonce="{{NONCE}}">
 (function () {
   'use strict';
@@ -331,6 +359,8 @@ tr.first td{border-top:1px solid rgba(217,178,95,.35)}
       var rows = await rowsFrom(file);
       if (!rows.length) throw new Error('empty');
       S.T = prepare(rows); S.name = file.name;
+      // The file's own date is the best first guess at how current the list is; it can be changed.
+      if (file.lastModified) el(id === 'A' ? 'l-a' : 'l-b').value = localIso(new Date(file.lastModified));
       el(id).querySelector('.fname').textContent = file.name + ' · ' + S.T.data.length + ' rows'; drop.classList.add('has');
       say(side.A.T && side.B.T ? '' : 'Now the other list.', '');
     } catch (e) {
@@ -355,6 +385,68 @@ tr.first td{border-top:1px solid rgba(217,178,95,.35)}
     results.forEach(function (r) { r.found.forEach(function (f) { lines.push([person(r.e), r.e.dob, f.why, person(f.x), f.x.dob, f.x.rest].map(function (c) { return String(c).replace(/[\t\r\n]+/g, ' '); }).join('\t')); }); });
     navigator.clipboard.writeText(lines.join('\n')).then(function () { say('Copied. Paste into Excel.', 'ok'); }, function () { say('This browser would not let the page copy.', 'bad'); });
   });
+
+  // ------------------------------------------------------------------ the letter
+  var enc = new TextEncoder(), WHO = ['name', 'title', 'org', 'phone', 'fax', 'email'], KEEP = 'goat-screen-who';
+  function localIso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function longDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m[2] - 1] + ' ' + +m[3] + ', ' + m[1] : ''; }
+  var CRC = (function () { var t = [], n, c, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  /** A zip with nothing compressed: a .docx is only that. */
+  function zip(files) {
+    var chunks = [], central = [], at = 0;
+    var u16 = function (n) { return [n & 255, n >>> 8 & 255]; }, u32 = function (n) { return [n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255]; };
+    Object.keys(files).forEach(function (name) {
+      var n = enc.encode(name), d = enc.encode(files[name]);
+      var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc(d)), u32(d.length), u32(d.length), u16(n.length), u16(0));
+      var local = new Uint8Array([0x50, 0x4B, 3, 4].concat(common));
+      central.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(at))), n);
+      chunks.push(local, n, d); at += local.length + n.length + d.length;
+    });
+    var size = central.reduce(function (a, c) { return a + c.length; }, 0), count = central.length / 2;
+    return new Blob(chunks.concat(central, [new Uint8Array([0x50, 0x4B, 5, 6].concat(u16(0), u16(0), u16(count), u16(count), u32(size), u32(at), u16(0)))]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+  function xesc(t) { return String(t).replace(/[\x00-\x08\x0B-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  /** The letter. The top margin is left deep so it can be printed on letterhead. */
+  function letterDocx(w) {
+    var XH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', WNS = ' xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    var run = function (t, b) { return '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>' + (b ? '<w:b/>' : '') + '<w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr><w:t xml:space="preserve">' + xesc(t) + '</w:t></w:r>'; };
+    var para = function (t, o) { o = o || {}; return '<w:p><w:pPr>' + (o.ind ? '<w:ind w:left="720" w:hanging="360"/>' : '') + '<w:spacing w:before="0" w:after="' + (o.after == null ? 240 : o.after) + '" w:line="276" w:lineRule="auto"/></w:pPr>' + (t ? run(t, o.b) : '') + '</w:p>'; };
+    var org = w.org || 'the facility', short = w.org ? w.org.replace(/\s+(hospital|medical center|health( system| care|care)?|clinic|center)$/i, '') : '';
+    var bullets = ['Adverse Action list as of ' + (longDate(w.a) || '____________'), 'List of active ' + (short ? short + ' ' : '') + 'employees as of ' + (longDate(w.b) || '____________'),
+      'List of ' + (short ? short + ' ' : '') + 'employees verified via social security number', 'Any ineligible person(s) identified from this search'];
+    var body = para(longDate(w.date)) + para('DSW Check', { b: 1 }) +
+      para('I, ' + w.name + ', have gone through the Louisiana State Adverse Action list provided by the Louisiana Department of Health and cross-referenced that with the current list of active employees at ' + org + '. Please refer to the attached documentation:') +
+      bullets.map(function (t, i) { return para('•   ' + t, { ind: 1, after: i === bullets.length - 1 ? 240 : 60 }); }).join('') +
+      para('Cordially,', { after: 0 }) + para('', { after: 0 }) + para('', { after: 0 }) + para('', { after: 0 }) +
+      para([w.name, w.title].filter(function (x) { return x; }).join(' | '), { after: 0 }) + para([w.phone, w.fax, w.email].filter(function (x) { return x; }).join(' | '), { after: 0 });
+    return zip({
+      '[Content_Types].xml': XH + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>',
+      '_rels/.rels': XH + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+      'word/_rels/document.xml.rels': XH + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>',
+      'word/settings.xml': XH + '<w:settings' + WNS + '><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>',
+      // 2.5 inches clear at the top for the letterhead; an inch everywhere else.
+      'word/document.xml': XH + '<w:document' + WNS + '><w:body>' + body + '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="3600" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>'
+    });
+  }
+  function who() { var w = { date: el('l-date').value, a: el('l-a').value, b: el('l-b').value }; WHO.forEach(function (k) { w[k] = el('l-' + k).value.replace(/\s+/g, ' ').trim(); }); return w; }
+  function remember() {
+    try { if (el('l-keep').checked) { var w = who(), o = {}; WHO.forEach(function (k) { o[k] = w[k]; }); localStorage.setItem(KEEP, JSON.stringify(o)); } else localStorage.removeItem(KEEP); } catch (e) {}
+  }
+  el('l-date').value = localIso(new Date());
+  try { var kept = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (kept) { WHO.forEach(function (k) { if (typeof kept[k] === 'string') el('l-' + k).value = kept[k].slice(0, 200); }); el('l-keep').checked = true; } } catch (e) {}
+  el('l-keep').addEventListener('change', remember);
+  WHO.forEach(function (k) { el('l-' + k).addEventListener('change', remember); });
+  el('l-make').addEventListener('click', function () {
+    var w = who();
+    if (!w.name) { say('Type your name for the letter first.', 'bad'); el('l-name').focus(); return; }
+    if (!w.date) { say('The letter needs its date.', 'bad'); return; }
+    remember();
+    var a = document.createElement('a'); a.href = URL.createObjectURL(letterDocx(w)); a.download = 'DSW Check ' + w.date + '.docx';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    say('The letter is in your downloads as ' + a.download + '. Print it on letterhead and sign above your name.', 'ok');
+  });
+
   el('back').addEventListener('click', function () {
     if (history.length > 1) history.back();
     else location.search = location.search.replace(/&screen\b=?/, '');

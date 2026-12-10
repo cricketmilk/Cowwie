@@ -76,9 +76,25 @@ wb.save(sys.argv[1])`, list]);
   await page.setInputFiles('#B input', { name: 'export.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('<html><body><table><tr><th>First</th><th>Last</th></tr><tr><td>Dana</td><td>Okafor</td></tr></table></body></html>') });
   await page.waitForSelector('#out table'); r = await rows();
   ok('a web export saved as .xls is read as the table it is', r.length === 1 && r[0][0] === 'Okafor, Dana' && r[0][2] === 'Same name', r);
+  // --- the letter
+  await page.click('#l-make');
+  ok('the letter is not made without a name', /Type your name/.test(await page.textContent('#said')));
+  for (const [k, v] of Object.entries({ name: 'Alex Rivera', title: 'HR Generalist', org: 'Mercy General Hospital', phone: '318-555-0100', fax: '318-555-0101', email: 'alex.rivera@example.org' })) await page.fill('#l-' + k, v);
+  await page.fill('#l-date', '2026-12-10'); await page.fill('#l-a', '2026-12-01'); await page.fill('#l-b', '2026-12-09');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#l-make')]); await dl.saveAs(out + '/letter.docx');
+  const doc = execFileSync('unzip', ['-p', out + '/letter.docx', 'word/document.xml']).toString().replace(/<[^>]+>/g, '|');
+  ok('the letter carries the date, who signs it and both lists\u2019 dates', dl.suggestedFilename() === 'DSW Check 2026-12-10.docx' && doc.includes('December 10, 2026') && doc.includes('DSW Check') && doc.includes('I, Alex Rivera, have gone through the Louisiana State Adverse Action list provided by the Louisiana Department of Health') && doc.includes('active employees at Mercy General Hospital.') &&
+    doc.includes('Adverse Action list as of December 1, 2026') && doc.includes('List of active Mercy General employees as of December 9, 2026') && doc.includes('List of Mercy General employees verified via social security number') && doc.includes('Any ineligible person(s) identified from this search') && doc.includes('Alex Rivera | HR Generalist') && doc.includes('318-555-0100 | 318-555-0101 | alex.rivera@example.org'), doc.slice(0, 400));
+  ok('with room at the top for letterhead', /w:pgMar w:top="3600"/.test(execFileSync('unzip', ['-p', out + '/letter.docx', 'word/document.xml']).toString()));
   await page.screenshot({ path: out + '/screen.png', fullPage: true });
-  ok('nothing is kept in the browser', await page.evaluate(() => localStorage.length === 0 && sessionStorage.length === 0));
-  ok('no request was made at any point', wire.length === 0, wire);
+  ok('nothing is kept in the browser unless asked', await page.evaluate(() => localStorage.length === 0 && sessionStorage.length === 0));
+  await page.check('#l-keep');
+  const kept = await page.evaluate(() => Object.values(localStorage).join(''));
+  ok('asked, only who signs the letter is remembered', kept.includes('Alex Rivera') && !/Okafor|OKAFOR|1990/.test(kept) && await page.evaluate(() => localStorage.length === 1), kept);
+  const asked = wire.slice();
+  await page.reload(); ok('and is there on the next visit', (await page.inputValue('#l-name')) === 'Alex Rivera' && await page.isChecked('#l-keep'));
+  await page.uncheck('#l-keep'); ok('until it is unticked', await page.evaluate(() => localStorage.length === 0));
+  ok('no request was made at any point', asked.length === 0, asked);
   ok('no page errors', errors.length === 0, errors);
   await browser.close();
   console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);
