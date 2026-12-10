@@ -327,6 +327,41 @@ The check-ins, label, names and newsletter pages show the plugin's version faint
 If it shows an older number than Settings → Goat Drop does, reload with
 Ctrl+F5.
 
+## Screen a list
+
+The magnifying glass beside the newsletter icon (shown once the portal is
+unlocked) opens a page that checks your active employees against a list such
+as the state adverse action list. Like the label maker it is forbidden to
+connect to anything (`connect-src 'none'`): both files are read inside the
+tab, nothing is sent and nothing is kept.
+
+- **Two files, any layout.** Drop the list on the left and your employee list
+  on the right: `.xlsx`, `.csv`, or a web export saved as `.xls`. (A true old
+  `.xls` has to be saved as `.xlsx` first; a PDF cannot be read.) The page
+  finds the header row and the name columns in each on its own, whether the
+  name is in two columns or one (`Last, First` or `First Last`), and shows
+  how it read the first few people. If it guessed wrong, choose the columns
+  from the lists under each file.
+- **Birth dates are optional.** With a birth date column on both sides, a
+  same name with the same birth date is marked strongest and a same name
+  with a different birth date says so. Nothing about a birth date leaves the
+  computer either.
+- **What is flagged**, strongest first: same name and birth date; same name;
+  same last name and birth date; a close name (first name a short form or a
+  letter off, last name a letter off, half of a hyphenated last name, first
+  and last swapped); and, if the box is ticked, same last name with only the
+  first initial matching. Accents, letter case, spacing, punctuation and
+  suffixes such as Jr are ignored.
+- **The result** lists each flagged employee beside the list entry and the
+  rest of that entry's row, with anything shaped like a Social Security
+  number masked to its last four digits. *Copy results* puts the rows on the
+  clipboard for Excel; *Print* gives a dated record naming both files.
+- It is a reason to look, not a finding: confirm each one by Social Security
+  number. Someone listed under a former name will not show.
+
+The file is `screen.html`; `goat-drop-test/e2e-screen.js <door> <dir>` tests
+it with made-up lists.
+
 ## The newsletter maker
 
 The small page icon beside the bell (shown once the portal is unlocked) opens

@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--ink:#0b0c17;--gold:#d9b25f;--ghost:#f5eedd;--jade:#7fd6a8;--red:#ff8a7a}
+*{box-sizing:border-box}
+html,body{min-height:100%;margin:0;background:var(--ink)}
+body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;flex-direction:column;gap:14px;padding:26px 30px;max-width:1180px;margin:0 auto}
+[hidden]{display:none!important}
+body{animation:arrive .7s cubic-bezier(.2,.8,.2,1)}@keyframes arrive{from{opacity:0;transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
+button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,label:focus-within{outline:1px dashed rgba(217,178,95,.7);outline-offset:4px}
+#top{display:flex;justify-content:space-between;align-items:center}
+.star{display:block;width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.35;transition:opacity .3s,transform .3s}
+.star:hover{opacity:.8}
+#two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:820px){#two{grid-template-columns:1fr}}
+.side h2{margin:0 0 6px;font-size:12.5px;letter-spacing:.1em;color:var(--gold);text-transform:uppercase}
+.drop{display:block;border:1px dashed rgba(217,178,95,.45);border-radius:10px;padding:20px 14px;text-align:center;color:rgba(245,238,221,.6);cursor:pointer;transition:border-color .2s,background .2s}
+.drop.over,.drop:hover{border-color:var(--gold);background:rgba(217,178,95,.06)}
+.drop.has{border-style:solid;color:var(--ghost)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.cols{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;margin-top:10px;align-items:center}
+.cols label{color:rgba(245,238,221,.7)}
+select{background:#14152a;color:var(--ghost);border:1px solid rgba(217,178,95,.3);border-radius:6px;font:inherit;padding:3px 6px;max-width:100%}
+.peek{margin-top:8px;color:rgba(245,238,221,.55);white-space:pre-wrap;overflow-wrap:anywhere}
+#opts{display:flex;gap:22px;flex-wrap:wrap;align-items:center;color:rgba(245,238,221,.8)}
+#opts .sp{flex:1}
+.btn{border:1px solid rgba(217,178,95,.5);border-radius:8px;padding:6px 12px;color:var(--gold)}
+.btn:hover{background:rgba(217,178,95,.1)}.btn:disabled{opacity:.3;pointer-events:none}
+#said{color:rgba(245,238,221,.7);white-space:pre-wrap}
+#said.ok{color:var(--jade)}#said.bad{color:var(--red)}
+#sum{font-size:14px}
+#sum b{color:var(--gold)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid rgba(245,238,221,.12)}
+thead th{color:var(--gold);letter-spacing:.08em;font-weight:700;border-bottom:1px solid rgba(217,178,95,.5)}
+td.who{font-weight:700;white-space:nowrap}
+tr.first td{border-top:1px solid rgba(217,178,95,.35)}
+.t1{color:var(--red);font-weight:700}.t2{color:#ffc46b;font-weight:700}.t3{color:rgba(245,238,221,.75)}
+.rest{color:rgba(245,238,221,.6);overflow-wrap:anywhere}
+#note{color:rgba(245,238,221,.55)}
+#ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
+@media print{
+  html,body{background:#fff}body{color:#000;padding:0;max-width:none;animation:none}
+  #ver,#top,#two,#opts,#said{display:none!important}
+  th,td{border-bottom:1px solid #bbb}thead th,.side h2,#sum b{color:#000}.t1,.t2,.t3,.rest,#note{color:#000}
+}
+</style></head>
+<body>
+<div id="ver">screen · {{VERSION}}</div>
+<div id="top">
+  <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
+</div>
+<div id="two">
+  <div class="side" id="A">
+    <h2>The adverse action list</h2>
+    <label class="drop"><input type="file" accept=".xlsx,.csv,.txt,.tsv,.xls,.htm,.html"><span class="fname">Drop the list here, or click to choose it (.xlsx or .csv)</span></label>
+    <div class="cols" hidden></div><div class="peek"></div>
+  </div>
+  <div class="side" id="B">
+    <h2>Your active employees</h2>
+    <label class="drop"><input type="file" accept=".xlsx,.csv,.txt,.tsv,.xls,.htm,.html"><span class="fname">Drop your employee list here, or click to choose it (.xlsx or .csv)</span></label>
+    <div class="cols" hidden></div><div class="peek"></div>
+  </div>
+</div>
+<div id="opts">
+  <label><input id="weak" type="checkbox" checked> also show same last name with only the first initial matching</label>
+  <span class="sp"></span>
+  <button id="copy" class="btn" type="button" disabled>Copy results</button>
+  <button id="print" class="btn" type="button" disabled>Print</button>
+</div>
+<div id="said" role="status">Both files are read inside this tab. Nothing is sent anywhere and nothing is kept: close the tab and it is gone.</div>
+<div id="sum"></div>
+<div id="out"></div>
+<div id="note" hidden>A name on this page is a reason to look, not a finding. Confirm each one against the list by Social Security number before acting on it. Someone listed under a former or different name will not show here.</div>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  // Nothing on this page talks to anything: it is served with connect-src 'none'. The two lists
+  // are read, compared by name (and birth date where both have one), and the people worth a
+  // manual check are shown, all inside this tab. Nothing is stored.
+  var el = function (id) { return document.getElementById(id); };
+  var said = el('said'), dec = new TextDecoder();
+  function say(text, tone) { said.textContent = text; said.className = tone || ''; }
+  function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  // ------------------------------------------------------------------ reading a file as rows of cells
+  async function inflate(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
+  async function unzip(buf) {
+    var b = new Uint8Array(buf), v = new DataView(buf), end = -1, files = {};
+    for (var i = b.length - 22; i >= Math.max(0, b.length - 66000); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw new Error('bad');
+    var count = v.getUint16(end + 10, true), at = v.getUint32(end + 16, true);
+    for (var n = 0; n < count; n++) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw new Error('bad');
+      var method = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), nameLen = v.getUint16(at + 28, true), local = v.getUint32(at + 42, true);
+      var name = dec.decode(b.subarray(at + 46, at + 46 + nameLen)), start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true), data = b.subarray(start, start + size);
+      if (/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/[^\/]+\.xml)$/.test(name)) { if (method === 8) data = await inflate(data); else if (method !== 0) throw new Error('bad'); files[name] = data; }
+      at += 46 + nameLen + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    }
+    return files;
+  }
+  /** The fullest tab of a workbook. A cell formatted as a date comes back as { day: days since 1970 }. */
+  function bookRows(files) {
+    var xml = function (name) { return files[name] ? new DOMParser().parseFromString(dec.decode(files[name]), 'application/xml') : null; };
+    var tags = function (n, name) { return Array.prototype.slice.call(n.getElementsByTagNameNS('*', name)); };
+    var wb = xml('xl/workbook.xml'), sst = xml('xl/sharedStrings.xml'), sty = xml('xl/styles.xml'), strings = [], dateStyle = {};
+    if (!wb) throw new Error('bad');
+    var textOf = function (n) { return tags(n, 't').filter(function (x) { return x.parentNode.localName !== 'rPh'; }).map(function (x) { return x.textContent; }).join(''); };
+    if (sst) strings = tags(sst, 'si').map(textOf);
+    if (sty) {
+      var custom = {}; tags(sty, 'numFmt').forEach(function (f) { custom[f.getAttribute('numFmtId')] = f.getAttribute('formatCode') || ''; });
+      var xfs = tags(sty, 'cellXfs')[0];
+      if (xfs) tags(xfs, 'xf').forEach(function (x, i) { var id = +x.getAttribute('numFmtId'), code = custom[id]; dateStyle[i] = (id >= 14 && id <= 22) || (code != null && /[dy]/i.test(code.replace(/\[[^\]]*\]|"[^"]*"/g, ''))); });
+    }
+    var best = [];
+    Object.keys(files).filter(function (n) { return /^xl\/worksheets\//.test(n); }).forEach(function (n) {
+      var rows = [];
+      tags(xml(n), 'row').forEach(function (row) {
+        var out = [];
+        tags(row, 'c').forEach(function (c) {
+          var m = /^([A-Z]+)/.exec(c.getAttribute('r') || ''), col = 0, k, type = c.getAttribute('t'), v = tags(c, 'v')[0], val;
+          if (!m) return; for (k = 0; k < m[1].length; k++) col = col * 26 + m[1].charCodeAt(k) - 64;
+          if (type === 'inlineStr') val = textOf(c); else if (!v) return; else if (type === 's') val = strings[+v.textContent] || ''; else if (type === 'str' || type === 'b' || type === 'e') val = v.textContent;
+          else { val = +v.textContent; if (dateStyle[+c.getAttribute('s')] && val > 0) val = { day: Math.floor(val) - 25569 }; }
+          out[col - 1] = val;
+        });
+        if (out.length) rows.push(out);
+      });
+      if (rows.length > best.length) best = rows;
+    });
+    return best;
+  }
+  /** Comma, tab, semicolon or bar separated text, quotes honoured. */
+  function textRows(text) {
+    text = text.replace(/^﻿/, '');
+    var first = text.slice(0, 5000), sep = ',', most = 0;
+    [',', '\t', ';', '|'].forEach(function (s) { var n = first.split(s).length; if (n > most) { most = n; sep = s; } });
+    var rows = [], row = [], cell = '', q = false, i, ch;
+    for (i = 0; i < text.length; i++) {
+      ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"' && cell === '') q = true;
+      else if (ch === sep) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some(function (x) { return x.trim(); })) rows.push(row); row = []; }
+      else cell += ch;
+    }
+    row.push(cell); if (row.some(function (x) { return x.trim(); })) rows.push(row);
+    return rows;
+  }
+  /** A web page saved as a spreadsheet (many sites export these as .xls): its largest table. */
+  function htmlRows(text) {
+    var doc = new DOMParser().parseFromString(text, 'text/html'), best = [];
+    Array.prototype.forEach.call(doc.querySelectorAll('table'), function (t) {
+      var rows = Array.prototype.map.call(t.rows, function (r) { return Array.prototype.map.call(r.cells, function (c) { return c.textContent; }); });
+      if (rows.length > best.length) best = rows;
+    });
+    return best;
+  }
+  async function rowsFrom(file) {
+    var buf = await file.arrayBuffer(), b = new Uint8Array(buf);
+    if (b[0] === 0x50 && b[1] === 0x4B) return bookRows(await unzip(buf));
+    if (b[0] === 0xD0 && b[1] === 0xCF) throw new Error('old');
+    if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44) throw new Error('pdf');
+    var text = dec.decode(b);
+    return /^\s*(<!doctype|<html|<table|<\?xml|<meta|<head|<style)/i.test(text.slice(0, 600)) ? htmlRows(text) : textRows(text);
+  }
+
+  // ------------------------------------------------------------------ which columns are which
+  var FIELDS = [['last', 'Last name'], ['first', 'First name'], ['full', 'or: whole name in one column'], ['dob', 'Birth date (optional)']];
+  function show(v) { return v == null ? '' : typeof v === 'object' ? isoDay(v.day) : String(v).replace(/\s+/g, ' ').trim(); }
+  function isoDay(d) { return new Date(d * 86400000).toISOString().slice(0, 10); }
+  function prepare(rows) {
+    var at = -1, i, hits = /(^|[^a-z])((last|first|middle|full|given|family)(\s*name)?|name|surname|d\.?o\.?b|birth|employee|individual)([^a-z]|$)/i;
+    for (i = 0; i < Math.min(rows.length, 25) && at < 0; i++) {
+      var cells = rows[i].map(show).filter(function (x) { return x; });
+      if (cells.length >= 1 && cells.every(function (x) { return x.length < 60 && !/\d{2,}/.test(x); }) && cells.some(function (x) { return hits.test(x); })) at = i;
+    }
+    var width = rows.reduce(function (a, r) { return Math.max(a, r.length); }, 0), head = [], k;
+    for (k = 0; k < width; k++) head.push((at >= 0 && show(rows[at][k])) || 'Column ' + (k + 1));
+    var data = rows.slice(at + 1), map = { last: -1, first: -1, full: -1, dob: -1 };
+    if (at >= 0) head.forEach(function (h, c) {
+      var x = h.toLowerCase();
+      if (map.last < 0 && /last|surname|lname|family/.test(x)) map.last = c;
+      else if (map.first < 0 && /first|fname|given/.test(x)) map.first = c;
+      else if (map.dob < 0 && /d\.?o\.?b|birth/.test(x)) map.dob = c;
+      else if (map.full < 0 && /name|individual|employee|provider/.test(x) && !/middle|file|facility|agency|business|user|job|title|type|dept/.test(x)) map.full = c;
+    });
+    if (map.last < 0 || map.first < 0) {
+      if (map.full < 0) {
+        // No header to go by: a column that mostly reads "Last, First" is the name; failing that, the first two columns.
+        var sample = data.slice(0, 200), best = -1, bestN = 0;
+        for (k = 0; k < width; k++) { var n = sample.filter(function (r) { return /^[^\d,]{2,},\s*[^\d,]{2,}/.test(show(r[k])); }).length; if (n > bestN) { bestN = n; best = k; } }
+        if (best >= 0 && bestN >= sample.length / 2) map.full = best; else if (map.last < 0 && map.first < 0 && width >= 2) { map.last = 0; map.first = 1; } else if (width === 1) map.full = 0;
+      }
+      if (map.full >= 0) { map.last = -1; map.first = -1; }
+    } else map.full = -1;
+    return { head: head, data: data, map: map };
+  }
+
+  // ------------------------------------------------------------------ people
+  function plain(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); }
+  function letters(s) { return plain(s).replace(/[^A-Z]/g, ''); }
+  var SUFFIX = /^(JR|SR|II|III|IV|V|MD|RN|LPN|CNA|DSW)$/;
+  function words(s) { return plain(s).replace(/[^A-Z\s'-]/g, ' ').split(/[\s]+/).map(function (w) { return w.replace(/^['-]+|['-]+$/g, ''); }).filter(function (w) { return w && !SUFFIX.test(w.replace(/[^A-Z]/g, '')); }); }
+  function day(v) {
+    if (v == null || v === '') return '';
+    if (typeof v === 'object') return isoDay(v.day);
+    if (typeof v === 'number') return v > 3000 && v < 80000 ? isoDay(Math.floor(v) - 25569) : '';
+    var s = String(v).trim(), m;
+    if ((m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(s))) return pad(m[1], m[2], m[3]);
+    if ((m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})\b/.exec(s))) { var y = +m[3]; if (y < 100) y += y > (new Date().getFullYear() % 100) ? 1900 : 2000; return pad(y, m[1], m[2]); }
+    var t = Date.parse(s); return isNaN(t) || !/\d{4}/.test(s) ? '' : new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+  function pad(y, m, d) { return (+m < 1 || +m > 12 || +d < 1 || +d > 31) ? '' : y + '-' + ('0' + +m).slice(-2) + '-' + ('0' + +d).slice(-2); }
+  function mask(s) { return s.replace(/\b\d{3}[- ]?\d{2}[- ]?(\d{4})\b/g, '***-**-$1'); }
+  function people(T) {
+    var m = T.map, out = [];
+    T.data.forEach(function (r) {
+      var last, first;
+      if (m.last >= 0 && m.first >= 0) { last = show(r[m.last]); first = show(r[m.first]); }
+      else if (m.full >= 0) {
+        var full = show(r[m.full]), c = full.indexOf(',');
+        if (c >= 0) { last = full.slice(0, c); first = full.slice(c + 1); }
+        else { var w = full.split(/\s+/).filter(function (x) { return !SUFFIX.test(letters(x)); }); last = w.length > 1 ? w[w.length - 1] : full; first = w.slice(0, -1).join(' '); }
+      } else return;
+      var lw = words(last), fw = words(first), L = lw.join(''), F = fw[0] || '';
+      if (L.length < 2) return;
+      out.push({ last: last.trim(), first: first.trim(), L: L.replace(/[^A-Z]/g, ''), parts: lw.join('-').split('-').map(function (x) { return x.replace(/[^A-Z]/g, ''); }).filter(function (x) { return x.length > 1; }), F: F.replace(/[^A-Z]/g, ''), dob: m.dob >= 0 ? day(r[m.dob]) : '',
+        rest: T.head.map(function (h, i) { var v = show(r[i]); return i === m.last || i === m.first || i === m.full || i === m.dob || !v ? '' : h + ': ' + mask(v); }).filter(function (x) { return x; }).join('  ·  ') });
+    });
+    return out;
+  }
+  function near(a, b) {
+    if (a === b) return true;
+    var la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1 || Math.min(la, lb) < 3) return false;
+    var i = 0; while (i < la && i < lb && a[i] === b[i]) i++;
+    if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    return la > lb ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+  }
+  /** How an employee compares with one person on the list: [rank, why], or null. Lower rank is stronger. */
+  function compare(e, x, weak) {
+    var bothDob = e.dob && x.dob, sameDob = bothDob && e.dob === x.dob, tail = sameDob ? ', same birth date' : bothDob ? ', different birth date' : '';
+    var lastSame = e.L === x.L, firstSame = e.F && e.F === x.F;
+    if (lastSame && firstSame) return sameDob ? [1, 'Same name and birth date'] : bothDob ? [4, 'Same name, different birth date'] : [2, 'Same name'];
+    if (lastSame && sameDob) return [2, 'Same last name and birth date'];
+    var why = '';
+    if (lastSame && e.F && x.F && e.F[0] === x.F[0] && (near(e.F, x.F) || (Math.min(e.F.length, x.F.length) >= 3 && (e.F.indexOf(x.F) === 0 || x.F.indexOf(e.F) === 0)))) why = 'Same last name, first name close';
+    else if (firstSame && near(e.L, x.L)) why = 'Same first name, last name one letter off';
+    else if (firstSame && e.parts.some(function (p) { return x.parts.indexOf(p) >= 0; })) why = 'Same first name, shares part of the last name';
+    else if (e.F && x.F && e.L === x.F && e.F === x.L) why = 'First and last name swapped';
+    if (why) return [sameDob ? 2 : bothDob ? 6 : 3, why + tail];
+    if (weak && lastSame && e.F && x.F && e.F[0] === x.F[0] && !bothDob) return [5, 'Same last name and first initial'];
+    return null;
+  }
+  function screen(list, staff, weak) {
+    var byLast = {}, byFirst = {}, add = function (o, k, x) { (o[k] = o[k] || []).push(x); };
+    list.forEach(function (x) { add(byLast, x.L, x); if (x.F) { add(byFirst, x.F, x); add(byLast, x.F, x); } });
+    var out = [];
+    staff.forEach(function (e) {
+      var seen = new Set(), found = [];
+      (byLast[e.L] || []).concat(e.F ? byFirst[e.F] || [] : []).forEach(function (x) {
+        if (seen.has(x)) return; seen.add(x);
+        var c = compare(e, x, weak); if (c) found.push({ rank: c[0], why: c[1], x: x });
+      });
+      if (found.length) { found.sort(function (a, b) { return a.rank - b.rank; }); out.push({ e: e, found: found.slice(0, 25), more: Math.max(0, found.length - 25) }); }
+    });
+    out.sort(function (a, b) { return a.found[0].rank - b.found[0].rank || (a.e.L + a.e.F < b.e.L + b.e.F ? -1 : 1); });
+    return out;
+  }
+
+  // ------------------------------------------------------------------ the page
+  var side = { A: { name: '', T: null }, B: { name: '', T: null } }, results = null;
+  function person(p) { return p.last + (p.first ? ', ' + p.first : ''); }
+  function columns(id) {
+    var S = side[id], box = el(id).querySelector('.cols'), peek = el(id).querySelector('.peek');
+    box.textContent = ''; box.hidden = !S.T; peek.textContent = '';
+    if (!S.T) return;
+    FIELDS.forEach(function (f) {
+      var sel = node('select'); sel.id = id + '-' + f[0]; sel.setAttribute('aria-label', f[1]);
+      [['-1', '(none)']].concat(S.T.head.map(function (h, i) { return [String(i), h]; })).forEach(function (o) { var op = node('option', '', o[1]); op.value = o[0]; sel.appendChild(op); });
+      sel.value = String(S.T.map[f[0]]);
+      sel.addEventListener('change', function () {
+        S.T.map[f[0]] = +sel.value;
+        if (f[0] === 'full' && +sel.value >= 0) { S.T.map.last = -1; S.T.map.first = -1; } else if ((f[0] === 'last' || f[0] === 'first') && +sel.value >= 0) S.T.map.full = -1;
+        columns(id); run();
+      });
+      box.appendChild(node('label', '', f[1])); box.appendChild(sel);
+    });
+    var ps = people(S.T);
+    peek.textContent = ps.length ? 'Read as: ' + ps.slice(0, 3).map(function (p) { return person(p) + (p.dob ? ' (born ' + p.dob + ')' : ''); }).join('  |  ') + (ps.length > 3 ? '  |  …' : '') : 'No names could be read with these columns. Choose the columns above.';
+  }
+  function run() {
+    var out = el('out'), sum = el('sum'); out.textContent = ''; sum.textContent = ''; results = null;
+    el('copy').disabled = el('print').disabled = true; el('note').hidden = true;
+    if (!side.A.T || !side.B.T) return;
+    var list = people(side.A.T), staff = people(side.B.T);
+    if (!list.length || !staff.length) { say('No names could be read from ' + (!list.length ? 'the adverse action list' : 'your employee list') + '. Choose which columns hold the names.', 'bad'); return; }
+    results = screen(list, staff, el('weak').checked);
+    var strong = results.filter(function (r) { return r.found[0].rank <= 2; }).length, stamp = new Date().toLocaleString();
+    sum.appendChild(node('b', '', results.length + ' of ' + staff.length)); sum.appendChild(document.createTextNode(' employees have a name worth checking' + (results.length ? ' (' + strong + ' strong)' : '') + ', against ' + list.length + ' names on the list. '));
+    sum.appendChild(node('span', 'rest', 'Checked ' + stamp + ' · list: ' + side.A.name + ' · employees: ' + side.B.name));
+    say(results.length ? 'Done. Strongest first. Look each one up by Social Security number before acting on it.' : 'Done. Nobody on your employee list matches a name on the adverse action list.', 'ok');
+    el('print').disabled = false; el('note').hidden = false;
+    if (!results.length) return;
+    el('copy').disabled = false;
+    var table = node('table'), thead = node('thead'), hr = node('tr'), tb = node('tbody');
+    ['Employee', 'Born', 'Why', 'On the list', 'Born', 'The rest of that row'].forEach(function (h) { hr.appendChild(node('th', '', h)); });
+    thead.appendChild(hr); table.appendChild(thead);
+    results.forEach(function (r) {
+      r.found.forEach(function (f, i) {
+        var tr = node('tr', i ? '' : 'first');
+        tr.appendChild(node('td', 'who', i ? '' : person(r.e))); tr.appendChild(node('td', '', i ? '' : r.e.dob));
+        tr.appendChild(node('td', f.rank <= 2 ? 't1' : f.rank <= 4 ? 't2' : 't3', f.why));
+        tr.appendChild(node('td', 'who', person(f.x))); tr.appendChild(node('td', '', f.x.dob)); tr.appendChild(node('td', 'rest', f.x.rest));
+        tb.appendChild(tr);
+      });
+      if (r.more) { var tr = node('tr'), td = node('td', 'rest', 'and ' + r.more + ' more on the list with a similar name'); td.colSpan = 6; tr.appendChild(td); tb.appendChild(tr); }
+    });
+    table.appendChild(tb); out.appendChild(table);
+  }
+  async function take(id, file) {
+    if (!file) return;
+    var S = side[id], drop = el(id).querySelector('.drop');
+    try {
+      var rows = await rowsFrom(file);
+      if (!rows.length) throw new Error('empty');
+      S.T = prepare(rows); S.name = file.name;
+      el(id).querySelector('.fname').textContent = file.name + ' · ' + S.T.data.length + ' rows'; drop.classList.add('has');
+      say(side.A.T && side.B.T ? '' : 'Now the other list.', '');
+    } catch (e) {
+      S.T = null; drop.classList.remove('has');
+      say(file.name + ': ' + (e.message === 'old' ? 'this is the older Excel format (.xls). Open it in Excel, choose Save As, pick Excel Workbook (.xlsx), and drop that.' : e.message === 'pdf' ? 'this is a PDF. This page needs the list as a spreadsheet (.xlsx or .csv).' : e.message === 'empty' ? 'no rows could be read from it.' : 'not a spreadsheet this page can read. Use .xlsx or .csv.'), 'bad');
+    }
+    columns(id); run();
+  }
+  ['A', 'B'].forEach(function (id) {
+    var drop = el(id).querySelector('.drop'), input = drop.querySelector('input');
+    input.addEventListener('change', function () { take(id, input.files[0]).then(function () { input.value = ''; }); });
+    ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { take(id, e.dataTransfer.files[0]); });
+  });
+  // A file dropped beside a box must not make the browser open it.
+  ['dragover', 'drop'].forEach(function (n) { window.addEventListener(n, function (e) { e.preventDefault(); }); });
+  el('weak').addEventListener('change', run);
+  el('print').addEventListener('click', function () { window.print(); });
+  el('copy').addEventListener('click', function () {
+    var lines = [['Employee', 'Employee born', 'Why', 'On the list', 'Listed born', 'The rest of that row'].join('\t')];
+    results.forEach(function (r) { r.found.forEach(function (f) { lines.push([person(r.e), r.e.dob, f.why, person(f.x), f.x.dob, f.x.rest].map(function (c) { return String(c).replace(/[\t\r\n]+/g, ' '); }).join('\t')); }); });
+    navigator.clipboard.writeText(lines.join('\n')).then(function () { say('Copied. Paste into Excel.', 'ok'); }, function () { say('This browser would not let the page copy.', 'bad'); });
+  });
+  el('back').addEventListener('click', function () {
+    if (history.length > 1) history.back();
+    else location.search = location.search.replace(/&screen\b=?/, '');
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+})();
+</script>
+</body></html>
