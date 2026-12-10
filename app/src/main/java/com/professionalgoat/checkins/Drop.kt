@@ -115,6 +115,31 @@ object Drop {
         return enc.encodeToString(iv) to enc.encodeToString(cipher.doFinal(text.toByteArray(Charsets.UTF_8)))
     }
 
+    // ------------------------------------------------------------------ the chat
+    // The same cipher over bytes, with what is said bound to where it belongs: a message to the
+    // channel, a piece of a file to the channel, the file and which piece it is.
+
+    /** A file travels in pieces of this many bytes, which still fit one request once sealed and encoded. */
+    const val PIECE = 180_000
+    const val MAX_FILE = 10 * 1024 * 1024
+
+    fun pieceAad(channel: String, id: String, i: Int): String = "$channel|$id|$i"
+
+    fun seal(key: String, aad: String, bytes: ByteArray): Pair<String, String> {
+        val iv = ByteArray(12).also { random.nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(dec.decode(key), "AES"), GCMParameterSpec(128, iv))
+        cipher.updateAAD(aad.toByteArray(Charsets.UTF_8))
+        return enc.encodeToString(iv) to enc.encodeToString(cipher.doFinal(bytes))
+    }
+
+    fun unseal(key: String, aad: String, iv: String, ct: String): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(dec.decode(key), "AES"), GCMParameterSpec(128, dec.decode(iv)))
+        cipher.updateAAD(aad.toByteArray(Charsets.UTF_8))
+        return cipher.doFinal(dec.decode(ct))
+    }
+
     /** What the paste page puts on the first line of a note about a case, to tell it from a hire list. */
     const val NOTE_MARK = "#case"
 

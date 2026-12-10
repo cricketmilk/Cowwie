@@ -112,11 +112,19 @@ Dashboard → **📋 Check-ins**.
   each supervisor's email is copied and pasted into Outlook. See
   `wordpress/README.md`.
 - **Approving an update to the site's plugin.** A new version of Goat Drop is
-  held by the site, uninstalled, until this phone approves it. The home screen
-  shows "Portal update … is waiting for your approval": Review gives the
-  version, the date and the file's fingerprint, with Approve, Dismiss update
-  and Later. After Approve, the update can be installed from WordPress's
-  Plugins screen for the next 24 hours.
+  held by the site, uninstalled, until this phone approves it. The app looks
+  in about every fifteen minutes while closed and posts a notification; on
+  opening, the approval shows by itself: the version, the date and the file's
+  fingerprint, with Approve, Dismiss update and Later. After Approve, the
+  update can be installed from WordPress's Plugins screen for the next 24
+  hours. *Check for a portal update* (in the portal dialog and the chat's
+  menu) makes the site look right away and says what it found.
+- **Portal: the eye and the chat.** Home shows an eye that is open while the
+  portal page is unlocked on the computer. Tapping it opens a chat with that
+  page: text and files up to 10 MB, both ways, encrypted on each side. The
+  phone keeps the conversation (sealed); the computer keeps nothing. Something
+  arriving while the app is closed is announced by a notification that never
+  shows what it is.
 - **Open with.** A spreadsheet tapped in mail or Files offers Shachiku.
 - **The payroll export.** The sheet this is built around has the columns
   `Name - Last`, `Name - First`, `Department Desc`, `Hire Date`,
@@ -260,6 +268,8 @@ app/src/main/java/com/professionalgoat/
 │   ├── ListSource.kt            # a picked or shared file → text for HireImport
 │   ├── Drop.kt                  # the paste page's link format and cipher (unit-tested)
 │   ├── DropClient.kt            # pairing with, and collecting from, the Goat Drop plugin
+│   ├── Talk.kt                  # the portal chat: the kept conversation, taking and sending (unit-tested)
+│   ├── PortalWatch.kt           # the background look-in and its notifications; what the eye goes by
 │   ├── XlsxWriter.kt            # writes a formatted multi-tab .xlsx with no library (unit-tested)
 │   ├── TrackerWorkbook.kt       # the bulk send: a Summary tab and a tab per department (unit-tested)
 │   ├── CheckInReport.kt         # manager tracker, leadership report, drafted email (unit-tested)

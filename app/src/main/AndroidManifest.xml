@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- To say that a portal update is waiting for approval, or that something came from the computer. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- usesCleartextTraffic: the desk (Ifreglen) is a plain-HTTP server on the
          LAN, reached by IP; there is no certificate to pin and Android blocks
@@ -96,6 +98,12 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
             </intent-filter>
         </activity>
+
+        <!-- The chat with the computer's portal page. -->
+        <activity
+            android:name=".TalkActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- A tracker or report, shown before it is sent. -->
         <activity

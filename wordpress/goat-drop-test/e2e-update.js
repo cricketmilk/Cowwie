@@ -27,7 +27,7 @@ const phpAsync = (code) => new Promise((res, rej) => exec(`php -r 'define("WP_US
 const api = async (route, body) => { const r = await fetch(`${SITE}/?rest_route=/goat-drop/v1/c/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return [r.status, await r.json().catch(() => ({}))]; };
 const offered = () => JSON.parse(php(`require_once ABSPATH . "wp-admin/includes/plugin.php"; $d = get_plugin_data(WP_PLUGIN_DIR . "/goat-drop/goat-drop.php", false, false); echo json_encode(array("uri" => $d["UpdateURI"], "u" => apply_filters("update_plugins_github.com", false, $d, "goat-drop/goat-drop.php", array())));`));
 const pre = (pkg) => JSON.parse(php(`$r = apply_filters("upgrader_pre_download", false, "${pkg}", null); echo json_encode(is_wp_error($r) ? array("error" => $r->get_error_code()) : array("sha" => is_string($r) ? hash_file("sha256", $r) : null));`));
-const clear = () => php(`goat_drop_update_forget(); delete_option("goat_drop_update_skip"); delete_transient("goat_drop_looked"); global $wpdb; foreach ($wpdb->get_col("SELECT option_name FROM $wpdb->options WHERE option_name LIKE \\"_transient_goat_drop_r_%\\"") as $n) { delete_transient(substr($n, 11)); }`);
+const clear = () => php(`goat_drop_update_forget(); delete_option("goat_drop_update_skip"); delete_transient("goat_drop_looked"); delete_transient("goat_drop_looked_asked"); global $wpdb; foreach ($wpdb->get_col("SELECT option_name FROM $wpdb->options WHERE option_name LIKE \\"_transient_goat_drop_r_%\\"") as $n) { delete_transient(substr($n, 11)); }`);
 
 /** This plugin, zipped as a release would be, claiming to be [version]. */
 function release(version, mutate) {
@@ -51,7 +51,7 @@ function release(version, mutate) {
     else if (m && zips[m[1]]) { res.setHeader('Content-Type', 'application/zip'); res.end(zips[m[1]]); }
     else { res.statusCode = 404; res.end(); }
   }).listen(8089, '127.0.0.1');
-  const look = async () => { php('delete_transient("goat_drop_looked");'); return api(`${channel}/update`, { take, look: true }); };
+  const look = async () => { php('delete_transient("goat_drop_looked"); delete_transient("goat_drop_looked_asked");'); return api(`${channel}/update`, { take, look: true }); };
   const quietTake = async () => { php('set_transient("goat_drop_looked", 1, 600);'); return api(`${channel}/take`, { take }); };
   const report = () => php('echo implode(" | ", goat_drop_update_report());');
   const until = async (f) => { for (let i = 0; i < 40; i++) { if (await f()) return true; await new Promise(r => setTimeout(r, 500)); } return false; };
@@ -132,6 +132,15 @@ function release(version, mutate) {
   ok('looking on request (the settings button) does', php('$h = get_option("goat_drop_update"); echo $h["version"];') === '9.9.9' && /version 9\.9\.9 was found/.test(report()), report());
   await phpAsync('goat_drop_update_look();');
   ok('and says when it is already holding the newest', /version 9\.9\.9 is already being held/.test(report()), report());
+  // --- the phone asking for a look, from its own button
+  clear(); list = [rel('9.9.8')];
+  php('set_transient("goat_drop_looked", 1, 1800);');
+  [s, j] = await api(`${channel}/update`, { take, look: true });
+  ok('the phone asking makes the site look, even inside the half hour', j.waiting && j.waiting.version === '9.9.8', j);
+  ok('and it is told what the look came to', /^Last looked .*version 9\.9\.8 was found/.test(j.looked || ''), j);
+  list = [rel('9.9.9'), rel('9.9.8')];
+  [s, j] = await api(`${channel}/update`, { take, look: true });
+  ok('asked again within the minute, it does not look twice', j.waiting && j.waiting.version === '9.9.8', j);
   clear(); list = [];
   await phpAsync('goat_drop_update_look();');
   ok('nothing newer is said plainly', /nothing newer than this version/.test(report()), report());

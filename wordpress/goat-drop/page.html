@@ -104,6 +104,19 @@ body[data-view=rite] #shade{opacity:1}
 #full{right:76px}
 #sound{right:132px}
 #sound[aria-pressed=false]{opacity:.24}
+/* The eye: open while the phone is here, shut while it is not. It is also the way to the chat. */
+#eye{right:22px;bottom:calc(100vh - 82px);width:64px;height:64px;display:none}
+#hud #eye svg{inset:5px;width:54px;height:54px}
+body[data-eye] #eye{display:block;opacity:.8}
+#eye .lid,#eye .iris,#eye .lash{transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform-origin:19px 19px}
+body[data-eye=shut] #eye .iris{opacity:0;transform:scaleY(0)}
+body[data-eye=shut] #eye .lid{transform:scaleY(.06)}
+body[data-eye=shut] #eye .lash{opacity:1}
+#eye .lash{opacity:0}
+body[data-eye=open] #eye{opacity:.95}
+body[data-eye=open] #eye .iris{fill:var(--jade)}
+body[data-waiting] #eye{animation:wink 1.6s infinite}
+@keyframes wink{0%,70%,100%{filter:var(--boil) drop-shadow(0 0 4px rgba(127,214,168,.5))}85%{filter:var(--boil) drop-shadow(0 0 14px rgba(127,214,168,1))}}
 #sound[aria-pressed=false] .ring{display:none}
 /* The veil: one press and there is nothing here but the dark. */
 body[data-veil] #world,body[data-veil] #rite,body[data-veil] #fore,body[data-veil] #shade{opacity:0!important;pointer-events:none!important}
@@ -156,6 +169,7 @@ body[data-state=gone] #open,body[data-state=gone] #gate,body[data-state=gone] .r
   <button id="home" type="button" aria-label="Back to the centre" title="Back to the centre" data-at=""><i></i></button>
   <button id="sound" type="button" aria-label="Sound" title="Sound" aria-pressed="true"><svg viewBox="0 0 38 38"><path d="M19 4c-6 0-9 5-9 11 0 6-3 8-4 10h26c-1-2-4-4-4-10 0-6-3-11-9-11z" fill="#17151f" stroke="#f5ead6" stroke-width="3" stroke-linejoin="round"/><circle cx="19" cy="30" r="3.4" fill="#d4af37" stroke="#f5ead6" stroke-width="2"/><path class="ring" d="M32 8q4 6 0 13M6 8q-4 6 0 13" fill="none" stroke="#d4af37" stroke-width="2" stroke-linecap="round"/></svg></button>
   <button id="full" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 38 38"><rect x="4" y="5" width="30" height="28" rx="6" fill="#17151f" stroke="#f5ead6" stroke-width="3"/><path d="M11 15v-3.5h4M27 15v-3.5h-4M11 23v3.5h4M27 23v3.5h-4" fill="none" stroke="#d4af37" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <a id="eye" href="#" aria-label="Phone" title="Phone"><svg viewBox="0 0 38 38"><path class="lid" d="M3 19c5-9 11-12 16-12s11 3 16 12c-5 9-11 12-16 12S8 28 3 19z" fill="#17151f" stroke="#f5ead6" stroke-width="3" stroke-linejoin="round"/><circle class="iris" cx="19" cy="19" r="6" fill="#f5ead6"/><path class="lash" d="M8 22l-2 5M15 24l-1 5M23 24l1 5M30 22l2 5" fill="none" stroke="#f5ead6" stroke-width="2.5" stroke-linecap="round"/></svg></a>
   <button id="veil" type="button" aria-label="Hide everything" title="Hide everything" aria-pressed="false"><i></i></button>
 </div>
 <script nonce="{{NONCE}}">
@@ -608,7 +622,7 @@ body[data-state=gone] #open,body[data-state=gone] #gate,body[data-state=gone] .r
   if (!window.crypto || !crypto.subtle) { state('gone'); return; }
 
   // ------------------------------------------------------------------ what is pasted
-  var channel = null, key = null;
+  var channel = null, key = null, keyText = '';
   function rows() { return t.value.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; }).length; }
   function refresh() {
     var n = rows();
@@ -617,8 +631,30 @@ body[data-state=gone] #open,body[data-state=gone] #gate,body[data-state=gone] .r
   async function start(ch, keyBytes) {
     channel = ch;
     key = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+    keyText = toB64(new Uint8Array(keyBytes));
     state('open'); refresh();
+    body.dataset.eye = 'shut'; phoneEye(); setInterval(phoneEye, 4000);
   }
+  // ------------------------------------------------------------------ the eye
+  // Every few seconds the page says it is here and hears how long ago the phone was. Open means
+  // the phone asked within the last twelve seconds. A glow means something is waiting in the chat.
+  var looking = false;
+  async function phoneEye() {
+    if (!channel || looking || document.hidden) return;
+    looking = true;
+    try {
+      var res = await post(channel + '/talk', {});
+      var d = res.ok ? await res.json() : null;
+      body.dataset.eye = d && d.there !== null && d.there <= 12 ? 'open' : 'shut';
+      if (d && d.items && d.items.length) body.dataset.waiting = d.items.length; else delete body.dataset.waiting;
+    } catch (e) { body.dataset.eye = 'shut'; }
+    looking = false;
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) phoneEye(); });
+  el('eye').addEventListener('click', function (e) {
+    e.preventDefault();
+    if (channel) location.href = HERE + '&talk#' + channel + '.' + keyText;
+  });
   async function go() {
     if (send.disabled || body.dataset.state !== 'open') return;
     var bytes = utf8.encode((body.dataset.mode === 'note' ? NOTE : '') + t.value);

@@ -90,6 +90,71 @@ class DropLiveTest {
             DropInbox.collect(settings)
             assertEquals("once approved it is no longer asked about", "", settings.dropUpdate)
         }
+        // The chat: the page (which has the key but no take-secret) and this phone pass text and files both ways.
+        val channel = settings.dropChannel
+        val key = settings.dropKey
+        fun page(route: String, body: org.json.JSONObject): org.json.JSONObject {
+            val pc = URL(Drop.apiUrl(settings.dropSite, "/c/$channel$route")).openConnection() as HttpURLConnection
+            pc.requestMethod = "POST"; pc.doOutput = true; pc.setRequestProperty("Content-Type", "application/json")
+            pc.outputStream.use { it.write(body.toString().toByteArray()) }
+            assertEquals(route, 200, pc.responseCode)
+            return org.json.JSONObject(pc.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+        }
+        val store = TalkStore(ApplicationProvider.getApplicationContext(), settings)
+        store.clear()
+        val quiet = TalkLink.sync(settings, store, quiet = true)
+        assertTrue("the site has the chat", quiet.reached && !quiet.old)
+        assertEquals("the page has never asked", null, quiet.there)
+        assertTrue("a quiet phone is not here", page("/talk", org.json.JSONObject()).isNull("there"))
+        TalkLink.sync(settings, store)
+        assertTrue("a phone that asks is here", page("/talk", org.json.JSONObject()).optInt("there", 99) <= 5)
+
+        val said = Drop.seal(key, channel, "{\"k\":\"text\",\"text\":\"from the computer\"}".toByteArray())
+        page("/talk/put", org.json.JSONObject().put("id", Drop.newToken(16)).put("iv", said.first).put("ct", said.second).put("n", 0))
+        val sent = ByteArray(400_000).also { java.util.Random(7).nextBytes(it) }
+        val fileId = Drop.newToken(16)
+        val label = Drop.seal(key, channel, "{\"k\":\"file\",\"name\":\"..\\/roster: final?.xlsx\",\"type\":\"\",\"size\":400000}".toByteArray())
+        page("/talk/put", org.json.JSONObject().put("id", fileId).put("iv", label.first).put("ct", label.second).put("n", 3))
+        for (i in 0 until 3) {
+            val part = Drop.seal(key, Drop.pieceAad(channel, fileId, i), sent.copyOfRange(i * Drop.PIECE, minOf(sent.size, (i + 1) * Drop.PIECE)))
+            page("/talk/put", org.json.JSONObject().put("id", fileId).put("i", i).put("iv", part.first).put("ct", part.second))
+        }
+        val round = TalkLink.sync(settings, store)
+        assertEquals("a message and a file arrive", 2, round.arrived)
+        assertTrue("and the page counts as here", round.there != null && round.there!! <= TalkLink.HERE_SECONDS)
+        assertEquals(2, settings.talkUnread)
+        val kept = store.lines()
+        assertEquals(listOf("from the computer", ""), kept.map { it.text })
+        assertEquals("a name that is safe to save under", "roster_ final_.xlsx", kept[1].file)
+        assertTrue("the file is kept byte for byte", sent.contentEquals(store.file(fileId)))
+        assertEquals("the site let go of both", 0, DropClient(settings.dropSite).talk(channel, settings.dropTake, quiet = true).items.size)
+        assertEquals("and they do not arrive twice", 0, TalkLink.sync(settings, store).arrived)
+
+        TalkLink.sendText(settings, store, "from the phone")
+        val out = ByteArray(200_001).also { java.util.Random(9).nextBytes(it) }
+        TalkLink.sendFile(settings, store, "notes.bin", "application/octet-stream", out)
+        val waiting = page("/talk", org.json.JSONObject()).getJSONArray("items")
+        assertEquals(2, waiting.length())
+        val text = waiting.getJSONObject(0)
+        assertEquals("from the phone", org.json.JSONObject(String(Drop.unseal(key, channel, text.getString("iv"), text.getString("ct")))).getString("text"))
+        val file = waiting.getJSONObject(1)
+        assertEquals(2, file.getInt("n"))
+        val back = java.io.ByteArrayOutputStream()
+        for (i in 0 until 2) {
+            val p = page("/talk/get", org.json.JSONObject().put("id", file.getString("id")).put("i", i))
+            back.write(Drop.unseal(key, Drop.pieceAad(channel, file.getString("id"), i), p.getString("iv"), p.getString("ct")))
+        }
+        assertTrue("what the phone sent opens on the page byte for byte", out.contentEquals(back.toByteArray()))
+        assertEquals(listOf("", ""), store.lines().takeLast(2).map { it.state })
+        page("/talk", org.json.JSONObject().put("got", org.json.JSONArray(listOf(text.getString("id"), file.getString("id")))))
+        val tooBig = try { TalkLink.sendFile(settings, store, "big", "", ByteArray(Drop.MAX_FILE + 1)); "" } catch (e: DropException) { e.message.orEmpty() }
+        assertTrue(tooBig, tooBig.contains("10 MB"))
+        store.clear()
+        assertEquals(0, store.lines().size)
+
+        // Asking the site to look for a release now: it answers with what the look came to.
+        assertTrue(client.updateStatus(settings.dropChannel, settings.dropTake, look = true).looked.startsWith("Last looked"))
+
         val c = URL(Drop.apiUrl(settings.dropSite, "/c/$oldChannel")).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write("""{"iv":"AAAAAAAAAAAAAAAA","ct":"AAAAAAAAAAAAAAAAAAAAAAAA"}""".toByteArray()) }

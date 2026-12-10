@@ -62,6 +62,7 @@ import com.professionalgoat.cases.Case
 import com.professionalgoat.cases.Cases
 import com.professionalgoat.PeopleActivity
 import com.professionalgoat.ReportActivity
+import com.professionalgoat.TalkActivity
 import com.professionalgoat.TasksActivity
 import com.professionalgoat.checkins.CheckInReport
 import com.professionalgoat.checkins.CheckIns
@@ -70,7 +71,9 @@ import com.professionalgoat.checkins.DropInbox
 import com.professionalgoat.checkins.HireImport
 import com.professionalgoat.checkins.Hire
 import com.professionalgoat.checkins.Item
+import com.professionalgoat.checkins.PortalLink
 import com.professionalgoat.checkins.PortalUpdate
+import com.professionalgoat.checkins.PortalWatch
 import com.professionalgoat.checkins.Sender
 import com.professionalgoat.checkins.Tally
 import com.professionalgoat.data.CalendarEvent
@@ -121,6 +124,10 @@ data class HomeState(
     val caseNotes: Int = 0,
     /** An update to the site's plugin, held there until approved here. */
     val portalUpdate: PortalUpdate? = null,
+    /** The portal is paired; whether the computer's page is up right now; what has arrived unread. */
+    val portalPaired: Boolean = false,
+    val portalHere: Boolean = false,
+    val portalUnread: Int = 0,
     val zone: ZoneId = ZoneId.systemDefault(),
 )
 
@@ -139,6 +146,7 @@ class HomeActions(
     val receive: (Item) -> Unit = {},
     val dismissBrief: (Brief) -> Unit = {},
     val reviewPortalUpdate: () -> Unit = {},
+    val openTalk: () -> Unit = {},
 )
 
 /**
@@ -154,6 +162,8 @@ fun HomeScreen(
     onClockFace: () -> Unit,
     deskKey: Int = 0,
     onDeskChanged: () -> Unit = {},
+    /** Bumped when the "waiting for your approval" notification is tapped. */
+    reviewUpdate: Int = 0,
 ) {
     val context = LocalContext.current
     val calendar = remember { CalendarRepository(context) }
@@ -233,12 +243,23 @@ fun HomeScreen(
         while (true) {
             received = withContext(Dispatchers.IO) {
                 DropInbox.collect(settings)
+                PortalWatch.announceUpdate(context, settings)
                 caseNotes = settings.casePending.lines().count { it.isNotBlank() }
                 portalUpdate = PortalUpdate.parse(settings.dropUpdate)
                 settings.dropPending.takeIf { it.isNotBlank() }?.let { HireImport.parse(it, today, settings.hireHeader).hires.size } ?: 0
             }
             if (!settings.dropPaired) break
             delay(20_000)
+        }
+    }
+
+    // An update that is waiting opens its own dialog, once for each version each time the app starts,
+    // and whenever its notification is tapped.
+    LaunchedEffect(portalUpdate?.version, reviewUpdate) {
+        val u = portalUpdate ?: return@LaunchedEffect
+        if (reviewUpdate > 0 || PortalLink.dialogShownFor != u.version) {
+            PortalLink.dialogShownFor = u.version
+            showPortalUpdate = true
         }
     }
 
@@ -249,7 +270,7 @@ fun HomeScreen(
     }
 
     HomeContent(
-        state = HomeState(now, hasCalendar, events, tasks, people, hires, briefs, deskState, aiDigest ?: localDigest, version, received, cases, caseNotes, portalUpdate),
+        state = HomeState(now, hasCalendar, events, tasks, people, hires, briefs, deskState, aiDigest ?: localDigest, version, received, cases, caseNotes, portalUpdate, settings.dropPaired, PortalLink.here, PortalLink.unread),
         actions = HomeActions(
             openCheckIns = { context.startActivity(Intent(context, CheckInsActivity::class.java)) },
             addHires = { context.startActivity(Intent(context, CheckInsActivity::class.java).putExtra(CheckInsActivity.EXTRA_ADD, true)) },
@@ -274,6 +295,7 @@ fun HomeScreen(
             clockFace = onClockFace,
             settings = { showSettings = true },
             reviewPortalUpdate = { showPortalUpdate = true },
+            openTalk = { context.startActivity(Intent(context, TalkActivity::class.java)) },
             grantCalendar = onGrantCalendar,
             completeTask = { t -> tasksRepo.setDone(t.id, true); tasks = tasksRepo.open() },
             receive = { item -> hiresRepo.setDone(item.hire.id, item.milestone, today); hires = hiresRepo.load() },
@@ -288,7 +310,7 @@ fun HomeScreen(
     portalUpdate?.takeIf { showPortalUpdate }?.let { update ->
         PortalUpdateDialog(settings = settings, update = update, onDone = { decided ->
             showPortalUpdate = false
-            if (decided) { settings.dropUpdate = ""; portalUpdate = null }
+            if (decided) { settings.dropUpdate = ""; portalUpdate = null; PortalWatch.clearUpdate(context) }
         })
     }
     if (showSettings) {
@@ -443,6 +465,32 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
                         .clickable(onClick = actions.reviewPortalUpdate)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 )
+            }
+        }
+
+        // The link to the computer: the eye is open while its page is up. Tap for the chat.
+        if (state.portalPaired) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().inkCard().clickable(onClick = actions.openTalk).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PortalEye(open = state.portalHere, size = 34.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Portal", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink.Ghost)
+                        Text(
+                            if (state.portalHere) "Computer connected · tap to chat" else "Computer not connected · tap to chat",
+                            fontSize = 12.sp, color = if (state.portalHere) Ink.Jade else MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    if (state.portalUnread > 0) {
+                        Text(
+                            "${state.portalUnread} new", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF05240F),
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.tertiary).padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
             }
         }
 

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--cream:#f5ead6;--gold:#d4af37;--red:#e0525a;--jade:#7fd6a8;--ink:#0f0e15;--card:#1b1926;--line:#2f2c40}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--cream);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+header a{color:var(--gold);text-decoration:none;font-size:13px}
+header a:hover{text-decoration:underline}
+#eye{width:34px;height:34px;flex:none}
+#eye .lid,#eye .iris{transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform-origin:19px 19px}
+#eye .lash{opacity:0;transition:opacity .25s}
+body[data-eye=shut] #eye .iris{opacity:0;transform:scaleY(0)}
+body[data-eye=shut] #eye .lid{transform:scaleY(.06)}
+body[data-eye=shut] #eye .lash{opacity:1}
+body[data-eye=open] #eye .iris{fill:var(--jade)}
+#link{flex:1}
+#link b{display:block;font-weight:600}
+#link span{font-size:12.5px;opacity:.65}
+#ver{font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28)}
+#log{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:8px}
+#log:empty::before{content:"Nothing here yet. What you send waits on the site, unreadable, for up to a day, and is deleted once the phone has it. This page forgets everything when it is closed.";opacity:.5;max-width:460px;margin:auto;text-align:center}
+.m{max-width:min(620px,82%);padding:9px 13px;border-radius:14px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.m.me{align-self:flex-end;background:#26233a;border-color:#3d3960}
+.m.them{align-self:flex-start}
+.m small{display:block;font-size:11px;opacity:.55;margin-top:3px}
+.m .f{display:flex;align-items:center;gap:10px}
+.m .f b{font-weight:600}
+.m button{font:inherit;font-size:13px;padding:5px 12px;border-radius:9px;border:1px solid var(--gold);background:none;color:var(--gold);cursor:pointer}
+.m button:hover{background:rgba(212,175,55,.12)}
+.m button:disabled{opacity:.5;cursor:default}
+.m.bad{border-color:var(--red)}
+#note{padding:0 18px 6px;font-size:13px;color:var(--red);min-height:20px}
+form{display:flex;gap:10px;padding:12px 18px 16px;border-top:1px solid var(--line);align-items:flex-end}
+textarea{flex:1;min-height:44px;max-height:180px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--cream);font:inherit}
+textarea:focus{outline:1px solid var(--gold)}
+form button,form label{font:inherit;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--cream);cursor:pointer}
+form button.go{background:var(--gold);border-color:var(--gold);color:#17151f;font-weight:600}
+form button:disabled{opacity:.5;cursor:default}
+#pick{display:none}
+body.over #log{outline:2px dashed var(--gold);outline-offset:-10px}
+body[data-shut] form,body[data-shut] #log{display:none}
+#shut{display:none;margin:auto;max-width:420px;text-align:center;opacity:.8;padding:20px}
+body[data-shut] #shut{display:block}
+</style>
+</head>
+<body data-version="{{VERSION}}" data-eye="shut">
+<header>
+  <svg id="eye" viewBox="0 0 38 38" aria-hidden="true"><path class="lid" d="M3 19c5-9 11-12 16-12s11 3 16 12c-5 9-11 12-16 12S8 28 3 19z" fill="#17151f" stroke="#f5ead6" stroke-width="3" stroke-linejoin="round"/><circle class="iris" cx="19" cy="19" r="6" fill="#f5ead6"/><path class="lash" d="M8 22l-2 5M15 24l-1 5M23 24l1 5M30 22l2 5" fill="none" stroke="#f5ead6" stroke-width="2.5" stroke-linecap="round"/></svg>
+  <div id="link"><b id="state">Phone not connected</b><span id="sub">It opens when the app is open on the phone.</span></div>
+  <a id="back" href="#">Back</a>
+  <span id="ver">chat &middot; {{VERSION}}</span>
+</header>
+<div id="log" aria-live="polite"></div>
+<div id="shut">Open this from the portal: unlock it, then click the eye.</div>
+<div id="note" role="status"></div>
+<form id="say">
+  <label for="pick" title="Send a file, up to 10 MB">File</label><input id="pick" type="file" multiple>
+  <textarea id="t" rows="1" placeholder="Type, paste, or drop a file. Enter sends; Shift+Enter makes a new line." aria-label="Message"></textarea>
+  <button class="go" id="go" type="submit">Send</button>
+</form>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  var API = {{API}}, STORE = 'goat-drop', PIECE = 180000, MAX_FILE = 10 * 1024 * 1024, MAX_TEXT = 200000;
+  var el = function (id) { return document.getElementById(id); };
+  var body = document.body, log = el('log'), t = el('t'), note = el('note');
+  var utf8 = new TextEncoder(), unutf8 = new TextDecoder();
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+  var HERE = location.pathname + location.search.replace(/&talk(=[^&]*)?/, '');
+
+  function fromB64(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a;
+  }
+  function toB64(a) {
+    var s = ''; for (var i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  async function post(path, data) {
+    var res = await fetch(API + channel + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', cache: 'no-store',
+      referrerPolicy: 'no-referrer', body: JSON.stringify(data)
+    });
+    var d = null; try { d = await res.json(); } catch (e) {}
+    if (!res.ok || !d || !d.ok) { var err = new Error(d && d.error ? d.error : 'failed'); err.status = res.status; throw err; }
+    return d;
+  }
+
+  // The key arrives after the # (which browsers never send), or is the one this computer was asked to remember.
+  var shape = /^([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/;
+  var m = shape.exec(location.hash.slice(1));
+  if (!m) { try { m = shape.exec(localStorage.getItem(STORE) || ''); } catch (e) {} }
+  var channel = m ? m[1] : null, key = null;
+  el('back').href = HERE + (m ? '#' + m[1] + '.' + m[2] : '');
+  if (!m || !window.crypto || !crypto.subtle) { body.dataset.shut = '1'; return; }
+
+  // What is said is sealed with the channel's name; a piece of a file also with which piece of what it is.
+  async function seal(bytes, aad) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: utf8.encode(aad), tagLength: 128 }, key, bytes);
+    return { iv: toB64(iv), ct: toB64(new Uint8Array(ct)) };
+  }
+  async function unseal(iv, ct, aad) {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(iv), additionalData: utf8.encode(aad), tagLength: 128 }, key, fromB64(ct)));
+  }
+  function newId() { return toB64(crypto.getRandomValues(new Uint8Array(16))); }
+  function size(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function clock() { var d = new Date(); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  function why(e) {
+    if (e && e.message === 'queue_full') return 'The site is holding as much as it will until the phone collects. Open the app on the phone, then try again.';
+    if (e && e.message === 'too_large') return 'That is too large to send.';
+    if (e && e.message === 'slow_down') return 'Too many requests for the moment. Try again in a few minutes.';
+    if (e && e.status === 404) return 'This computer is no longer linked to a phone. Go back and unlock the portal again.';
+    return 'It did not go through. Check the connection and try again.';
+  }
+  function bubble(who, text) {
+    var d = document.createElement('div'); d.className = 'm ' + who;
+    if (text !== undefined) d.appendChild(document.createTextNode(text));
+    var s = document.createElement('small'); s.textContent = clock(); d.appendChild(s);
+    log.appendChild(d); log.scrollTop = log.scrollHeight;
+    return d;
+  }
+  function fileBubble(who, name, bytes) {
+    var d = bubble(who), row = document.createElement('div'); row.className = 'f';
+    var b = document.createElement('b'); b.textContent = name; row.appendChild(b);
+    var s = document.createElement('span'); s.textContent = size(bytes); row.appendChild(s);
+    d.insertBefore(row, d.firstChild);
+    return { box: d, row: row, tag: s };
+  }
+
+  // ------------------------------------------------------------------ sending
+  var busy = false;
+  async function sendText(text) {
+    var bytes = utf8.encode(JSON.stringify({ k: 'text', text: text }));
+    if (bytes.length > MAX_TEXT) throw new Error('too_large');
+    var h = await seal(bytes, channel);
+    await post('/talk/put', { id: newId(), iv: h.iv, ct: h.ct, n: 0 });
+    bubble('me', text);
+  }
+  async function sendFile(file) {
+    if (file.size > MAX_FILE) { note.textContent = file.name + ' is over 10 MB, which is the most that can be sent.'; return; }
+    if (file.size === 0) { note.textContent = file.name + ' is empty.'; return; }
+    var id = newId(), n = Math.ceil(file.size / PIECE);
+    var ui = fileBubble('me', file.name, file.size);
+    try {
+      var h = await seal(utf8.encode(JSON.stringify({ k: 'file', name: file.name, type: file.type || '', size: file.size })), channel);
+      await post('/talk/put', { id: id, iv: h.iv, ct: h.ct, n: n });
+      for (var i = 0; i < n; i++) {
+        var part = new Uint8Array(await file.slice(i * PIECE, (i + 1) * PIECE).arrayBuffer());
+        var p = await seal(part, channel + '|' + id + '|' + i);
+        await post('/talk/put', { id: id, i: i, iv: p.iv, ct: p.ct });
+        ui.tag.textContent = size(file.size) + ' · ' + Math.round((i + 1) * 100 / n) + '%';
+      }
+      ui.tag.textContent = size(file.size) + ' · sent';
+    } catch (e) { ui.box.classList.add('bad'); ui.tag.textContent = 'not sent'; throw e; }
+  }
+  async function sendAll(text, files) {
+    if (busy) return;
+    busy = true; el('go').disabled = true; note.textContent = '';
+    try {
+      if (text) { await sendText(text); t.value = ''; }
+      for (var i = 0; i < files.length; i++) await sendFile(files[i]);
+    } catch (e) { note.textContent = why(e); }
+    busy = false; el('go').disabled = false; t.focus();
+  }
+  el('say').addEventListener('submit', function (e) { e.preventDefault(); sendAll(t.value.trim(), []); });
+  t.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAll(t.value.trim(), []); } });
+  el('pick').addEventListener('change', function () { var f = Array.prototype.slice.call(this.files); this.value = ''; sendAll('', f); });
+  t.addEventListener('paste', function (e) {
+    var f = e.clipboardData && e.clipboardData.files ? Array.prototype.slice.call(e.clipboardData.files) : [];
+    if (f.length) { e.preventDefault(); sendAll('', f); }
+  });
+  ['dragenter', 'dragover'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); body.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); body.classList.remove('over'); }); });
+  document.addEventListener('drop', function (e) { var f = e.dataTransfer ? Array.prototype.slice.call(e.dataTransfer.files) : []; if (f.length) sendAll('', f); });
+
+  // ------------------------------------------------------------------ receiving
+  // Text is shown and the site told to let go of it. A file stays on the site until it is saved here.
+  var got = [], shown = {};
+  async function save(item, meta, ui, btn) {
+    btn.disabled = true;
+    try {
+      var parts = [];
+      for (var i = 0; i < item.n; i++) {
+        var p = await post('/talk/get', { id: item.id, i: i });
+        parts.push(await unseal(p.iv, p.ct, channel + '|' + item.id + '|' + i));
+        ui.tag.textContent = size(meta.size) + ' · ' + Math.round((i + 1) * 100 / item.n) + '%';
+      }
+      var url = URL.createObjectURL(new Blob(parts, { type: 'application/octet-stream' }));
+      var a = document.createElement('a'); a.href = url; a.download = meta.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      ui.tag.textContent = size(meta.size) + ' · saved'; btn.textContent = 'Save again'; btn.disabled = false;
+      if (got.indexOf(item.id) < 0) got.push(item.id);
+      body.dataset.saved = (parseInt(body.dataset.saved || '0', 10) + 1);
+      // Kept in this page only, so it can be saved again until the page is closed.
+      btn.onclick = function () { var b = document.createElement('a'); var u = URL.createObjectURL(new Blob(parts)); b.href = u; b.download = meta.name; document.body.appendChild(b); b.click(); b.remove(); };
+    } catch (e) { btn.disabled = false; note.textContent = e && e.status === 404 ? 'That file is no longer waiting on the site.' : why(e); }
+  }
+  async function take(item) {
+    if (shown[item.id]) return;
+    shown[item.id] = true;
+    var meta;
+    try { meta = JSON.parse(unutf8.decode(await unseal(item.iv, item.ct, channel))); }
+    catch (e) { got.push(item.id); return; } // not sealed with this key: nothing this page can read
+    if (meta.k === 'file' && typeof meta.name === 'string') {
+      var name = meta.name.replace(/[\\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120) || 'file';
+      var ui = fileBubble('them', name, +meta.size || 0);
+      var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Save';
+      btn.onclick = function () { save(item, { name: name, size: +meta.size || 0 }, ui, btn); };
+      ui.row.appendChild(btn);
+    } else {
+      bubble('them', typeof meta.text === 'string' ? meta.text : '');
+      got.push(item.id);
+    }
+  }
+  var asking = false;
+  async function ask() {
+    if (asking || document.hidden) return;
+    asking = true;
+    try {
+      var sent = got.slice();
+      var d = await post('/talk', sent.length ? { got: sent } : {});
+      got = got.filter(function (id) { return sent.indexOf(id) < 0; });
+      var here = d.there !== null && d.there <= 12;
+      body.dataset.eye = here ? 'open' : 'shut';
+      el('state').textContent = here ? 'Phone connected' : 'Phone not connected';
+      el('sub').textContent = here ? 'What you send arrives in a few seconds.' : 'It opens when the app is open on the phone. What you send waits for it, up to a day.';
+      for (var i = 0; i < d.items.length; i++) await take(d.items[i]);
+    } catch (e) {
+      body.dataset.eye = 'shut';
+      el('state').textContent = e && e.status === 404 ? 'No longer linked' : 'Cannot reach the site';
+      el('sub').textContent = e && e.status === 404 ? 'Go back and unlock the portal again.' : 'Trying again.';
+    }
+    asking = false;
+  }
+  crypto.subtle.importKey('raw', fromB64(m[2]), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']).then(function (k) {
+    key = k; body.dataset.ready = '1'; ask(); setInterval(ask, 3000); t.focus();
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) ask(); });
+})();
+</script>
+</body></html>

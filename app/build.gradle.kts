@@ -12,8 +12,8 @@ android {
         applicationId = "com.cowwie"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.15.0"
+        versionCode = 21
+        versionName = "0.16.0"
     }
 
     // One fixed key for every debug build, wherever it is built (this PC, a
@@ -80,6 +80,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.savedstate:savedstate-ktx:1.2.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Looks in on the portal about every fifteen minutes while the app is closed.
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     testImplementation("junit:junit:4.13.2")
     // Screenshot tests: real Compose screens rendered on the JVM to
