@@ -410,8 +410,10 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       b += '</sheetData>';
       if (s.merges.length) b += '<mergeCells count="' + s.merges.length + '">' + s.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
       var rels = s.links.map(function (l, k) { return '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + xesc(l[1]) + '" TargetMode="External"/>'; }), tail = '';
-      if (s.links.length + s.jumps.length) b += '<hyperlinks>' + s.links.map(function (l, k) { return '<hyperlink ref="' + l[0] + '" r:id="rId' + (k + 1) + '"/>'; }).join('') +
-        s.jumps.map(function (j) { return '<hyperlink ref="' + j[0] + '" location="' + xesc(j[1]) + '"/>'; }).join('') + '</hyperlinks>';
+      // Links out and links to another tab, in the order of the cells they sit in.
+      var cellAt = function (a) { var m = /^([A-Z]+)(\d+)$/.exec(a), c = 0; m[1].split('').forEach(function (ch) { c = c * 26 + ch.charCodeAt(0) - 64; }); return +m[2] * 20000 + c; };
+      var hl = s.links.map(function (l, k) { return [l[0], 'r:id="rId' + (k + 1) + '"']; }).concat(s.jumps.map(function (j) { return [j[0], 'location="' + xesc(j[1]) + '"']; })).sort(function (x, y) { return cellAt(x[0]) - cellAt(y[0]); });
+      if (hl.length) b += '<hyperlinks>' + hl.map(function (h) { return '<hyperlink ref="' + h[0] + '" ' + h[1] + '/>'; }).join('') + '</hyperlinks>';
       if (s.oles.length) {
         // Each embedded document is a part of its own, a picture to show for it, and a shape that places the picture.
         var vml = '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="' + (i + 1) + '"/></o:shapelayout>' +
@@ -488,7 +490,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     });
     if (slot) r++;
     s.text(r, 0, '90-day evaluation', strong);
-    if (team.link) { s.link(r, 1, 'Job descriptions: ' + team.link, team.link); s.merge(r, 1, r, LAST); r++; }
+    if (team.link) { s.link(r, 1, 'Job Descriptions', team.link); s.merge(r, 1, r, 2); r++; }
     s.text(r, 1, evalNote, sub); s.merge(r, 1, r, LAST);
     r += 2;
     s.text(r, 0, 'Confidential: personnel information.', sub); s.merge(r, 0, r, LAST);
