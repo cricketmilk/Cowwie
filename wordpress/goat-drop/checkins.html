@@ -234,8 +234,10 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   }
   /** A person's or supervisor's name as it is matched: case and spacing do not matter. */
   function skey(s) { return lower(s).replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ').trim(); }
-  /** A link is a web address and nothing else. */
-  function okLink(x) { return /^https?:\/\/[^\s<>"']+$/i.test(x) ? x : ''; }
+  /** A link is a web address or a folder on a shared drive (\\server\share\folder, P:\folder) and nothing else. */
+  function okLink(x) { x = String(x || '').trim(); return /^https?:\/\/[^\s<>"']+$/i.test(x) || /^(\\\\[^\\\/\s<>"|?*]+\\[^<>"|?*\t\r\n]+|[A-Za-z]:\\[^<>"|?*\t\r\n]*)$/.test(x) ? x : ''; }
+  /** What a link is as an address to click: a drive path becomes a file: address. */
+  function href(x) { if (/^https?:/i.test(x)) return x; var p = x.replace(/\\/g, '/'); return encodeURI(/^\/\//.test(p) ? 'file:' + p : 'file:///' + p).replace(/#/g, '%23'); }
   /** Where the job descriptions live on the shared drive, stated on every 90-day evaluation instruction. */
   var JD_PATH = 'PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS > [CHOOSE DEPT] > [CHOOSE JOB]';
   var EVAL = "For the 90-day evaluation, use the employee's job description as the evaluation form, found on the shared drive at " + JD_PATH + ".";
@@ -263,7 +265,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function asHtml(bits) {
     return '<div style="' + FONT + '">' + bits.map(function (b) {
       if (typeof b === 'string') return '<p style="margin:0 0 11pt 0">' + hesc(b).replace(/\n/g, '<br>') + '</p>';
-      if (b.p) return '<p style="margin:0 0 11pt 0">' + hesc(b.p) + (b.link ? ' Job descriptions: <a href="' + hesc(b.link) + '">' + hesc(b.link) + '</a>' : '') + '</p>';
+      if (b.p) return '<p style="margin:0 0 11pt 0">' + hesc(b.p) + (b.link ? ' Job descriptions: <a href="' + hesc(href(b.link)) + '">' + hesc(b.link) + '</a>' : '') + '</p>';
       var td = 'border:1px solid #d1d5db;padding:4px 9px;' + FONT;
       return (b.name ? '<p style="margin:0 0 4pt 0"><b>' + hesc(b.name) + '</b></p>' : '') + '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 11pt 0"><tr>' +
         b.head.map(function (h) { return '<th style="' + td + ';background:#1f3a5f;color:#ffffff;text-align:left">' + hesc(h) + '</th>'; }).join('') + '</tr>' +
@@ -352,13 +354,14 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     var base = (name.replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '') || 'Sheet').slice(0, 31), unique = base, n = 2, book = this;
     var taken = function (x) { return book.sheets.some(function (s) { return lower(s.name) === lower(x); }); };
     while (taken(unique)) { var tail = ' (' + n++ + ')'; unique = base.slice(0, 31 - tail.length) + tail; }
-    var s = { name: unique, rows: {}, hts: {}, wds: {}, merges: [], links: [], oles: [], fr: 0, fc: 0, land: false, tall: false, rep: null };
+    var s = { name: unique, rows: {}, hts: {}, wds: {}, merges: [], links: [], jumps: [], oles: [], fr: 0, fc: 0, land: false, tall: false, rep: null };
     var put = function (r, c, xml) { (s.rows[r] = s.rows[r] || {})[c] = xml; };
     s.text = function (r, c, v, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st || {}) + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(v) + '</t></is></c>'); };
     s.number = function (r, c, v, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st || { al: 'right' }) + '"><v>' + v + '</v></c>'); };
     s.date = function (r, c, e, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(mix(st, { fmt: st.fmt || 'mmm d, yyyy' })) + '"><v>' + (e + 25569) + '</v></c>'); };
     s.blank = function (r, c, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st) + '"/>'); };
-    s.link = function (r, c, v, url, st) { s.text(r, c, v, mix(st || {}, { c: '1D4ED8' })); s.links.push([ref(r, c), url]); };
+    s.link = function (r, c, v, url, st) { s.text(r, c, v, mix(st || {}, { c: '1D4ED8' })); s.links.push([ref(r, c), href(url)]); };
+    s.jump = function (r, c, v, tab, cell, st) { s.text(r, c, v, mix(st || {}, { c: '1D4ED8' })); s.jumps.push([ref(r, c), "'" + tab.replace(/'/g, "''") + "'!" + (cell || 'A1')]); };
     s.portrait = function () { s.tall = true; };
     // A Word document embedded in the sheet, shown as a picture over rows r to r2 of column c: double-click opens it in Word.
     s.embed = function (r, c, r2, docx, png) { s.oles.push({ r: r, c: c, r2: r2, docx: docx, png: png }); };
@@ -411,7 +414,8 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       b += '</sheetData>';
       if (s.merges.length) b += '<mergeCells count="' + s.merges.length + '">' + s.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
       var rels = s.links.map(function (l, k) { return '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + xesc(l[1]) + '" TargetMode="External"/>'; }), tail = '';
-      if (s.links.length) b += '<hyperlinks>' + s.links.map(function (l, k) { return '<hyperlink ref="' + l[0] + '" r:id="rId' + (k + 1) + '"/>'; }).join('') + '</hyperlinks>';
+      if (s.links.length + s.jumps.length) b += '<hyperlinks>' + s.links.map(function (l, k) { return '<hyperlink ref="' + l[0] + '" r:id="rId' + (k + 1) + '"/>'; }).join('') +
+        s.jumps.map(function (j) { return '<hyperlink ref="' + j[0] + '" location="' + xesc(j[1]) + '"/>'; }).join('') + '</hyperlinks>';
       if (s.oles.length) {
         // Each embedded document is a part of its own, a picture to show for it, and a shape that places the picture.
         var vml = '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="' + (i + 1) + '"/></o:shapelayout>' +
@@ -481,8 +485,22 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.text(r, 0, 'Name in blue', rehireName); s.text(r, 1, 'A rehire: every date counts from the adjusted hire date.', sub); s.merge(r, 1, r, LAST); r++;
     s.text(r, 0, 'Name in grey', goneName); s.text(r, 1, 'No longer here: nothing further is owed.', sub); s.merge(r, 1, r, LAST);
     r += 2;
-    s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date and return the form to HR. An empty Received box is still owed; write the date in it as you go to keep your own record. The 90-day evaluation is due with the 90-day check-in. The forms are on the tabs that follow, and as Word documents on the Word forms tab.', note);
-    s.merge(r, 0, r, LAST); s.height(r, 46); r++;
+    s.text(r, 0, 'Blank forms', strong); s.text(r, 1, 'Click a form to go to it. "To print" is a tab of this workbook; "Word copy" is the same form as a Word document: double-click it there to open it in Word.', sub); s.merge(r, 1, r, LAST); r++;
+    var slot = 0;
+    FORMS.forEach(function (f) {
+      var worded = S.forms.some(function (x) { return x.form === f[0]; }), own = S.files.some(function (x) { return x.form === f[0]; });
+      if (!worded && !own) return;
+      s.text(r, 0, WORD_LABEL[f[0]] + ' check-in', { b: 1 });
+      if (worded) { s.jump(r, 1, 'To print', f[1]); s.merge(r, 1, r, 2); }
+      s.jump(r, 3, 'Word copy', 'Word forms', 'A' + (5 + 5 * slot)); s.merge(r, 3, r, 4);
+      slot++; r++;
+    });
+    s.text(r, 0, '90-day evaluation', { b: 1 });
+    if (team.link) s.link(r, 1, 'Job descriptions: ' + team.link, team.link); else s.text(r, 1, 'Job descriptions: ' + JD_PATH, sub);
+    s.merge(r, 1, r, LAST);
+    r += 2;
+    s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date, have it signed, and return the form to HR. An empty Received box is still owed. As each one is done, type the date in its Received box; send this file back to HR at any time and those dates are taken into HR\u2019s record. The 90-day evaluation is due with the 90-day check-in. The blank forms are linked above.', note);
+    s.merge(r, 0, r, LAST); s.height(r, 60); r++;
     s.text(r, 0, 'Confidential: personnel information.', sub); s.merge(r, 0, r, LAST);
     s.freeze(6, 1); s.landscape(4, 5);
   }
@@ -779,8 +797,8 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   }
   /** Whatever was dropped or chosen: Word forms are added to what is open, a workbook is opened. */
   async function take(files, h) {
-    var list = Array.prototype.slice.call(files || []), words = list.filter(function (f) { return /\.docx$/i.test(f.name); }), book = list.filter(function (f) { return !/\.docx$/i.test(f.name); })[0];
-    if (book) await load(book, words.length ? null : h);
+    var list = Array.prototype.slice.call(files || []), words = list.filter(function (f) { return /\.docx$/i.test(f.name); }), books = list.filter(function (f) { return !/\.docx$/i.test(f.name); });
+    for (var b = 0; b < books.length; b++) await load(books[b], list.length === 1 ? h : null);
     if (!words.length) return;
     var ok = [], bad = [];
     for (var i = 0; i < words.length; i++) { var got = await addWord(words[i]); if (got.bad) bad.push(got.bad); else ok.push(got.form); }
@@ -947,6 +965,35 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   }
 
   // ------------------------------------------------------------------ reading a pasted list
+  /** A supervisor's own file, sent back: the dates typed under Received are taken into the roster that is open. Nothing else in it is used. */
+  var TEAM_PRE = 'New Hire Check-in Tracker: ';
+  function teamTabs(sheets) {
+    return sheets.map(function (s) {
+      var head = str((s.rows[0] || [])[0]), at = -1; if (head.indexOf(TEAM_PRE) !== 0) return null;
+      s.rows.some(function (r, i) { if (r && str(r[0]) === 'Team member' && str(r[1]) === 'Start date') { at = i; return true; } return false; });
+      return at < 0 ? null : { who: head.slice(TEAM_PRE.length), rows: s.rows.slice(at + 2) };
+    }).filter(function (x) { return x; });
+  }
+  function takeBack(tabs, td) {
+    var n = { who: [], marked: [], missing: [] };
+    tabs.forEach(function (tab) {
+      n.who.push(tab.who);
+      tab.rows.some(function (r) {
+        r = r || []; var name = str(r[0]).replace(/ \(left [^)]*\)$/, ''), start = day(r[1], td);
+        if (!name || name === 'Key') return true; if (start == null) return false;
+        var h = S.hires.filter(function (x) { return skey(x.name) === skey(name) && x.start === start; })[0];
+        if (!h) { n.missing.push(name); return false; }
+        MS.forEach(function (m, k) {
+          var v = r[FIRST + k * 2 + 1], d = day(v, td);
+          if (h.done[m.k] != null || !str(v) || lower(str(v)) === 'n/a') return;
+          h.done[m.k] = d != null ? d : td; n.marked.push(h.name + ', ' + m.head);
+        });
+        return false;
+      });
+    });
+    return n;
+  }
+
   function clean(s) { return s.trim().replace(/^"+|"+$/g, '').trim().replace(/\s+/g, ' '); }
   /**
    * Rows of: name (last, first), hire date, adjusted hire date, supervisor (last, first).
@@ -977,7 +1024,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   }
   /** Adds a list to the roster: nobody twice, a new supervisor picked up, a return starts over. */
   function mergeList(parsed, past, td) {
-    var n = { added: 0, same: 0, back: 0, moved: 0 }, spelt = {};
+    var n = { added: 0, same: 0, back: 0, moved: 0, twins: [] }, spelt = {};
     // A supervisor is spelt the way they were first spelt, so one person is one heading.
     Object.keys(S.teams).forEach(function (k) { if (S.teams[k].name) spelt[k] = S.teams[k].name; });
     S.hires.forEach(function (h) { if (h.sup && !spelt[skey(h.sup)]) spelt[skey(h.sup)] = h.sup; });
@@ -994,6 +1041,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
         back.first = back.first != null ? back.first : p.first != null ? p.first : back.start;
         back.sup = p.sup || back.sup; back.start = p.start; back.done = {}; back.rehire = true; back.term = null; n.back++;
       } else {
+        if (mine.length) n.twins.push(p.name + ' (' + medium(mine[0].start) + ' here, ' + medium(p.start) + ' in the list)');
         var h = { name: p.name, sup: p.sup, start: p.start, rehire: p.rehire, first: p.first, term: null, done: {} };
         if (past) MS.forEach(function (m) { if (m.due(h.start) < td) h.done[m.k] = m.due(h.start); });
         S.hires.push(h); n.added++;
@@ -1044,11 +1092,11 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
         var mail = node('input', 'mail');
         mail.type = 'email'; mail.placeholder = 'their email'; mail.value = team.email; mail.setAttribute('aria-label', 'Email for ' + team.heading);
         var jd = node('input', 'jd');
-        jd.type = 'url'; jd.placeholder = 'job descriptions link'; jd.value = team.link; jd.setAttribute('aria-label', 'Job descriptions link for ' + team.heading);
+        jd.type = 'text'; jd.placeholder = 'job descriptions link or folder'; jd.value = team.link; jd.setAttribute('aria-label', 'Job descriptions link for ' + team.heading);
         var keep = function () { S.teams[team.key] = { email: team.email, name: team.heading, link: team.link }; touched(); };
         mail.addEventListener('input', function () { team.email = mail.value.trim(); keep(); });
         jd.addEventListener('input', function () { var v = jd.value.trim(); if (v && !okLink(v)) return; team.link = v; keep(); });
-        jd.addEventListener('change', function () { if (jd.value.trim() && !okLink(jd.value.trim())) say('That link was not kept: it has to start with http:// or https://.', 'bad'); });
+        jd.addEventListener('change', function () { if (jd.value.trim() && !okLink(jd.value.trim())) say('That link was not kept: it has to be a web address (https://...) or a shared-drive folder (\\\\server\\share\\folder).', 'bad'); });
         hd.appendChild(mail); hd.appendChild(jd);
         [['address', 'Copy address', function () { return [team.email]; }, 'Address'],
          ['subject', 'Copy subject', function () { return [teamEmail(team, today()).subject]; }, 'Subject'],
@@ -1106,9 +1154,17 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
 
   async function load(file, h) {
     if (!file) return;
-    if (dirty && !confirm('The roster on screen has changes that are not saved. Open this workbook instead?')) return;
     try {
-      var sheets = readBook(await unzip(await file.arrayBuffer())), wording = formsFrom(sheets);
+      var sheets = readBook(await unzip(await file.arrayBuffer())), wording = formsFrom(sheets), hasRoster = sheets.some(function (x) { return lower(x.name) === 'roster'; }), tabs = hasRoster ? [] : teamTabs(sheets);
+      if (tabs.length) {
+        if (!S.hires.length) { say('That is a supervisor\u2019s own file. Open your workbook first, then drop this one and the dates typed in it are taken in.', 'bad'); return; }
+        var n = takeBack(tabs, today());
+        if (n.marked.length) { touched(); render(); }
+        say('From ' + n.who.join(' and ') + '\u2019s file: ' + (n.marked.length ? plural(n.marked.length, 'check-in') + ' marked received (' + n.marked.slice(0, 12).join('; ') + (n.marked.length > 12 ? '; and ' + (n.marked.length - 12) + ' more' : '') + '). Save workbook to keep ' + (n.marked.length === 1 ? 'it' : 'them') + '.' : 'nothing new; every date in it was already in your record.') +
+          (n.missing.length ? '\nNot on your roster, so not used: ' + n.missing.join('; ') : ''), n.missing.length ? '' : 'ok');
+        return;
+      }
+      if (dirty && !(wording.length && !hasRoster) && !confirm('The roster on screen has changes that are not saved. Open this workbook instead?')) return;
       // A workbook that is only the forms' wording is added to what is open, not opened in its place.
       if (wording.length && !sheets.some(function (x) { return lower(x.name) === 'roster'; })) {
         S.forms = wording; touched(); render();
@@ -1152,14 +1208,15 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     var n = mergeList(got.hires, el('past').checked, td);
     t.value = ''; el('merge').disabled = true; touched(); render();
     say(plural(got.hires.length, 'row') + ' read: ' + n.added + ' new, ' + n.same + ' already here' + (n.back ? ', ' + n.back + ' back as a rehire' : '') + (n.moved ? ', ' + n.moved + ' with a new supervisor' : '') + '.' +
-      (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 8).join(' | ') + (got.skipped.length > 8 ? ' | and ' + (got.skipped.length - 8) + ' more' : '') : ''), got.skipped.length ? '' : 'ok');
+      (n.twins.length ? '\nAdded as a new person although the name is already here with another hire date: ' + n.twins.join('; ') + '. If that is one person with a corrected date, remove the row that is wrong.' : '') +
+      (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 8).join(' | ') + (got.skipped.length > 8 ? ' | and ' + (got.skipped.length - 8) + ' more' : '') : ''), got.skipped.length || n.twins.length ? '' : 'ok');
   });
   /** Rows of supervisor, address and (if given) link, however they come: cells from Excel, or "Lee, Sam <sam.lee@example.org> https://...". */
   function parseOwners(text) {
     var out = [], bad = [];
     text.replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
       if (!line.trim()) return;
-      var raw = line.trim().replace(/\t/g, '  '), u = /https?:\/\/[^\s<>"']+/i.exec(line), link = u ? okLink(u[0]) : '';
+      var raw = line.trim().replace(/\t/g, '  '), u = /https?:\/\/[^\s<>"']+|(?:\\\\[^\\\/\s<>"|?*]+\\|\b[A-Za-z]:\\)[^<>"|?*\t]*/i.exec(line), link = u ? okLink(u[0]) : '';
       if (u) line = line.slice(0, u.index) + '\t' + line.slice(u.index + u[0].length);
       var m = /[^\s<>(),;:|"]+@[^\s<>(),;:|"]+/.exec(line), email = m ? m[0] : '';
       if (!m && !link) { if (!/supervisor|manager|name|e-?mail/i.test(line)) bad.push(raw); return; }

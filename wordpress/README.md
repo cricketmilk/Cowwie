@@ -253,6 +253,10 @@ file the page ever writes.
   gold is due within 14 days, green is in. Paste the current list again
   whenever you like: nobody is added twice, a changed supervisor is picked up,
   and someone back with a new adjusted date starts their check-ins over.
+  Nothing already received is touched, and people missing from the new list
+  stay. A name already here that arrives with a different hire date (and no
+  adjusted date) is added as a new person and said so, in case it is one
+  person with a corrected date.
   *has left* on a row stops anything further being owed for that person. Then
   *Save workbook*. Opened by clicking or dropping in Edge or Chrome, the file
   is written back in place (the browser asks once); if it is open in Excel at
@@ -270,8 +274,23 @@ file the page ever writes.
   [CHOOSE DEPT] > [CHOOSE JOB]`. A supervisor can also have a *job
   descriptions link* (their department's folder on the shared drive): the
   field beside their address, or a third column in the *Supervisor emails*
-  paste. Only `http://` and `https://` links are taken; when one is set it is
-  added beside the path, clickable.
+  paste. A web address (`https://...`) or a shared-drive folder
+  (`\\server\share\folder`, or `P:\folder` where everyone has the same drive
+  letter) is taken; when one is set it is added beside the path, clickable,
+  and again under the key on their tab.
+- **Links under the key.** Each supervisor's tab lists the blank forms under
+  its key: *To print* goes to the form's tab, *Word copy* to the same form as
+  a Word document on the Word forms tab (double-click it there to open it in
+  Word, fill it in and save a copy). The job descriptions link sits beside
+  them.
+- **A supervisor's file coming back.** A supervisor can type the date in a
+  Received box in their own file and send the file back. With your workbook
+  open, drop theirs on the page (several at once is fine): the dates they
+  typed are marked received on your roster, matched by name and start date,
+  and nothing else changes. Anything other than a date in a Received box
+  counts as received today. Names not on your roster are listed. Then *Save
+  workbook*. A completed form still comes back on paper or as a saved Word
+  copy; the page does not read forms.
 - **Their own file, on request.** *Save their file* beside the Copy buttons
   saves `Check-ins - <supervisor>.xlsx`: that supervisor's tab, the form tabs
   and the forms as Word documents, nobody else's people. Nothing is saved
