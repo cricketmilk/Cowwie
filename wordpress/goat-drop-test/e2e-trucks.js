@@ -45,7 +45,7 @@ function unzip(buf) {
 
   await page.click('#add');
   await page.fill('#e-name', 'Taco Loco'); await page.fill('#e-food', 'Tacos'); await page.fill('#e-contact', 'Rosa Diaz'); await page.fill('#e-phone', '318-555-0142'); await page.fill('#e-email', 'rosa@tacoloco.example');
-  await page.fill('#e-web', 'tacoloco.example'); await page.fill('#e-next', '2027-01-15'); await page.fill('#e-notes', 'Needs a 30 amp hookup. Thursdays best.');
+  await page.fill('#e-web', 'tacoloco.example'); await page.fill('#e-next', '2027-01-15'); await page.fill('#e-from', '11:00'); await page.fill('#e-until', '13:30'); await page.fill('#e-where', 'Front parking lot'); await page.fill('#e-notes', 'Needs a 30 amp hookup. Thursdays best.');
   await page.setInputFiles('#p-logo input', { name: 'logo.png', mimeType: 'image/png', buffer: logo });
   await page.waitForFunction(() => !document.querySelector('#p-logo img').hidden);
   if (menuPdf) { await page.setInputFiles('#p-menu input', menuPdf); await page.waitForFunction(() => !document.querySelector('#p-menu img').hidden); await page.fill('#e-menudate', '2026-12-01'); }
@@ -53,7 +53,7 @@ function unzip(buf) {
   await page.click('#add'); await page.fill('#e-name', 'Smokin Joes BBQ'); await page.fill('#e-phone', '318-555-0177'); await page.click('#e-ok');
   const cards = () => page.$$eval('.card', l => l.map(c => c.textContent));
   let c = await cards();
-  ok('two food trucks show as cards, A to Z, with their details', c.length === 2 && /^SSmokin Joes BBQ/.test(c[0]) && /Taco LocoTacos/.test(c[1]) && /Rosa Diaz/.test(c[1]) && /318-555-0142/.test(c[1]) && /Jan 15, 2027/.test(c[1]) && /not rated yet/.test(c[1]), c);
+  ok('two food trucks show as cards, A to Z, with their details', c.length === 2 && /^SSmokin Joes BBQ/.test(c[0]) && /Taco LocoTacos/.test(c[1]) && /Rosa Diaz/.test(c[1]) && /318-555-0142/.test(c[1]) && /Jan 15, 2027 · 11 AM – 1:30 PM · Front parking lot/.test(c[1]) && /not rated yet/.test(c[1]), c);
   ok('the logo is on the card' + (menuPdf ? ' and the PDF menu became a picture' : ''), (await page.locator('.card:has-text("Taco Loco") img.logo').count()) === 1 && (!menuPdf || (await page.locator('.card:has-text("Taco Loco") .see').textContent()) === 'See menu (Dec 1, 2026)'));
   await page.click('#add'); await page.fill('#e-name', 'taco loco'); await page.click('#e-ok');
   ok('the same truck is not added twice', /already in the directory/.test(await page.textContent('#said')) && (await page.inputValue('#e-name')) === 'Taco Loco');
@@ -81,12 +81,39 @@ function unzip(buf) {
   ok('sorted by rating, the rated truck comes first', /^Taco Loco/.test((await cards())[0]));
   await page.fill('#q', 'bbq'); ok('search narrows the cards', (await cards()).length === 1 && /Smokin/.test((await cards())[0])); await page.fill('#q', ''); await page.selectOption('#sort', 'name');
 
+  // --- the flyer
+  ok('only a booked truck offers a flyer', (await page.locator('.card:has-text("Taco Loco") .flyer').count()) === 1 && (await page.locator('.card:has-text("Smokin") .flyer').count()) === 0);
+  await page.locator('.card:has-text("Taco Loco") .flyer').click();
+  await page.waitForFunction(() => { const d = document.getElementById('f-canvas').getContext('2d').getImageData(1000, 100, 1, 1).data; return d[0] < 60 && d[2] > 40; });
+  const px = (x, y) => page.evaluate(([x, y]) => Array.from(document.getElementById('f-canvas').getContext('2d').getImageData(x, y, 1, 1).data), [x, y]);
+  const body = await px(82, 650), logoPx = await px(665, 600);
+  ok('the flyer is a landscape picture with the truck in the logo\u2019s own colour', (await page.evaluate(() => { const c = document.getElementById('f-canvas'); return c.width + 'x' + c.height; })) === '1920x1080' && body[0] > body[1] + 40 && body[0] > body[2] + 40, body);
+  ok('the logo is on the side of the truck', logoPx[0] > 150 && logoPx[1] < 120, logoPx);
+  const msg = await page.inputValue('#f-text');
+  ok('the message says who, when and where', msg.startsWith('Taco Loco will be here on Friday, January 15 from 11 AM to 1:30 PM, Front parking lot.') && msg.includes('On the truck: Tacos.') && /poll/.test(msg), msg);
+  const before = await px(590, 1005); await page.fill('#f-line', ''); await page.waitForTimeout(300); const after = await px(590, 1005);
+  ok('the line along the bottom can be changed or left off', before.join() !== after.join(), [before, after]);
+  await page.fill('#f-line', 'Cash and card accepted'); await page.waitForTimeout(300);
+  await page.click('#f-copy'); await page.waitForFunction(() => /Picture copied/.test(document.querySelector('#flyer .dsaid').textContent));
+  ok('Copy picture puts a PNG on the clipboard', (await page.evaluate(async () => (await navigator.clipboard.read())[0].types.join())) === 'image/png');
+  await page.click('#f-msg'); await page.waitForFunction(() => /Message copied/.test(document.querySelector('#flyer .dsaid').textContent));
+  ok('Copy message puts the words there', (await page.evaluate(() => navigator.clipboard.readText())) === msg);
+  const [fl] = await Promise.all([page.waitForEvent('download'), page.click('#f-save')]); await fl.saveAs(out + '/flyer.png');
+  ok('Save picture gives a PNG named for the truck and the day', fl.suggestedFilename() === 'Taco Loco - 2027-01-15.png' && fs.readFileSync(out + '/flyer.png').subarray(1, 4).toString() === 'PNG');
+  await page.click('#f-close');
+  await page.locator('.card:has-text("Smokin") .edit').click(); await page.fill('#e-next', '2027-01-22'); await page.click('#e-ok');
+  await page.locator('.card:has-text("Smokin") .flyer').click(); await page.waitForTimeout(400);
+  const [f2] = await Promise.all([page.waitForEvent('download'), page.click('#f-save')]); await f2.saveAs(out + '/flyer-plain.png');
+  ok('a truck with no logo, menu or time still gets a flyer', (await page.inputValue('#f-text')).startsWith('Smokin Joes BBQ will be here on Friday, January 22.') && fs.statSync(out + '/flyer-plain.png').size > 20000, await page.inputValue('#f-text'));
+  await page.click('#f-close');
+  await page.locator('.card:has-text("Smokin") .edit').click(); await page.fill('#e-next', ''); await page.click('#e-ok');
+
   // --- the workbook
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
   const saved = out + '/' + dl.suggestedFilename(); await dl.saveAs(saved);
   const book = unzip(fs.readFileSync(saved)), wb = book['xl/workbook.xml'].toString(), dir = book['xl/worksheets/sheet1.xml'].toString(), rat = book['xl/worksheets/sheet2.xml'].toString();
   ok('the workbook has the directory, the ratings, the menus and a hidden tab for the pictures', dl.suggestedFilename() === 'Food trucks.xlsx' && /name="Directory".*name="Ratings".*name="Menus".*name="Page data" sheetId="4" state="hidden"/.test(wb), wb);
-  ok('the directory is one clean row a truck, with a filter', ['Food truck', 'Phone', 'Email', 'Rating (of 5)', 'Next visit', 'Notes'].every(h => dir.includes('>' + h + '<')) && dir.includes('>Taco Loco<') && dir.includes('>rosa@tacoloco.example<') && /<autoFilter ref="A4:O6"\/>/.test(dir) && dir.includes('<v>4.3</v>'), dir.slice(0, 300));
+  ok('the directory is one clean row a truck, with a filter', ['Food truck', 'Phone', 'Email', 'Rating (of 5)', 'Next visit', 'Notes'].every(h => dir.includes('>' + h + '<')) && dir.includes('>Taco Loco<') && dir.includes('>rosa@tacoloco.example<') && /<autoFilter ref="A4:R6"\/>/.test(dir) && dir.includes('<v>4.3</v>') && dir.includes('>11 AM<') && dir.includes('>1:30 PM<') && dir.includes('>Front parking lot<'), dir.slice(0, 300));
   ok('the logo is a picture on its row' + (menuPdf ? ' and the menu a picture on the Menus tab' : ''), !!book['xl/drawings/drawing1.xml'] && book['xl/media/image1.jpeg'][0] === 0xFF && book['xl/media/image1.jpeg'][1] === 0xD8 && (!menuPdf || !!book['xl/drawings/drawing3.xml']));
   ok('each rated visit is a row of the Ratings tab', rat.includes('>Line was long but worth it<') && (rat.match(/>Taco Loco</g) || []).length === 2);
   try { execFileSync('soffice', ['--headless', '--convert-to', 'pdf', '--outdir', out, saved], { stdio: 'ignore' }); ok('a spreadsheet program opens it', fs.statSync(out + '/Food trucks.pdf').size > 5000); } catch (e) { console.log('  skip  (no soffice to open the workbook)'); }
@@ -108,7 +135,7 @@ import sys, datetime, openpyxl
 wb = openpyxl.load_workbook(sys.argv[1]); ws = wb['Directory']
 head = [c.value for c in ws[4]]
 for row in ws.iter_rows(min_row=5):
-    if row[head.index('Food truck')].value == 'Taco Loco': row[head.index('Phone')].value = '318-555-0999'; row[head.index('Next visit')].value = datetime.datetime(2027, 2, 19)
+    if row[head.index('Food truck')].value == 'Taco Loco': row[head.index('Phone')].value = '318-555-0999'; row[head.index('Next visit')].value = datetime.datetime(2027, 2, 19); row[head.index('From')].value = datetime.time(10, 30); row[head.index('Until')].value = '2 pm'
 ws.append([None, 'Sno-Ball Stop', 'Snowballs', 'Lena Ortiz', '318-555-0123'])
 rs = wb['Ratings']; rs.append(['Smokin Joes BBQ', None, datetime.datetime(2026, 10, 2), 3, 2, 0, 0, 1])
 wb.save(sys.argv[2])`, saved, edited]);
@@ -116,7 +143,7 @@ wb.save(sys.argv[2])`, saved, edited]);
   if (edited) {
     await again.setInputFiles('#file', edited); await again.waitForFunction(() => /edited/.test(document.getElementById('fname').textContent));
     const c3 = await again.$$eval('.card', l => l.map(x => x.textContent));
-    ok('changes typed in Excel are picked up', c3.length === 3 && /318-555-0999/.test(c3[2]) && /Feb 19, 2027/.test(c3[2]) && /^SSno-Ball StopSnowballs/.test(c3[1]) && /Lena Ortiz/.test(c3[1]), c3);
+    ok('changes typed in Excel are picked up', c3.length === 3 && /318-555-0999/.test(c3[2]) && /Feb 19, 2027 · 10:30 AM – 2 PM · Front parking lot/.test(c3[2]) && /^SSno-Ball StopSnowballs/.test(c3[1]) && /Lena Ortiz/.test(c3[1]), c3);
     ok('a rating row added in Excel counts', /4\.0 · 6 votes over 1 visit/.test(c3[0]), c3[0]);
     ok('and the pictures survive a program that drops them from the sheets', (await again.locator('.card:has-text("Taco Loco") img.logo').count()) === 1);
   }

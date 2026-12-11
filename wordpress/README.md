@@ -393,13 +393,21 @@ the page reads it and writes it and connects to nothing.
   into an Outlook poll. Outlook cannot be read from here, so the results are
   brought over by hand. Each visit is kept; the card shows the average over
   all votes.
+- **Booking and the flyer.** A truck's *Next visit* takes the date, the
+  hours (from and until) and where it will park. Once a date is set the card
+  shows *Make the flyer*: a landscape picture (1920 x 1080) of a truck in
+  the logo's own colour with the logo on its side, the most recent menu on a
+  board beside it, and the day, hours and place across the top. The line at
+  the bottom can be changed. *Copy picture* and *Copy message* put the
+  picture and a short note for staff on the clipboard to paste into an
+  email; *Save picture* keeps it as a PNG. It is drawn on this computer.
 - **Save to Excel** writes the workbook: a **Directory** tab (one row a
   truck with its logo, a filter on the header, the rating coloured), a
   **Ratings** tab (one row a rated visit), a **Menus** tab (each menu as a
   picture), and a hidden **Page data** tab that holds the pictures so they
   come back when the workbook is opened here again.
 - **The council can edit the workbook in Excel:** contact details, next
-  visit and notes on the Directory tab, a new truck on a new row, a new row
+  visit, hours, place and notes on the Directory tab, a new truck on a new row, a new row
   of results on the Ratings tab. Opened on the page again, those changes are
   picked up. The *Ref* column ties a row to its pictures and ratings.
 

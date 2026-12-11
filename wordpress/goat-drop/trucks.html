@@ -31,7 +31,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--gold)}
 #drop.has{border-style:solid;color:var(--ghost)}
 #drop input{position:absolute;width:1px;height:1px;opacity:0}
 #said{color:rgba(245,238,221,.7);white-space:pre-wrap;min-height:1.5em}
-#said.ok{color:var(--jade)}#said.bad{color:var(--red)}
+#said.ok,.dsaid.ok{color:var(--jade)}#said.bad,.dsaid.bad{color:var(--red)}
+.dsaid{white-space:pre-wrap;color:rgba(245,238,221,.7)}.dsaid:empty{display:none}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid rgba(217,178,95,.22);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .card .hd{display:flex;gap:12px;align-items:center}
@@ -72,6 +73,11 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
 #r-list div{display:flex;gap:10px;align-items:center;border-top:1px solid rgba(245,238,221,.1);padding-top:4px}
 #r-list span{flex:1}
 #m-img{max-width:100%;border-radius:8px;background:#fff}
+#flyer{max-width:min(1100px,96vw)}
+#f-canvas{width:100%;height:auto;border-radius:10px;background:#222;display:block}
+#f-text{width:100%;min-height:120px;resize:vertical}
+#f-line{width:100%}
+.col{display:flex;flex-direction:column;gap:3px;color:rgba(245,238,221,.7)}
 #ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
 </style></head>
 <body>
@@ -100,6 +106,9 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
     <label>Email <input id="e-email" type="email" autocomplete="off"></label>
     <label>Website or social page <input id="e-web" type="text" autocomplete="off"></label>
     <label>Next visit booked <input id="e-next" type="date"></label>
+    <label>From <input id="e-from" type="time"></label>
+    <label>Until <input id="e-until" type="time"></label>
+    <label>Where they will park <input id="e-where" type="text" autocomplete="off" placeholder="front parking lot"></label>
     <label class="wide">Notes (days they can come, minimums, power needs, anything the council should know) <textarea id="e-notes" rows="3"></textarea></label>
     <label class="pic" id="p-logo"><input type="file" accept="image/*"><img alt="" hidden><span>Logo: drop a picture here or click to choose one</span></label>
     <label class="pic" id="p-menu"><input type="file" accept="image/*,.pdf"><img alt="" hidden><span>Most recent menu: drop a picture or PDF here or click to choose one</span></label>
@@ -125,12 +134,22 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
   </details>
   <label class="muted">Comments worth keeping <input id="r-note" type="text" autocomplete="off"></label>
   <div class="row"><span id="r-now" class="muted"></span><span class="sp"></span><button id="r-close" class="btn quiet" type="button">Close</button><button id="r-add" class="btn main" type="button">Add these results</button></div>
+  <div class="dsaid" role="status"></div>
   <div id="r-list"></div>
 </div></dialog>
 
 <dialog id="menu"><div class="sheet">
   <div class="row"><h3 id="m-title">Menu</h3><span class="sp"></span><button id="m-close" class="btn quiet" type="button">Close</button></div>
   <img id="m-img" alt="Menu">
+</div></dialog>
+
+<dialog id="flyer"><div class="sheet">
+  <div class="row"><h3 id="f-title">Flyer</h3><span class="sp"></span><button id="f-close" class="btn quiet" type="button">Close</button></div>
+  <canvas id="f-canvas" width="1920" height="1080" aria-label="The flyer"></canvas>
+  <label class="col">Line along the bottom of the flyer <input id="f-line" type="text" autocomplete="off" maxlength="90"></label>
+  <label class="col">Message to staff (goes in the email, under the picture) <textarea id="f-text" spellcheck="true"></textarea></label>
+  <div class="dsaid" role="status"></div>
+  <div class="row"><span class="muted">In Outlook: paste the picture into the email, then the message under it.</span><span class="sp"></span><button id="f-copy" class="btn main" type="button">Copy picture</button><button id="f-msg" class="btn" type="button">Copy message</button><button id="f-save" class="btn quiet" type="button">Save picture</button></div>
 </div></dialog>
 
 <script nonce="{{NONCE}}" src="{{LIB}}pdf" id="pdfjs"></script>
@@ -145,7 +164,7 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
   var el = function (id) { return document.getElementById(id); };
   var said = el('said'), drop = el('drop'), enc = new TextEncoder(), dec = new TextDecoder();
   var S = { trucks: [], seq: 0 }, handle = null, dirty = false, editing = null, rating = null, draft = {};
-  function say(text, tone) { said.textContent = text; said.className = tone || ''; }
+  function say(text, tone) { said.textContent = text; said.className = tone || ''; Array.prototype.forEach.call(document.querySelectorAll('.dsaid'), function (n) { n.textContent = text; n.className = 'dsaid ' + (tone || ''); }); }
   function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function touched() { dirty = true; el('save').disabled = false; el('save').classList.add('hot'); }
   function clean(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
@@ -164,6 +183,17 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
     if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/.exec(s))) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
     var t = Date.parse(s); return isNaN(t) ? '' : localIso(new Date(t));
   }
+  /** A time of day as HH:MM, from "11:00", "11:00 AM", "1pm" or the fraction of a day Excel keeps. */
+  function timeOf(v) {
+    if (v == null || v === '') return '';
+    if (typeof v === 'number') { if (!(v >= 0 && v < 1)) return ''; var mins = Math.round(v * 1440) % 1440; return ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + mins % 60).slice(-2); }
+    var m = /^\s*(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*([ap])?\.?m?\.?\s*$/i.exec(String(v)); if (!m) return '';
+    var h = +m[1], mi = +(m[2] || 0); if (m[3]) { h = h % 12 + (/p/i.test(m[3]) ? 12 : 0); } return h > 23 || mi > 59 ? '' : ('0' + h).slice(-2) + ':' + ('0' + mi).slice(-2);
+  }
+  function clock(t) { var m = /^(\d{2}):(\d{2})$/.exec(t || ''); if (!m) return ''; var h = +m[1]; return (h % 12 || 12) + (m[2] === '00' ? '' : ':' + m[2]) + (h < 12 ? ' AM' : ' PM'); }
+  function hours(t) { var a = clock(t.from), b = clock(t.until); return a && b ? (a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a) + ' – ' + b : a ? 'from ' + a : b ? 'until ' + b : ''; }
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function longDay(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? DAYS[new Date(+m[1], +m[2] - 1, +m[3]).getDay()] + ', ' + LONG[+m[2] - 1] + ' ' + +m[3] : ''; }
   function okWeb(u) { u = clean(u); if (!u) return ''; if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s<>"']+$/i.test(u) ? u : ''; }
 
   // ------------------------------------------------------------------ ratings
@@ -314,24 +344,24 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
 
   var NAVY = '1F3A5F', MUTED = '6B7280', title = { b: 1, sz: 16, c: NAVY }, sub = { sz: 10, c: MUTED }, note = { sz: 10, c: MUTED, w: 1, va: 'top' };
   var head = { b: 1, c: 'FFFFFF', f: NAVY, bd: 1, al: 'center', w: 1 }, headLeft = mix(head, { al: 'left' }), cell = { bd: 1, w: 1 }, center = { bd: 1, al: 'center' };
-  var DIR = ['Logo', 'Food truck', 'Kind of food', 'Contact', 'Phone', 'Email', 'Website', 'Rating (of 5)', 'Votes', 'Visits rated', 'Last rated', 'Next visit', 'Menu as of', 'Notes', 'Ref'];
+  var DIR = ['Logo', 'Food truck', 'Kind of food', 'Contact', 'Phone', 'Email', 'Website', 'Rating (of 5)', 'Votes', 'Visits rated', 'Last rated', 'Next visit', 'From', 'Until', 'Where', 'Menu as of', 'Notes', 'Ref'];
   var RAT = ['Food truck', 'Ref', 'Visit date', '5 stars', '4 stars', '3 stars', '2 stars', '1 star', 'Votes', 'Average', 'Comments'];
   function sorted() { return S.trucks.slice().sort(function (a, b) { return lower(a.name) < lower(b.name) ? -1 : lower(a.name) > lower(b.name) ? 1 : 0; }); }
   function workbook() {
     var b = new Book(), list = sorted(), d = b.sheet('Directory'), r, CHUNK = 30000;
-    [11, 28, 18, 20, 16, 30, 28, 11, 8, 9, 13, 13, 13, 44, 7].forEach(function (w, c) { d.width(c, w); });
+    [11, 28, 18, 20, 16, 30, 28, 11, 8, 9, 13, 13, 10, 10, 22, 13, 44, 7].forEach(function (w, c) { d.width(c, w); });
     d.text(0, 0, 'Food Truck Directory', title); d.merge(0, 0, 0, 6); d.height(0, 26);
     d.text(1, 0, 'As of ' + nice(today()) + '   ·   ' + list.length + (list.length === 1 ? ' food truck' : ' food trucks'), sub); d.merge(1, 0, 1, 6);
-    d.text(2, 0, 'To update: change any contact detail, Next visit or Notes right here, or add a new truck on a new row (leave Ref empty). Rating, Votes, Visits rated and Last rated are worked out from the Ratings tab. Menus are on the Menus tab. Leave the Ref column as it is: it ties each row to its pictures and ratings.', note);
+    d.text(2, 0, 'To update: change any contact detail, the next visit (date, From, Until, Where) or Notes right here, or add a new truck on a new row (leave Ref empty). Rating, Votes, Visits rated and Last rated are worked out from the Ratings tab. Menus are on the Menus tab. Leave the Ref column as it is: it ties each row to its pictures and ratings.', note);
     d.merge(2, 0, 2, DIR.length - 1); d.height(2, 30);
-    DIR.forEach(function (label, c) { d.text(3, c, label, c === 0 || c >= 7 && c <= 12 || c === 14 ? head : headLeft); }); d.height(3, 30);
+    DIR.forEach(function (label, c) { d.text(3, c, label, c === 0 || c >= 7 && c <= 13 || c === 15 || c === 17 ? head : headLeft); }); d.height(3, 30);
     list.forEach(function (t, i) {
       var sc = score(t); r = 4 + i; d.height(r, 51);
       d.blank(r, 0, cell); if (t.logo) { var k = Math.min(60 / t.logo.w, 60 / t.logo.h); d.picture(r, 0, t.logo.url, Math.round(t.logo.w * k), Math.round(t.logo.h * k)); }
       d.text(r, 1, t.name, { bd: 1, b: 1, w: 1, sz: 12 }); d.text(r, 2, t.food, cell); d.text(r, 3, t.contact, cell); d.text(r, 4, t.phone, cell); d.text(r, 5, t.email, cell); d.text(r, 6, t.web, cell);
       if (sc.avg == null) d.text(r, 7, 'not yet', mix(center, { c: MUTED })); else d.number(r, 7, Math.round(sc.avg * 10) / 10, mix(center, { b: 1, fmt: '0.0', f: sc.avg >= 4 ? 'DCFCE7' : sc.avg >= 3 ? 'FEF0C7' : 'FEE4E2' }));
-      d.number(r, 8, sc.votes, center); d.number(r, 9, sc.visits, center); d.date(r, 10, sc.last, center); d.date(r, 11, t.next, center); d.date(r, 12, t.menu ? t.menuDate : '', center);
-      d.text(r, 13, t.notes, cell); d.text(r, 14, t.id, mix(center, { c: '9CA3AF', sz: 9 }));
+      d.number(r, 8, sc.votes, center); d.number(r, 9, sc.visits, center); d.date(r, 10, sc.last, center); d.date(r, 11, t.next, center); d.text(r, 12, clock(t.from), center); d.text(r, 13, clock(t.until), center); d.text(r, 14, t.where, cell); d.date(r, 15, t.menu ? t.menuDate : '', center);
+      d.text(r, 16, t.notes, cell); d.text(r, 17, t.id, mix(center, { c: '9CA3AF', sz: 9 }));
     });
     d.fr = 4; d.fc = 2; d.land = true; if (list.length) d.filter = 'A4:' + ref(3 + list.length, DIR.length - 1);
 
@@ -427,7 +457,7 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
       var name = clean(dir.get(r, 'food truck')); if (!name) return;
       var id = clean(dir.get(r, 'ref')).toUpperCase(); if (!/^T\d+$/.test(id) || used[id]) id = ''; if (id) { used[id] = 1; out.seq = Math.max(out.seq, +id.slice(1)); }
       var t = { id: id, name: name.slice(0, 120), food: clean(dir.get(r, 'kind of food')), contact: clean(dir.get(r, 'contact')), phone: clean(dir.get(r, 'phone')), email: clean(dir.get(r, 'email')), web: clean(dir.get(r, 'website')),
-        next: isoOf(dir.get(r, 'next visit')), notes: clean(dir.get(r, 'notes')), menuDate: isoOf(dir.get(r, 'menu as of')), logo: null, menu: null, ratings: [] };
+        next: isoOf(dir.get(r, 'next visit')), from: timeOf(dir.get(r, 'from')), until: timeOf(dir.get(r, 'until')), where: clean(dir.get(r, 'where')), notes: clean(dir.get(r, 'notes')), menuDate: isoOf(dir.get(r, 'menu as of')), logo: null, menu: null, ratings: [] };
       out.trucks.push(t);
     });
     out.trucks.forEach(function (t) { if (!t.id) t.id = 'T' + ('0' + ++out.seq).slice(-2); byId[t.id] = t; byName[lower(t.name)] = t; });
@@ -473,18 +503,19 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
         if (href) { var a = node('a', '', value); a.href = href; if (/^http/.test(href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } dd.appendChild(a); } else dd.textContent = value; info.appendChild(dd);
       };
       line('Contact', t.contact); line('Phone', t.phone, t.phone ? 'tel:' + t.phone.replace(/[^\d+]/g, '') : ''); line('Email', t.email, /^[^\s@<>]+@[^\s@<>]+$/.test(t.email) ? 'mailto:' + t.email : ''); line('Web', t.web, okWeb(t.web));
-      line('Next visit', nice(t.next), '', t.next >= today() ? 'soon' : ''); line('Last rated', nice(sc.last)); line('Notes', t.notes);
+      line('Next visit', [nice(t.next), t.next ? hours(t) : '', t.next ? t.where : ''].filter(function (x) { return x; }).join(' · '), '', t.next >= today() ? 'soon' : ''); line('Last rated', nice(sc.last)); line('Notes', t.notes);
       card.appendChild(info);
       var acts = node('div', 'acts'), btn = function (label, cls, fn) { var b = node('button', 'btn ' + cls, label); b.type = 'button'; b.addEventListener('click', fn); acts.appendChild(b); return b; };
       btn('Edit', 'quiet edit', function () { openEdit(t); }); btn('Ratings', 'rate-it', function () { openRate(t); });
       if (t.menu) btn('See menu' + (t.menuDate ? ' (' + nice(t.menuDate) + ')' : ''), 'quiet see', function () { el('m-title').textContent = t.name + ': menu' + (t.menuDate ? ' as of ' + nice(t.menuDate) : ''); el('m-img').src = t.menu.url; el('menu').showModal(); });
+      if (t.next) btn('Make the flyer', 'flyer', function () { openFlyer(t); });
       card.appendChild(acts); grid.appendChild(card);
     });
     if (S.trucks.length && !list.length) grid.appendChild(node('div', 'muted', 'Nothing in the directory matches that search.'));
   }
 
   // ------------------------------------------------------------------ adding and editing
-  var FIELDS = ['name', 'food', 'contact', 'phone', 'email', 'web', 'next', 'notes'];
+  var FIELDS = ['name', 'food', 'contact', 'phone', 'email', 'web', 'next', 'from', 'until', 'where', 'notes'];
   function showPic(id, pic, words) { var box = el(id), img = box.querySelector('img'); img.hidden = !pic; if (pic) img.src = pic.url; box.querySelector('span').textContent = words; }
   function openEdit(t) {
     editing = t; draft = { logo: t ? t.logo : null, menu: t ? t.menu : null };
@@ -515,7 +546,7 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
     var clash = S.trucks.filter(function (x) { return x !== editing && lower(x.name) === lower(name); })[0];
     if (clash) { say(name + ' is already in the directory.', 'bad'); el('edit').close(); openEdit(clash); return; }
     var t = editing || { id: 'T' + ('0' + ++S.seq).slice(-2), ratings: [] };
-    FIELDS.forEach(function (k) { t[k] = k === 'next' ? el('e-next').value : clean(el('e-' + k).value); });
+    FIELDS.forEach(function (k) { t[k] = clean(el('e-' + k).value); });
     t.logo = draft.logo; t.menu = draft.menu; t.menuDate = t.menu ? el('e-menudate').value || today() : '';
     if (!editing) S.trucks.push(t);
     el('edit').close(); touched(); render(); say(editing ? t.name + ' updated. Save to Excel to keep it.' : t.name + ' added. Save to Excel to keep it.', 'ok');
@@ -540,7 +571,7 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
   }
   function openRate(t) {
     rating = t; el('r-title').textContent = 'Ratings for ' + t.name; el('r-date').value = today(); el('r-note').value = ''; el('r-paste').value = '';
-    [1, 2, 3, 4, 5].forEach(function (n) { el('r-' + n).value = ''; }); nowLine(); listRatings(); el('rate').showModal();
+    [1, 2, 3, 4, 5].forEach(function (n) { el('r-' + n).value = ''; }); nowLine(); listRatings(); say('', ''); el('rate').showModal();
   }
   [1, 2, 3, 4, 5].forEach(function (n) { el('r-' + n).addEventListener('input', nowLine); });
   /** One response to a line; the last number from 1 to 5 on the line (or a run of stars) is the answer. */
@@ -574,6 +605,96 @@ dialog::backdrop{background:rgba(5,5,12,.78)}
   });
   el('r-close').addEventListener('click', function () { el('rate').close(); });
   el('m-close').addEventListener('click', function () { el('menu').close(); });
+
+  // ------------------------------------------------------------------ the flyer
+  // A landscape picture for the email to staff, drawn here: a food truck with the logo on its
+  // side, the menu on a board beside it, and when and where across the top.
+  var flying = null, FW = 1920, FH = 1080;
+  function loadImg(url) { return new Promise(function (res) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = url; }); }
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function fit(g, text, maxW, size, min, weight) { do { g.font = (weight || '700') + ' ' + size + 'px "Segoe UI", system-ui, Arial, sans-serif'; size -= 2; } while (g.measureText(text).width > maxW && size >= min); return text; }
+  function contain(g, img, x, y, w, h) { var k = Math.min(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k; g.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); }
+  /** The truck's colour: the logo's own, taken from its coloured pixels; a teal when it has none. */
+  function tint(img) {
+    var fallback = [31, 122, 140]; if (!img) return fallback;
+    var c = document.createElement('canvas'); c.width = c.height = 24; var g = c.getContext('2d'); g.drawImage(img, 0, 0, 24, 24);
+    var d = g.getImageData(0, 0, 24, 24).data, r = 0, gr = 0, b = 0, n = 0;
+    for (var i = 0; i < d.length; i += 4) { var mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mx - mn > 60 && mx > 70) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; n++; } }
+    if (n < 20) return fallback;
+    var out = [r / n, gr / n, b / n], lum = (out[0] * 299 + out[1] * 587 + out[2] * 114) / 1000, k = lum > 150 ? 150 / lum : 1;
+    return out.map(function (v) { return Math.round(v * k); });
+  }
+  function shade(c, k) { return 'rgb(' + c.map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k))); }).join(',') + ')'; }
+  async function drawFlyer() {
+    var t = flying, g = el('f-canvas').getContext('2d'), logo = t.logo ? await loadImg(t.logo.url) : null, menu = t.menu ? await loadImg(t.menu.url) : null, col = tint(logo), main = shade(col, 1), dark = shade(col, 0.62), light = shade(col, 1.75);
+    if (flying !== t) return;
+    // sky and ground
+    var sky = g.createLinearGradient(0, 0, 0, FH); sky.addColorStop(0, '#fde9c9'); sky.addColorStop(0.75, '#fff7ea'); g.fillStyle = sky; g.fillRect(0, 0, FW, FH);
+    g.fillStyle = light; g.globalAlpha = 0.35; g.beginPath(); g.arc(330, 520, 330, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#5b6470'; g.fillRect(0, 900, FW, 180); g.fillStyle = '#6d7783'; g.fillRect(0, 900, FW, 10);
+    // the banner: who, when, where
+    g.fillStyle = '#17233a'; g.fillRect(0, 0, FW, 232); g.fillStyle = main; g.fillRect(0, 232, FW, 12);
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.fillStyle = '#f0c35a'; g.font = '700 34px "Segoe UI", system-ui, Arial, sans-serif'; g.fillText('F O O D   T R U C K   D A Y', 70, 62);
+    g.fillStyle = '#ffffff'; g.fillText(fit(g, t.name, FW - 140, 96, 50, '800'), 70, 148);
+    var when = [longDay(t.next), hours(t), t.where].filter(function (x) { return x; }).join('   ·   ');
+    g.fillStyle = '#fde9c9'; g.fillText(fit(g, when, FW - 140, 50, 28, '600'), 70, 208);
+    // the truck
+    var bx = 70, by = 430, bw = 800, bh = 400;
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(560, 912, 560, 22, 0, 0, 7); g.fill();
+    g.fillStyle = main; rr(g, bx, by, bw, bh, 34); g.fill();
+    g.fillStyle = dark; rr(g, bx, by + bh - 70, bw, 70, 0); g.fill(); rr(g, bx, by + bh - 34, bw, 34, 0); g.fill();
+    // the cab
+    g.fillStyle = main; g.beginPath(); g.moveTo(bx + bw - 6, by + 110); g.lineTo(bx + bw + 120, by + 110); g.quadraticCurveTo(bx + bw + 200, by + 120, bx + bw + 216, by + 250); g.lineTo(bx + bw + 232, by + 262); g.lineTo(bx + bw + 232, by + bh); g.lineTo(bx + bw - 6, by + bh); g.closePath(); g.fill();
+    g.fillStyle = dark; g.fillRect(bx + bw - 6, by + bh - 70, 238, 70);
+    g.fillStyle = '#cfe8f5'; g.beginPath(); g.moveTo(bx + bw + 28, by + 140); g.lineTo(bx + bw + 118, by + 140); g.quadraticCurveTo(bx + bw + 172, by + 150, bx + bw + 186, by + 244); g.lineTo(bx + bw + 28, by + 244); g.closePath(); g.fill();
+    g.fillStyle = '#ffd86b'; rr(g, bx + bw + 196, by + 290, 30, 44, 8); g.fill();
+    g.fillStyle = '#2b2f36'; rr(g, bx + bw + 150, by + bh - 20, 96, 26, 8); g.fill(); rr(g, bx - 14, by + bh - 20, 60, 26, 8); g.fill();
+    // the serving window and its awning
+    var wx = bx + 50, wy = by + 96, ww = 330, wh = 170;
+    g.fillStyle = '#2b2f36'; rr(g, wx, wy, ww, wh, 10); g.fill(); g.fillStyle = '#fff7ea'; g.globalAlpha = 0.12; g.fillRect(wx + 14, wy + 14, ww - 28, wh - 28); g.globalAlpha = 1;
+    g.fillStyle = '#e9e2d4'; rr(g, wx - 16, wy + wh, ww + 32, 22, 6); g.fill();
+    for (var i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#ffffff' : dark; g.beginPath(); var ax = wx - 26 + i * (ww + 52) / 6, aw = (ww + 52) / 6; g.moveTo(ax + 10, wy - 66); g.lineTo(ax + aw + (i === 5 ? -10 : 10), wy - 66); g.lineTo(ax + aw, wy + 14); g.arc(ax + aw / 2, wy + 14, aw / 2, 0, Math.PI); g.lineTo(ax, wy + 14); g.closePath(); g.fill(); }
+    // the logo's place on the side of the truck
+    var lx = bx + 440, ly = by + 46, lw = 310, lh = 250;
+    g.fillStyle = '#ffffff'; rr(g, lx, ly, lw, lh, 22); g.fill(); g.strokeStyle = dark; g.lineWidth = 6; g.stroke();
+    if (logo) contain(g, logo, lx + 18, ly + 18, lw - 36, lh - 36);
+    else { g.fillStyle = dark; g.textAlign = 'center'; var words = t.name.split(/\s+/), mid = Math.ceil(words.length / 2), l1 = words.slice(0, mid).join(' '), l2 = words.slice(mid).join(' '); g.fillText(fit(g, l1, lw - 50, 64, 26, '800'), lx + lw / 2, ly + (l2 ? 112 : 146)); if (l2) g.fillText(fit(g, l2, lw - 50, 64, 26, '800'), lx + lw / 2, ly + 186); g.textAlign = 'left'; }
+    // wheels
+    [bx + 170, bx + bw + 90].forEach(function (cx) { g.fillStyle = '#1d2026'; g.beginPath(); g.arc(cx, by + bh + 6, 70, 0, 7); g.fill(); g.fillStyle = '#c9ced6'; g.beginPath(); g.arc(cx, by + bh + 6, 32, 0, 7); g.fill(); g.fillStyle = '#1d2026'; g.beginPath(); g.arc(cx, by + bh + 6, 9, 0, 7); g.fill(); });
+    // the menu board, standing beside the truck, large enough to read
+    var mx = 1170, my = 280, mw = 680, mh = 700;
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(mx + mw / 2, 1012, mw / 2 + 20, 16, 0, 0, 7); g.fill();
+    g.fillStyle = '#7a5230'; g.fillRect(mx + 40, my + mh - 10, 26, 44); g.fillRect(mx + mw - 66, my + mh - 10, 26, 44);
+    g.fillStyle = '#8b5e34'; rr(g, mx, my, mw, mh, 18); g.fill(); g.fillStyle = '#a9743f'; rr(g, mx + 8, my + 8, mw - 16, mh - 16, 12); g.fill();
+    g.fillStyle = menu ? '#ffffff' : '#26303a'; rr(g, mx + 26, my + 26, mw - 52, mh - 52, 6); g.fill();
+    if (menu) contain(g, menu, mx + 36, my + 36, mw - 72, mh - 72);
+    else { g.textAlign = 'center'; g.fillStyle = '#fdf6e3'; g.font = '800 76px "Segoe UI", system-ui, Arial, sans-serif'; g.fillText('MENU', mx + mw / 2, my + 190); g.fillStyle = '#f0c35a'; g.fillText(fit(g, t.food || 'Come see what’s cooking', mw - 140, 60, 28, '700'), mx + mw / 2, my + 330); g.fillStyle = '#fdf6e3'; g.fillText(fit(g, 'Full menu at the truck', mw - 140, 40, 24, '500'), mx + mw / 2, my + 430); g.textAlign = 'left'; }
+    // the line along the bottom
+    var extra = clean(el('f-line').value);
+    if (extra) { g.fillStyle = '#17233a'; rr(g, 70, 966, 1040, 78, 39); g.fill(); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.fillText(fit(g, extra, 980, 40, 22, '600'), 590, 1019); g.textAlign = 'left'; }
+  }
+  function flyerText(t) {
+    var h = hours(t);
+    return t.name + ' will be here on ' + (longDay(t.next) || 'a date to come') + (h ? (/^(from|until)/.test(h) ? ' ' : ' from ') + h.replace(' – ', ' to ') : '') + (t.where ? ', ' + t.where : '') + '.\n\n' +
+      (t.food ? 'On the truck: ' + t.food + '. ' : '') + (t.menu ? 'The menu is in the picture above.' : 'The full menu will be at the truck.') + '\n\nAfter the visit, watch for a quick poll so you can rate them. Your ratings help the Employee Council decide who to invite back.';
+  }
+  function openFlyer(t) {
+    flying = t; el('f-title').textContent = 'Flyer for ' + t.name; el('f-line').value = 'Come hungry!'; el('f-text').value = flyerText(t);
+    say('', ''); el('flyer').showModal(); drawFlyer();
+  }
+  function flyerBlob() { return new Promise(function (res) { el('f-canvas').toBlob(res, 'image/png'); }); }
+  el('f-line').addEventListener('input', drawFlyer);
+  el('f-close').addEventListener('click', function () { el('flyer').close(); });
+  el('f-copy').addEventListener('click', async function () {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': await flyerBlob() })]); say('Picture copied. Click in the body of your Outlook email and paste.', 'ok'); }
+    catch (e) { say('This browser would not let the page copy a picture. Use Save picture and insert the file instead.', 'bad'); }
+  });
+  el('f-msg').addEventListener('click', function () { navigator.clipboard.writeText(el('f-text').value).then(function () { say('Message copied. Paste it under the picture.', 'ok'); }, function () { say('This browser would not let the page copy.', 'bad'); }); });
+  el('f-save').addEventListener('click', async function () {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(await flyerBlob()); a.download = flying.name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() + ' - ' + flying.next + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); say(a.download + ' is in your downloads.', 'ok');
+  });
 
   // ------------------------------------------------------------------ opening and saving
   var XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
