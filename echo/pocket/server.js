@@ -23,6 +23,8 @@ const cfg = {
   burst: 8,
   burstWindow: 20000,
   presence: 30000,
+  tag: process.env.ECHO_TAG || 'SIGNAL_04',
+  note: process.env.ECHO_NOTE || '',
 };
 const WORDS = ['WITNESS', 'ECHO', 'STATIC', 'DRIFTER', 'LANTERN', 'RELAY', 'MOTH', 'CIPHER',
   'HOLLOW', 'VESPER', 'CINDER', 'WRAITH', 'EMBER', 'NOMAD', 'ORACLE', 'PILGRIM'];
@@ -98,7 +100,7 @@ function room(method, query, raw, ctype, ip) {
     st.r.set(iph, stamps);
     return [200, { ok: true, id }];
   }
-  return [200, { now, ttl: cfg.ttl * 1000, open: cfg.open, here: st.p.size, you, messages: st.m.filter((m) => m.id > since) }];
+  return [200, { now, ttl: cfg.ttl * 1000, open: cfg.open, here: st.p.size, you, tag: cfg.tag, note: cfg.note, messages: st.m.filter((m) => m.id > since) }];
 }
 
 // The page is the plugin's own file: beside this script on the device, or in the repo's echo-room/.

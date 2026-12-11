@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#050605">
-<title>SIGNAL_04</title>
+<title>&middot;</title>
 <style>
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
@@ -31,11 +31,12 @@ footer{padding-top:0;padding-bottom:max(10px,env(safe-area-inset-bottom));color:
 footer:after{content:"_";animation:b 1s steps(1) infinite}
 @keyframes b{50%{opacity:0}}
 @keyframes f{0%,96%,100%{opacity:1}97%{opacity:.86}98%{opacity:.97}}
+.x:after{display:none}
 @media(prefers-reduced-motion:reduce){main,footer:after{animation:none}}
 </style>
 </head>
 <body>
-<header><h1>SIGNAL_04</h1><span id="here">-- ON FREQUENCY</span></header>
+<header><h1 id="tag">&middot;</h1><span id="here">-- ON FREQUENCY</span></header>
 <main id="feed" aria-live="polite"></main>
 <form id="f" autocomplete="off"><label for="m">&gt;</label><input id="m" maxlength="200" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="transmit" aria-label="Message"><span id="n">200</span></form>
 <footer id="st" role="status">TUNING</footer>
@@ -43,7 +44,7 @@ footer:after{content:"_";animation:b 1s steps(1) infinite}
 (function(){
 var API="/api/echo",Q=API.indexOf("?")<0?"?":"&";
 function $(i){return document.getElementById(i)}
-var feed=$("feed"),inp=$("m"),st=$("st"),sid="",since=0,ttl=27e5,skew=0,fails=0,timer=0,you="",busy=0,hold=0,open=1,booted=0;
+var feed=$("feed"),inp=$("m"),st=$("st"),sid="",since=0,ttl=27e5,skew=0,fails=0,timer=0,you="",busy=0,hold=0,open=1,booted=0,dead=0;
 try{sid=localStorage.getItem("echo")||""}catch(e){}
 if(!/^[a-f0-9]{32}$/.test(sid)){
   sid="";var a=new Uint8Array(16);
@@ -69,21 +70,28 @@ function decay(){
 }
 function boot(d){
   booted=1;
-  var L=["CARRIER DETECTED","FREQUENCY 04 // LOCAL","MESSAGES DECAY AFTER "+Math.round(d.ttl/6e4)+" MIN. NOTHING IS ARCHIVED.","STRANGERS ARE LISTENING. SAY NOTHING YOU WOULD NOT SAY ALOUD.","YOU ARE "+d.you];
+  var L=["CARRIER DETECTED"];if(d.note)L.push(d.note);
+  L.push("MESSAGES DECAY AFTER "+Math.round(d.ttl/6e4)+" MIN. NOTHING IS ARCHIVED.","STRANGERS ARE LISTENING. SAY NOTHING YOU WOULD NOT SAY ALOUD.","YOU ARE "+d.you);
   for(var i=0;i<L.length;i++)sys(L[i])
 }
+// The room was taken down: leave nothing on the screen and stop asking.
+function gone(){
+  dead=1;clearTimeout(timer);document.title="";document.body.textContent="";document.body.className="x";
+  try{localStorage.removeItem("echo")}catch(e){}
+  throw 0
+}
 function poll(){
-  clearTimeout(timer);
-  fetch(API+Q+"s="+sid+"&since="+since+"&_="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){
-    fails=0;skew=d.now-Date.now();ttl=d.ttl;
+  if(dead)return;clearTimeout(timer);
+  fetch(API+Q+"s="+sid+"&since="+since+"&_="+Date.now(),{cache:"no-store"}).then(function(r){if(r.status==404)gone();return r.json()}).then(function(d){
+    fails=0;if(d.tag){$("tag").textContent=d.tag;document.title=d.tag}skew=d.now-Date.now();ttl=d.ttl;
     if(!booted)boot(d);else if(d.you!==you)sys("THE FREQUENCY WAS RESET. YOU ARE NOW "+d.you);
     you=d.you;
     $("here").textContent=two(d.here)+" ON FREQUENCY";
     for(var i=0;i<d.messages.length;i++)add(d.messages[i]);
     open=d.open;inp.disabled=!open;
     if(Date.now()>hold)st.textContent=open?(d.here<2?"LISTENING // YOU ARE ALONE HERE":"LISTENING"):"FREQUENCY CLOSED";
-  }).catch(function(){fails++;say("SIGNAL LOST // RETRYING")}).then(function(){
-    decay();if(!document.hidden)timer=setTimeout(poll,Math.min(2500*(1+fails),2e4))
+  }).catch(function(){if(dead)return;fails++;say("SIGNAL LOST // RETRYING")}).then(function(){
+    if(dead)return;decay();if(!document.hidden)timer=setTimeout(poll,Math.min(2500*(1+fails),2e4))
   })
 }
 function count(){$("n").textContent=200-inp.value.length}
@@ -91,12 +99,12 @@ inp.oninput=count;
 $("f").onsubmit=function(e){
   e.preventDefault();var v=inp.value.replace(/\s+/g," ").replace(/^ | $/g,"");
   if(!v||busy||!open)return;busy=1;
-  fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({s:sid,m:v})}).then(function(r){return r.json().then(function(d){
+  fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({s:sid,m:v})}).then(function(r){if(r.status==404)gone();return r.json().then(function(d){
     if(r.status==200){inp.value="";count();feed.scrollTop=feed.scrollHeight;poll()}
     else if(r.status==429)say("COOLING // WAIT "+Math.ceil(d.wait/1e3)+"S",2500);
     else if(r.status==403)say("FREQUENCY CLOSED",2500);
     else say("NOT CARRIED",2500)
-  })}).catch(function(){say("NOT SENT // SIGNAL LOST",2500)}).then(function(){busy=0})
+  })}).catch(function(){if(!dead)say("NOT SENT // SIGNAL LOST",2500)}).then(function(){busy=0})
 };
 document.addEventListener("visibilitychange",function(){if(!document.hidden)poll()});
 if(window.visualViewport)visualViewport.addEventListener("resize",function(){document.body.style.height=visualViewport.height+"px";feed.scrollTop=feed.scrollHeight});

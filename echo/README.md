@@ -2,17 +2,17 @@
 
 An anonymous terminal chat at one short address. Strangers nearby are pulled in
 by a Wi-Fi name, a shared image or a sticker; nobody installs anything; what is
-said expires. It runs on your website today and is built so the same page moves
-onto a pocket device (Raspberry Pi Zero 2 W, later an ESP32-S3) unchanged.
-
-This folder is its own project. It shares no code, settings or data with the
-rest of the repository and can be lifted out into a repository of its own as is.
+said expires. The room does not exist until you launch it from your phone, and
+it is gone the moment you say so. It runs on your website today and is built so
+the same page moves onto a pocket device (Raspberry Pi Zero 2 W, later an
+ESP32-S3) unchanged.
 
 ```
 echo-room/          the WordPress plugin (this is what goes on the site)
-  index.html        the whole room: one file, 6 KB, no fonts, no CDN, no images
+  index.html        the whole room: one file, 7 KB, no fonts, no CDN, no images
   echo-core.php     the rules of the room; no WordPress in it
-  echo-room.php     serves /04 and /api/echo, and the settings screen
+  echo-room.php     launch and vanish, /04 and /api/echo, the phone's control address, the settings screen
+android/            the phone app: launch, edit, vanish, hotspot name, share card
 pocket/server.js    the same room for a Pi, in memory, Node built-ins only
 lure/card.html      makes the share card, the sticker and the Wi-Fi name
 test/               one test that every implementation must pass, and a two-phone browser test
@@ -21,18 +21,62 @@ test/               one test that every implementation must pass, and a two-phon
 ## Put it on the site
 
 1. `./build-zip.sh ~/echo-room.zip`, then in WordPress: Plugins > Add New >
-   Upload Plugin, and activate.
-2. Open `yourdomain.com/04`. That is the room.
-3. Settings > Echo Room has the three controls: the address (`04` by default),
-   how long messages last (45 minutes by default), and **Open**. Untick Open to
-   close the frequency; **Wipe the room now** empties it at once.
+   Upload Plugin, and activate. Nothing appears on the site: the room is not
+   there yet.
+2. Install the app (`android/`, below) and pair it: open Settings > Echo Room
+   on the phone and tap *pair this phone*, or point the phone's camera at the
+   code on that screen, or paste the `echoroom://` line into the app.
+3. In the app, set the details and press **Launch**.
 
-If `/04` shows the site's "not found" page, the site is not using pretty
-permalinks; `yourdomain.com/?echo-room=04` works everywhere.
+Everything the app does can also be done from Settings > Echo Room.
 
-Nothing goes in the database but those three settings. The room's state is one
+## There, or not there
+
+- **Not launched**: `/04`, `/api/echo` and the control address answer with your
+  site's ordinary "not found" page, exactly as if the plugin were not installed.
+  The room is never in a menu, a sitemap, the site's search or a search engine
+  (every answer says `noindex`), launched or not.
+- **Launch** makes the page and the API exist. Choose a time (1, 3 or 8 hours)
+  and the room takes itself down when it is up, in case you forget or the phone
+  dies; or choose *never*.
+- **Vanish** removes the page, the API, every message and every name at once.
+  Phones that still have the page open go blank on their next poll, within a
+  few seconds, and forget their session.
+- **Wipe** empties the room and leaves it running.
+
+A short address like `/04` can be guessed by someone trying addresses while the
+room is live. That is the price of an address short enough to type from a Wi-Fi
+name; when it is not live there is nothing to find.
+
+If `/04` shows "not found" while live, the site is not using pretty permalinks;
+`yourdomain.com/?echo-room=04` works everywhere.
+
+The database holds the settings and the phone's key. The room's state is one
 small file in `wp-content/uploads/echo-room/`, rewritten on every request and
-deleted when the plugin is deactivated.
+deleted on vanish.
+
+## The app
+
+`android/` is a small Android app (Kotlin, Compose). `cd android && ./gradlew
+assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk`; every push
+also builds it on GitHub (Actions > the run > Artifacts).
+
+- **Details**: the address, the name at the top of the page, an opening line
+  everyone sees on arrival, how long messages last, whether new messages are
+  accepted, and when the room takes itself down. Changes to a live room reach
+  the open pages within a few seconds.
+- **Launch / Save changes / Wipe messages / Vanish**, and a line showing how
+  many are here and how much has been said.
+- **Hotspot**: shows the name to use (the room's address, checked against the
+  32-character limit), copies it and opens the phone's hotspot screen. Android
+  does not let an ordinary app rename the hotspot, so the last step is yours:
+  tap the hotspot's name and paste.
+- **Share card**: draws the card with the room's QR code and hands it to the
+  share sheet, for Quick Share.
+
+The app talks only to your site, at `POST /api/echo/control`, with the key from
+the pairing line. Whoever has that key can launch, change and remove the room
+and nothing else; *Make a new key* on the settings screen cuts a lost phone off.
 
 ## The API
 
@@ -41,7 +85,7 @@ open. Two verbs on one address:
 
 | | |
 |---|---|
-| `GET /api/echo?s=<session>&since=<id>` | `{now, ttl, open, here, you, messages:[{id, t, h, m}]}`. `here` is the number of sessions that polled in the last 30 seconds; `you` is the caller's handle; `since` limits the answer to newer messages. |
+| `GET /api/echo?s=<session>&since=<id>` | `{now, ttl, open, here, you, tag, note, messages:[{id, t, h, m}]}`. `tag` is the room's name and `note` its opening line. `here` is the number of sessions that polled in the last 30 seconds; `you` is the caller's handle; `since` limits the answer to newer messages. |
 | `POST /api/echo` with JSON `{"s":"<session>","m":"<text>"}` | `{ok, id}`, or `429 {error:"slow", wait:<ms>}`, `400` for nothing to say, `403` when closed, `415` if not JSON. |
 
 - `<session>` is 32 hex characters the page makes up and keeps in the browser.
@@ -60,8 +104,9 @@ open. Two verbs on one address:
 
 ## The lures
 
-Open `lure/card.html` in a browser on your own computer (it is a file, not part
-of the site) and type the room's address.
+The app makes the Wi-Fi name and the share card. For stickers, open
+`lure/card.html` in a browser on your own computer (it is a file, not part of
+the site) and type the room's address.
 
 | Lure | What the tool gives you | Use |
 |---|---|---|
@@ -76,10 +121,10 @@ is good; a short domain is better.
 ## You are the host
 
 This is an open room on your domain. Whatever strangers type is, for 45
-minutes, served from your site. The controls for that are the Open switch and
-the Wipe button, and they are the whole of the moderation: there is no word
-filter and no banning. Look in on it while a lure is out, and close it when
-you are not around.
+minutes, served from your site. The controls for that are Vanish, Wipe and the
+switch for new messages, and they are the whole of the moderation: there is no
+word filter and no banning. Look in on it while a lure is out, and let the
+timer take it down when you are not around.
 
 ## Onto the pocket device
 
@@ -112,9 +157,16 @@ node test/api-test.js http://127.0.0.1:8040
 ECHO_GAP_MS=600 ECHO_STATE=/tmp/echo-state.php php -S 127.0.0.1:8041 test/php-router.php &
 node test/api-test.js http://127.0.0.1:8041
 
-# the plugin on a local WordPress, and two phones in a real browser
+# the plugin on a local WordPress (launch the room first), and two phones in a real browser
 node test/api-test.js http://127.0.0.1:8088
 node test/browser-test.js http://127.0.0.1:8088/04 <dir for the screenshot>
+
+# not there, launched, changed, vanished (the room must not be live when it starts)
+node test/control-test.js http://127.0.0.1:8088 '<pairing line>'
+
+# the app: its logic, its screens drawn to android/app/build/outputs/roborazzi/,
+# and, with ECHO_PAIR set, its own client against that same local site
+cd android && ECHO_PAIR='<pairing line>' ./gradlew testDebugUnitTest
 ```
 
-`lure/qrcode.js` is Kazuhiko Arase's QR Code Generator (MIT), unmodified.
+`echo-room/qrcode.js` is Kazuhiko Arase's QR Code Generator (MIT), unmodified.

@@ -26,6 +26,8 @@ function echo_room_defaults() {
         'burst'        => 8,      // messages from one IP address...
         'burst_window' => 20000,  // ...within this many ms (a whole cafe can share an address)
         'presence'     => 30000,  // ms since last poll that still counts as here
+        'tag'          => 'SIGNAL_04', // the name at the top of the page
+        'note'         => '',     // one line of your own in the opening lines
     );
 }
 
@@ -197,7 +199,8 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
         }
         $out = array(200, array(
             'now' => $now, 'ttl' => $cfg['ttl'] * 1000, 'open' => (bool) $cfg['open'],
-            'here' => count($st['p']), 'you' => $you, 'messages' => $new,
+            'here' => count($st['p']), 'you' => $you, 'tag' => (string) $cfg['tag'], 'note' => (string) $cfg['note'],
+            'messages' => $new,
         ));
     }
 
@@ -208,4 +211,27 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
     flock($fp, LOCK_UN);
     fclose($fp);
     return $out;
+}
+
+/** How many are here and how much has been said, without counting the caller or changing anything. */
+function echo_room_peek($file, $cfg) {
+    $cfg = array_merge(echo_room_defaults(), $cfg);
+    $raw = is_file($file) ? (string) @file_get_contents($file) : '';
+    $st = json_decode((string) substr($raw, strlen(ECHO_ROOM_GUARD)), true);
+    $here = 0;
+    $said = 0;
+    if (is_array($st) && isset($st['m'], $st['p'])) {
+        $now = echo_room_now();
+        foreach ($st['p'] as $p) {
+            if ($p[0] >= $now - $cfg['presence']) {
+                $here++;
+            }
+        }
+        foreach ($st['m'] as $m) {
+            if ($m['t'] > $now - $cfg['ttl'] * 1000) {
+                $said++;
+            }
+        }
+    }
+    return array($here, $said);
 }

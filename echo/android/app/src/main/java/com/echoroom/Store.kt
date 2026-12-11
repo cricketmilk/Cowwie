@@ -1,0 +1,37 @@
+package com.echoroom
+
+import android.content.Context
+
+/** The pairing and the last details typed, in the app's private preferences. */
+class Store(context: Context) {
+    private val p = context.getSharedPreferences("echo", Context.MODE_PRIVATE)
+
+    fun pairing(): Pairing? {
+        val site = p.getString("site", null) ?: return null
+        val key = p.getString("key", null) ?: return null
+        return Pairing(site, key)
+    }
+
+    fun savePairing(v: Pairing?) {
+        p.edit().apply {
+            if (v == null) remove("site").remove("key") else putString("site", v.site).putString("key", v.key)
+        }.apply()
+    }
+
+    fun details() = Details(
+        slug = p.getString("slug", "04")!!,
+        tag = p.getString("tag", "SIGNAL_04")!!,
+        note = p.getString("note", "")!!,
+        ttlMinutes = p.getInt("ttl", 45),
+        open = p.getBoolean("open", true),
+    )
+
+    fun saveDetails(d: Details) {
+        p.edit().putString("slug", d.slug).putString("tag", d.tag).putString("note", d.note)
+            .putInt("ttl", d.ttlMinutes).putBoolean("open", d.open).apply()
+    }
+
+    /** Hours until the room takes itself down; 0 = only when told. */
+    fun hours(): Double = p.getFloat("hours", 3f).toDouble()
+    fun saveHours(h: Double) = p.edit().putFloat("hours", h.toFloat()).apply()
+}

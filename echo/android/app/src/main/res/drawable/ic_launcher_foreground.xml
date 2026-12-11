@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- A prompt and a cursor: "> _" -->
+    <path android:pathData="M34,40 L52,54 L34,68" android:strokeColor="#D5DDD0" android:strokeWidth="5" android:strokeLineCap="square" android:fillColor="#00000000" />
+    <path android:pathData="M56,68 H76" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="square" />
+</vector>

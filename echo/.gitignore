@@ -1,0 +1,11 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.zip
+.idea/
+*.iml
+.DS_Store
+# The one debug signing key is shared on purpose (see android/app/build.gradle.kts)
+!android/signing/echo-debug.keystore
