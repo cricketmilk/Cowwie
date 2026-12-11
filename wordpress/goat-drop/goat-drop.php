@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.16.0
+ * Version: 1.17.0
  * Update URI: https://github.com/cricketmilk/Cowwie
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -564,6 +564,14 @@ add_action('init', function () {
         // connect to anything at all, this site included. The browser enforces it.
         header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
         echo strtr(file_get_contents(plugin_dir_path(__FILE__) . (isset($_GET['screen']) ? 'screen.html' : (isset($_GET['checkins']) ? 'checkins.html' : (isset($_GET['names']) ? 'names.html' : 'labels.html')))), array('{{NONCE}}' => esc_attr($nonce), '{{VERSION}}' => esc_html(goat_drop_version())));
+        exit;
+    }
+    if (isset($_GET['trucks'])) {
+        // The food truck directory keeps its record in a workbook on this computer and connects to nothing. It may show
+        // pictures made here (blob: and data:) and run the PDF reader that is sent with the plugin, to turn a PDF menu into a picture.
+        header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        $lib = '?' . ($by_slug ? 'goat-drop=' . rawurlencode(goat_drop_slug()) : 'd=' . rawurlencode(goat_drop_door())) . '&j=';
+        echo strtr(file_get_contents(plugin_dir_path(__FILE__) . 'trucks.html'), array('{{NONCE}}' => esc_attr($nonce), '{{VERSION}}' => esc_html(goat_drop_version()), '{{LIB}}' => esc_attr($lib)));
         exit;
     }
     if (isset($_GET['news'])) {

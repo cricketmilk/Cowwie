@@ -370,6 +370,42 @@ tab, nothing is sent and nothing is kept.
 The file is `screen.html`; `goat-drop-test/e2e-screen.js <door> <dir>` tests
 it with made-up lists.
 
+## The food truck directory
+
+The truck icon in the bottom bar (shown once the portal is unlocked) opens a
+directory of the food trucks that visit. Like the check-in tracker, the
+record is **one Excel workbook kept on this computer** (`Food trucks.xlsx`);
+the page reads it and writes it and connects to nothing.
+
+- **A card for each truck:** logo, name, kind of food, contact person, phone,
+  email, website, the next visit booked, notes, and its rating. Search, or
+  sort A to Z, best rated, next visit, or longest since a visit. Phone and
+  email are links.
+- **Add or edit** with *+ Add a food truck* or a card's *Edit*. The logo is a
+  picture dropped or chosen; the most recent menu is a picture or a PDF (its
+  first page becomes the picture), with the date it is as of. Pictures are
+  shrunk on the spot so the workbook stays small.
+- **Ratings from the staff poll.** A card's *Ratings* takes the results of
+  one visit: the date and how many people chose each number of stars. Type
+  the five counts, or paste the responses (one to a line, as copied from the
+  poll's results or its Excel export) and the page counts them. *Copy the
+  poll wording for Outlook* gives the question and the five choices to paste
+  into an Outlook poll. Outlook cannot be read from here, so the results are
+  brought over by hand. Each visit is kept; the card shows the average over
+  all votes.
+- **Save to Excel** writes the workbook: a **Directory** tab (one row a
+  truck with its logo, a filter on the header, the rating coloured), a
+  **Ratings** tab (one row a rated visit), a **Menus** tab (each menu as a
+  picture), and a hidden **Page data** tab that holds the pictures so they
+  come back when the workbook is opened here again.
+- **The council can edit the workbook in Excel:** contact details, next
+  visit and notes on the Directory tab, a new truck on a new row, a new row
+  of results on the Ratings tab. Opened on the page again, those changes are
+  picked up. The *Ref* column ties a row to its pictures and ratings.
+
+The file is `trucks.html`; `goat-drop-test/e2e-trucks.js <door> <dir>` tests
+it with made-up trucks.
+
 ## The newsletter maker
 
 The small page icon beside the bell (shown once the portal is unlocked) opens
