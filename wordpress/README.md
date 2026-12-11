@@ -268,9 +268,8 @@ file the page ever writes.
   Names that are nobody's supervisor on the roster are listed back, so a typo
   shows. Addresses are kept in the workbook's Setup tab.
 - **The 90-day evaluation.** The employee's job description is the evaluation
-  form, and every instruction about it — under the key on the supervisor's
-  tab, and *Copy message* whenever a 90-day is past due or coming due — states
-  where to find it: `PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS >
+  form, and the note under the key on the supervisor's tab states where to
+  find it: `PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS >
   [CHOOSE DEPT] > [CHOOSE JOB]`. A supervisor can also have a *job
   descriptions link* (their department's folder on the shared drive): the
   field beside their address, or a third column in the *Supervisor emails*
@@ -301,12 +300,17 @@ file the page ever writes.
   the page says who is new so their email can be added.
 - **Emails, by copy and paste.** Each supervisor has *Copy address*, *Copy
   subject* and *Copy message*. Start a message in Outlook and paste each in.
-  The message pastes as a formatted table (who, which check-in, when it was
-  due, how late, in red) with the nudge, heads-up or thank-you that fits;
-  pasted somewhere plain it is plain text. A tick shows what has been copied.
-  Nothing is downloaded and nothing opens. *Copy leadership report* does the
-  same for the whole picture (by supervisor, by milestone, past due, coming
-  due); *Print report* lays it out for paper or PDF.
+  The message is the supervisor's first name (written the ordinary way even
+  if the roster has it in capitals), one short paragraph, and a formatted
+  table (who, which check-in, when it was due, how late, in red); pasted
+  somewhere plain it is plain text. It ends with the table: no sign-off, so
+  your own email signature is the only one. It points to the attached
+  spreadsheet for the forms and job descriptions, so attach their file. A
+  tick shows what has been copied.
+- **The leadership report.** *Save report (PDF)* downloads the whole picture
+  (by supervisor, by milestone, past due, coming due, who has left) as
+  `New hire check-in report - <date>.pdf`, written on this computer. *Print
+  report* lays the same thing out for paper.
 - **The workbook.** A Summary tab, a **Roster** tab (name, hire date,
   adjusted hire date, supervisor, left, then a date under each
   check-in received), a Setup tab, a tab per supervisor and, once a Word form has

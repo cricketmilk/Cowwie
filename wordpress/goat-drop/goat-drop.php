@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Goat Drop
  * Description: A hidden page for pasting a list on one computer and collecting it on a paired phone. The list is encrypted in the browser; this site only ever holds unreadable text, for at most fifteen minutes.
- * Version: 1.17.2
+ * Version: 1.17.3
  * Update URI: https://github.com/cricketmilk/Cowwie
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later

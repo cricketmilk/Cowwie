@@ -90,12 +90,14 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   #report .tile .v{font-size:24px;font-weight:700;color:#111827}#report .tile .l{font-size:11px;color:#6b7280}
   #report .tile.bad .v{color:#b42318}
   #report .summary{font-size:14px;color:#111827;margin:14px 0;padding:10px 14px;background:#f6f7f9;border-left:3px solid #1f3a5f}
-  #report table{width:100%;border:1px solid #e5e7eb;font-size:12px}
+  #report table{width:100%;min-width:0;table-layout:auto;border:1px solid #e5e7eb;font-size:12px}
+  #report thead th{width:auto!important}#report tbody th{overflow:visible;text-overflow:clip}
+  #report th,#report td{overflow-wrap:anywhere}#report thead{display:table-header-group}
   #report th,#report td{text-align:left;padding:6px 10px;border-bottom:1px solid #e5e7eb;color:#374151;white-space:normal}
   #report thead th{background:#f6f7f9;color:#6b7280;font-size:10px;font-weight:600}
   #report tbody th{color:#111827}
   #report .r{text-align:right}#report .badtext{color:#b42318;font-weight:600}
-  #report tr{break-inside:avoid}
+  #report tr{break-inside:avoid}#report h2{break-after:avoid}
   #report .method,#report .empty,#report .foot{color:#6b7280;font-size:11px;margin-top:16px}
 }
 #ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
@@ -131,7 +133,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
 <div id="roster"></div>
 <div id="bar">
   <button id="save" class="btn" type="button" disabled>Save workbook</button>
-  <button id="lead" class="btn" type="button" disabled>Copy leadership report</button>
+  <button id="lead" class="btn" type="button" disabled>Save report (PDF)</button>
   <button id="print" class="btn" type="button" disabled>Print report</button>
   <button id="words" class="btn" type="button">Save the Word forms</button>
 </div>
@@ -240,7 +242,6 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function href(x) { if (/^https?:/i.test(x)) return x; var p = x.replace(/\\/g, '/'); return encodeURI(/^\/\//.test(p) ? 'file:' + p : 'file:///' + p).replace(/#/g, '%23'); }
   /** Where the job descriptions live on the shared drive, stated on every 90-day evaluation instruction. */
   var JD_PATH = 'PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS > [CHOOSE DEPT] > [CHOOSE JOB]';
-  var EVAL = "For the 90-day evaluation, use the employee's job description as the evaluation form, found on the shared drive at " + JD_PATH + ".";
   /** One list and who it goes to: a supervisor, their people, their address. */
   function teams() {
     var by = {}, keys = [], shown = {};
@@ -253,9 +254,10 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function firstName(who) {
     if (!who) return '';
     var w = personName(who).split(' ').filter(function (x) { return x && !/^(dr|mr|mrs|ms|mx)\.?$/i.test(x); });
-    return w[0] || '';
+    return nice(w[0] || '');
   }
-  function signature() { return [S.me.name, S.me.org].filter(function (x) { return x; }).join('\n') || 'Human Resources'; }
+  /** A name typed all in capitals, or all in small letters, is written the ordinary way: SAM is Sam, MARY-ANN is Mary-Ann. */
+  function nice(w) { return w && (w === w.toUpperCase() || w === w.toLowerCase()) ? w.toLowerCase().replace(/(^|[-'\u2019])([a-z\u00e0-\u00ff])/g, function (m, a, b) { return a + b.toUpperCase(); }) : w; }
 
   // ------------------------------------------------------------------ the emails
   // A message is a list of paragraphs and tables. It goes on the clipboard twice over: as a
@@ -265,7 +267,6 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function asHtml(bits) {
     return '<div style="' + FONT + '">' + bits.map(function (b) {
       if (typeof b === 'string') return '<p style="margin:0 0 11pt 0">' + hesc(b).replace(/\n/g, '<br>') + '</p>';
-      if (b.p) return '<p style="margin:0 0 11pt 0">' + hesc(b.p) + (b.link ? ' Job descriptions: <a href="' + hesc(href(b.link)) + '">' + hesc(b.link) + '</a>' : '') + '</p>';
       var td = 'border:1px solid #d1d5db;padding:4px 9px;' + FONT;
       return (b.name ? '<p style="margin:0 0 4pt 0"><b>' + hesc(b.name) + '</b></p>' : '') + '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 11pt 0"><tr>' +
         b.head.map(function (h) { return '<th style="' + td + ';background:#1f3a5f;color:#ffffff;text-align:left">' + hesc(h) + '</th>'; }).join('') + '</tr>' +
@@ -275,7 +276,6 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function asText(bits) {
     return bits.map(function (b) {
       if (typeof b === 'string') return b + '\n';
-      if (b.p) return b.p + (b.link ? ' Job descriptions: ' + b.link : '') + '\n';
       return (b.name ? b.name + '\n' : '') + b.rows.map(function (r) { return '  \u2022 ' + r[0] + ': ' + r.slice(1).join(', '); }).join('\n') + '\n';
     }).join('\n');
   }
@@ -285,26 +285,22 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     var who = function (h) { return h.name + (h.rehire ? ' (rehire)' : ''); };
     var late = function (list) { return { head: ['Team member', 'Check-in', 'Was due', 'Past due'], red: true, rows: list.map(function (i) { return [who(i.h), i.m.label, short(i.due), plural(td - i.due, 'day')]; }) }; };
     var ahead = function (list) { return { head: ['Team member', 'Check-in', 'Due', 'In'], rows: list.map(function (i) { return [who(i.h), i.m.label, short(i.due), i.due === td ? 'today' : plural(i.due - td, 'day')]; }) }; };
-    bits.push(first ? 'Hi ' + first + ',' : 'Hello,');
+    var where = ' Links to the forms and job descriptions are available in the attached spreadsheet!';
+    bits.push(first ? first + ',' : 'Hello,');
     if (od.length) {
       subject = 'Action needed: ' + plural(od.length, 'new hire check-in') + ' past due';
-      bits.push('A quick reminder that the following new hire ' + (od.length === 1 ? 'check-in is' : 'check-ins are') + ' past due. Please complete and return ' + (od.length === 1 ? 'it' : 'them') + ' to HR as soon as you can:');
-      bits.push(late(od));
-      if (soon.length) { bits.push('Also coming due in the next two weeks:'); bits.push(ahead(soon)); }
+      bits.push('A quick reminder that the following new hire ' + (od.length === 1 ? 'check-in is' : 'check-ins are') + ' past due' + (soon.length ? ', with more coming due in the next two weeks' : '') + '. Please complete and return ' + (od.length + soon.length === 1 ? 'it' : 'them') + ' to HR as soon as you can.' + where);
+      bits.push(soon.length ? mix(late(od), { name: 'Past due' }) : late(od));
+      if (soon.length) bits.push(mix(ahead(soon), { name: 'Coming due' }));
     } else if (soon.length) {
       subject = 'Upcoming: ' + plural(soon.length, 'new hire check-in') + ' due soon';
-      bits.push('A heads-up that the following new hire ' + (soon.length === 1 ? 'check-in is' : 'check-ins are') + ' coming due in the next two weeks:');
+      bits.push('A quick heads-up that the following new hire ' + (soon.length === 1 ? 'check-in is' : 'check-ins are') + ' coming due in the next two weeks. Please complete and return ' + (soon.length === 1 ? 'it' : 'them') + ' to HR by the due date.' + where);
       bits.push(ahead(soon));
-      bits.push('Please return ' + (soon.length === 1 ? 'it' : 'each one') + ' to HR once it is complete.');
     } else {
       subject = 'New hire check-ins: your team is current';
       var next = coming(hires, td, 366)[0];
-      bits.push('Thank you: every new hire check-in due for your team so far has been received. Nothing is needed from you right now.' + (next ? '\n\nThe next one is ' + next.h.name + "'s " + next.m.label + ', due ' + short(next.due) + '.' : ''));
+      bits.push('Thank you: every new hire check-in due for your team so far has been received. Nothing is needed from you right now.' + (next ? ' The next one is ' + next.h.name + "'s " + next.m.label + ', due ' + short(next.due) + '.' : ''));
     }
-    if (od.concat(soon).some(function (i) { return i.m.k === 'eval90'; })) bits.push({ p: EVAL, link: team.link });
-    var left = hires.filter(function (h) { return h.term != null; }).sort(function (a, b) { return lower(a.name) < lower(b.name) ? -1 : 1; });
-    if (left.length) bits.push('No longer with us, so nothing further is needed for: ' + left.map(function (h) { return h.name + ' (left ' + short(h.term) + ')'; }).join('; ') + '.');
-    bits.push('Thank you,\n' + signature());
     return { subject: subject, text: asText(bits), html: asHtml(bits) };
   }
   /** The one sentence a reader takes away. */
@@ -661,17 +657,115 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
       left: S.hires.filter(function (h) { return h.term != null; }).sort(function (a, b) { return lower(a.name) < lower(b.name) ? -1 : 1; })
     };
   }
-  /** The leadership report as a message to paste. */
-  function leadershipMail(td) {
-    var L = leadershipRows(td), bits = ['Hello,', 'Here is the new hire check-in and evaluation report as of ' + long(td) + '.', summaryLine(td)];
-    var counts = function (name, first, rows) { return { name: name, head: [first, 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Completion'], rows: rows.map(function (r) { var x = r[1]; return [r[0], String(x.active), String(x.done), String(x.over), String(x.soon), x.pct == null ? 'nothing due yet' : x.pct + '%']; }) }; };
-    bits.push(counts('By supervisor', 'Supervisor', L.sups.concat([['Everyone', L.total]])));
-    bits.push(counts('By milestone', 'Milestone', L.miles));
-    var who = function (h) { return h.name + (h.rehire ? ' (rehire)' : ''); };
-    if (L.od.length) bits.push({ name: 'Past due', head: ['Employee', 'Supervisor', 'Item', 'Due', 'Days past due'], red: true, rows: L.od.map(function (i) { return [who(i.h), i.h.sup || 'No supervisor', i.m.label, medium(i.due), String(td - i.due)]; }) });
-    if (L.soon.length) bits.push({ name: 'Due in the next ' + LOOKAHEAD + ' days', head: ['Employee', 'Supervisor', 'Item', 'Due', 'Days out'], rows: L.soon.map(function (i) { return [who(i.h), i.h.sup || 'No supervisor', i.m.label, medium(i.due), String(i.due - td)]; }) });
-    bits.push('Thank you,\n' + signature());
-    return { subject: 'New hire check-in report: ' + medium(td), text: asText(bits), html: asHtml(bits) };
+  // ------------------------------------------------------------------ the report as a PDF
+  // Written by hand, like the workbook: two of the fonts every PDF reader has, text, lines and
+  // boxes. Nothing is loaded and nothing is asked of anyone.
+  var HELV = '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584'.split(' ');
+  var HELVB = '278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 584 584 584 611 975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 333 278 333 584 556 333 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584'.split(' ');
+  var WIN = { 8216: 145, 8217: 146, 8220: 147, 8221: 148, 8226: 149, 8211: 150, 8212: 151, 8230: 133 };
+  function win(s) { var out = [], i, c; s = String(s); for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); out.push(WIN[c] || ((c >= 32 && c < 127) || (c >= 160 && c < 256) ? c : 63)); } return out; }
+  function tw(s, size, bold) { var w = 0; win(s).forEach(function (c) { w += c < 127 ? +(bold ? HELVB : HELV)[c - 32] : 556; }); return w * size / 1000; }
+  /** Text broken into lines no wider than max; a word too long for a line is broken where it has to be. */
+  function lines(s, size, bold, max) {
+    var out = [], line = '';
+    String(s).split(/\s+/).filter(function (w) { return w; }).forEach(function (w) {
+      while (tw(w, size, bold) > max) { var n = w.length - 1; while (n > 1 && tw(w.slice(0, n), size, bold) > max - (line ? tw(line + ' ', size, bold) : 0)) n--; if (line && n <= 1) { out.push(line); line = ''; continue; } out.push((line ? line + ' ' : '') + w.slice(0, n)); line = ''; w = w.slice(n); }
+      if (line && tw(line + ' ' + w, size, bold) > max) { out.push(line); line = w; } else line = line ? line + ' ' + w : w;
+    });
+    if (line) out.push(line);
+    return out.length ? out : [''];
+  }
+  var PW = 612, PH = 792, PM = 42, CW = PW - 2 * PM;
+  function Pdf() { this.pages = []; this.add(); }
+  Pdf.prototype.add = function () { this.ops = []; this.pages.push(this.ops); this.y = PH - PM; };
+  Pdf.prototype.room = function (h) { if (this.y - h < PM + 22) { this.add(); return true; } return false; };
+  function rgb(hex) { return [0, 2, 4].map(function (i) { return (parseInt(hex.substr(i, 2), 16) / 255).toFixed(3); }).join(' '); }
+  Pdf.prototype.text = function (x, y, s, size, o) {
+    o = o || {}; if (o.right != null) x = x + o.right - tw(s, size, o.b);
+    this.ops.push('BT /F' + (o.b ? 2 : 1) + ' ' + size + ' Tf ' + rgb(o.c || '374151') + ' rg ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td <' + win(s).map(function (c) { return (c < 16 ? '0' : '') + c.toString(16); }).join('') + '> Tj ET');
+  };
+  Pdf.prototype.box = function (x, top, w, h, fill, stroke) {
+    if (fill) this.ops.push(rgb(fill) + ' rg ' + x.toFixed(2) + ' ' + (top - h).toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re f');
+    if (stroke) this.ops.push(rgb(stroke) + ' RG 0.6 w ' + x.toFixed(2) + ' ' + (top - h).toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re S');
+  };
+  Pdf.prototype.rule = function (y, color, weight) { this.ops.push(rgb(color) + ' RG ' + (weight || 0.6) + ' w ' + PM + ' ' + y.toFixed(2) + ' m ' + (PW - PM) + ' ' + y.toFixed(2) + ' l S'); };
+  Pdf.prototype.para = function (s, size, o) { var p = this; lines(s, size, o && o.b, CW - (o && o.pad || 0) * 2).forEach(function (l) { p.room(size + 4); p.text(PM + (o && o.pad || 0), p.y - size, l, size, o); p.y -= size + 3.5; }); };
+  Pdf.prototype.heading = function (s) { this.room(64); this.y -= 16; this.text(PM, this.y - 9, s.toUpperCase(), 8.5, { b: 1, c: '111827' }); this.y -= 15; };
+  /** A table: cols are { t: heading, w: share of the width, r: right-aligned }, cells are text or { t, c, b }. The heading row is drawn again on each new page. */
+  Pdf.prototype.table = function (cols, rows) {
+    var p = this, total = cols.reduce(function (a, c) { return a + c.w; }, 0), x = PM, size = 9, lead = 11.5;
+    cols.forEach(function (c) { c.x = x; c.px = c.w / total * CW; x += c.px; });
+    var head = function () {
+      p.box(PM, p.y, CW, 17, 'F3F4F6'); cols.forEach(function (c) { p.text(c.x + 6, p.y - 11.5, c.t.toUpperCase(), 7, { b: 1, c: '6B7280', right: c.r ? c.px - 12 : null }); });
+      p.y -= 17; p.rule(p.y, 'D1D5DB');
+    };
+    p.room(17 + 20); head();
+    rows.forEach(function (row) {
+      var cells = row.map(function (v, i) { var o = typeof v === 'object' ? v : { t: v }; o.b = o.b || i === 0; o.lines = lines(o.t, size, o.b, cols[i].px - 12); return o; });
+      var h = Math.max.apply(null, cells.map(function (o) { return o.lines.length; })) * lead + 7;
+      if (p.room(h)) head();
+      cells.forEach(function (o, i) { o.lines.forEach(function (l, k) { p.text(cols[i].x + 6, p.y - 12.5 - k * lead, l, size, { b: o.b, c: o.c || (i === 0 ? '111827' : '374151'), right: cols[i].r ? cols[i].px - 12 : null }); }); });
+      p.y -= h; p.rule(p.y, 'E5E7EB');
+    });
+  };
+  Pdf.prototype.bytes = function (foot) {
+    var objs = [], n = this.pages.length, out = '%PDF-1.4\n', at = [], i;
+    objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    objs[2] = '<< /Type /Pages /Count ' + n + ' /Kids [' + this.pages.map(function (x, k) { return (5 + 2 * k) + ' 0 R'; }).join(' ') + '] >>';
+    objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    for (i = 0; i < n; i++) {
+      this.ops = this.pages[i];
+      this.text(PM, PM - 12, foot, 7.5, { c: '6B7280' }); this.text(PM, PM - 12, 'Page ' + (i + 1) + ' of ' + n, 7.5, { c: '6B7280', right: CW });
+      var body = this.pages[i].join('\n');
+      objs[5 + 2 * i] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (6 + 2 * i) + ' 0 R >>';
+      objs[6 + 2 * i] = '<< /Length ' + body.length + ' >>\nstream\n' + body + '\nendstream';
+    }
+    for (i = 1; i < objs.length; i++) { at[i] = out.length; out += i + ' 0 obj\n' + objs[i] + '\nendobj\n'; }
+    var xref = out.length;
+    out += 'xref\n0 ' + objs.length + '\n0000000000 65535 f \n'; for (i = 1; i < objs.length; i++) out += ('0000000000' + at[i]).slice(-10) + ' 00000 n \n';
+    out += 'trailer\n<< /Size ' + objs.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+    var bytes = new Uint8Array(out.length); for (i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+    return bytes;
+  };
+  /** The leadership report, as a PDF to keep or attach: the same figures as the printed one. */
+  function reportPdf(td) {
+    var L = leadershipRows(td), c = L.total, p = new Pdf(), RED = 'B42318', who = function (h) { return h.name + (h.rehire ? ' (rehire)' : ''); };
+    p.text(PM, p.y - 8, (S.me.org || 'Human Resources').toUpperCase(), 8, { b: 1, c: '1F3A5F' });
+    p.text(PM, p.y - 9, 'As of ' + long(td), 9.5, { b: 1, c: '111827', right: CW }); if (S.me.name) p.text(PM, p.y - 22, 'Prepared by ' + S.me.name, 8.5, { c: '6B7280', right: CW });
+    p.text(PM, p.y - 30, 'New Hire Check-in & Evaluation Report', 18, { b: 1, c: '111827' });
+    p.text(PM, p.y - 44, '30, 60 and 90-day check-ins, 90-day evaluations, 6-month and 1-year check-ins', 8.5, { c: '6B7280' });
+    p.y -= 54; p.rule(p.y, '1F3A5F', 2.2); p.y -= 14;
+    var tw4 = (CW - 24) / 4;
+    [[String(c.active), 'New hires tracked' + (c.term ? ' (' + c.term + ' more have left)' : '')], [c.pct == null ? '–' : c.pct + '%', 'Completion of items due to date'], [String(c.over), 'Past due', c.over > 0], [String(L.soon.length), 'Due in the next ' + LOOKAHEAD + ' days']].forEach(function (t, i) {
+      var x = PM + i * (tw4 + 8); p.box(x, p.y, tw4, 50, null, 'E5E7EB'); p.text(x + 10, p.y - 23, t[0], 18, { b: 1, c: t[2] ? RED : '111827' });
+      lines(t[1], 7.5, false, tw4 - 20).slice(0, 2).forEach(function (l, k) { p.text(x + 10, p.y - 34 - k * 9, l, 7.5, { c: '6B7280' }); });
+    });
+    p.y -= 62;
+    var sum = lines(summaryLine(td), 10, false, CW - 26), sh = sum.length * 13.5 + 12;
+    p.box(PM, p.y, CW, sh, 'F6F7F9'); p.box(PM, p.y, 2.5, sh, '1F3A5F'); sum.forEach(function (l, k) { p.text(PM + 13, p.y - 15.5 - k * 13.5, l, 10, { c: '111827' }); }); p.y -= sh;
+    var counts = function (name, first, rows) {
+      p.heading(name);
+      p.table([{ t: first, w: 34 }, { t: 'New hires', w: 12, r: 1 }, { t: 'Received', w: 12, r: 1 }, { t: 'Past due', w: 12, r: 1 }, { t: 'Due soon', w: 12, r: 1 }, { t: 'Completion', w: 18, r: 1 }],
+        rows.map(function (r) { var x = r[1]; return [r[0], String(x.active), String(x.done), { t: String(x.over), c: x.over ? RED : null, b: x.over > 0 }, String(x.soon), x.pct == null ? 'nothing due yet' : x.pct + '%']; }));
+    };
+    counts('By supervisor', 'Supervisor', L.sups); counts('By milestone', 'Milestone', L.miles);
+    var items = function (name, label, list, n, bad, none) {
+      p.heading(name);
+      if (!list.length) { p.para(none, 9, { c: '6B7280' }); return; }
+      p.table([{ t: 'Employee', w: 27 }, { t: 'Supervisor', w: 24 }, { t: 'Item', w: 20 }, { t: 'Due', w: 15 }, { t: label, w: 14, r: 1 }],
+        list.map(function (i) { return [who(i.h), i.h.sup || 'No supervisor', i.m.label, medium(i.due), { t: String(n(i)), c: bad ? RED : null, b: bad }]; }));
+    };
+    items('Past due', 'Days past due', L.od, function (i) { return td - i.due; }, true, 'Nothing is past due.');
+    items('Due in the next ' + LOOKAHEAD + ' days', 'Days out', L.soon, function (i) { return i.due - td; }, false, 'Nothing comes due in this window.');
+    if (L.left.length) {
+      p.heading('Left during tracking');
+      p.table([{ t: 'Employee', w: 27 }, { t: 'Supervisor', w: 24 }, { t: 'Start date', w: 15 }, { t: 'Left', w: 15 }, { t: 'Received before leaving', w: 19, r: 1 }],
+        L.left.map(function (h) { return [h.name, h.sup || 'No supervisor', medium(h.start), medium(h.term), Object.keys(h.done).length + ' of ' + MS.length]; }));
+    }
+    p.y -= 14;
+    p.para('Completion is the share of items received out of all items that have reached their due date (items received early count as received). Past due means not received by the due date. Nothing is counted as due or past due for an employee who has left. For a rehire, dates count from the adjusted hire date. Check-ins fall 30, 60 and 90 days, 6 months and 1 year after the start date; the 90-day evaluation falls with the 90-day check-in.', 7.5, { c: '6B7280' });
+    return p.bytes('Confidential: personnel information. For the named recipient only.');
   }
 
   // ------------------------------------------------------------------ reading a workbook
@@ -1059,10 +1153,9 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     say('The check-in forms are in your downloads as Check-in forms.zip, one Word document each.', 'ok');
   });
   el('lead').addEventListener('click', function () {
-    var m = leadershipMail(today());
-    copy(m.subject + '\n\n' + m.text, m.html).then(function (done) {
-      say(done ? 'The leadership report is copied. Paste it into a message in Outlook; the subject could be "' + m.subject + '".' : 'This browser would not let the page copy. Nothing was copied.', done ? 'ok' : 'bad');
-    });
+    var name = 'New hire check-in report - ' + iso(today()) + '.pdf';
+    download(reportPdf(today()), name, 'application/pdf');
+    say('The leadership report is in your downloads as ' + name + '.', 'ok');
   });
 
   // The report for leadership, laid out for paper: printing shows this and nothing else.
