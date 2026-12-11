@@ -151,7 +151,7 @@ wb.save(sys.argv[1])`, formsFile]);
   }
   const jd = page.locator('.team:has(h2:text-is("Lee, Sam")) input.jd');
   await jd.fill('javascript:alert(1)'); await jd.blur();
-  ok('a link that is not a web address is not kept', /has to start with http/.test(await page.textContent('#said')));
+  ok('a link that is neither a web address nor a shared-drive folder is not kept', /has to be a web address/.test(await page.textContent('#said')));
   await jd.fill('https://drive.example.org/jd/lee?x=1&y=2'); await jd.blur();
   await page.evaluate(() => { document.getElementById('assign').open = true; });
   await page.fill('#w', 'Brandt, Ana\tana.brandt@example.org\thttps://drive.example.org/jd/brandt'); await page.click('#set');
@@ -239,6 +239,42 @@ wb.save(sys.argv[2])`, saved, resaved]);
   await again.setInputFiles('#file', { name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a workbook at all, not at all, no') });
   await again.waitForFunction(() => document.getElementById('said').className === 'bad');
   ok('something that is not a workbook is refused and changes nothing', (await again.$$eval('.team', l => l.length)) > 0);
+
+  // --- links under the key, a shared-drive folder, and a supervisor's file coming back
+  const back = await ctx.newPage(); back.on('pageerror', e => errors.push(String(e))); back.on('dialog', d => d.accept());
+  await back.goto(`${SITE}/?d=${door}&checkins`); await back.fill('#asof', '2026-12-02');
+  await back.setInputFiles('#file', saved); await back.waitForSelector('.team');
+  await back.fill('.team:has(h2:text-is("Lee, Sam")) input.jd', '\\\\files01\\Public\\Human Resources\\Job Descriptions\\ICU');
+  const theirs = await save(back, 'Lee, Sam'), tab = theirs.files['xl/worksheets/sheet1.xml'], tabRels = theirs.files['xl/worksheets/_rels/sheet1.xml.rels'] || '';
+  ok('under the key, each blank form is a link to its tab and to its Word copy', />Blank forms</.test(tab) && /<hyperlink ref="[A-Z]+\d+" location="'30-day form'!A1"\/>/.test(tab) && /location="'90-day form'!A1"/.test(tab) && /location="'Word forms'!A5"/.test(tab) && /location="'Word forms'!A10"/.test(tab) && (tab.match(/ location=/g) || []).length === 2 * theirs.words.length, tab.slice(-1500));
+  ok('and a shared-drive folder for the job descriptions is a link that opens it', tabRels.includes('Target="file://files01/Public/Human%20Resources/Job%20Descriptions/ICU"') && tab.includes('Job descriptions: \\\\files01\\Public\\Human Resources\\Job Descriptions\\ICU'), tabRels);
+  let sent = null;
+  try {
+    sent = out + '/sent-back.xlsx';
+    execFileSync('python3', ['-I', '-c', `
+import sys, datetime, openpyxl
+wb = openpyxl.load_workbook(sys.argv[1]); ws = wb.worksheets[0]; n = 0
+for row in ws.iter_rows(min_row=7):
+    if row[0].value == 'Park, Kim':
+        assert row[3].value is None and row[5].value is None, (row[3].value, row[5].value)
+        row[3].value = datetime.datetime(2026, 11, 20); row[5].value = 'x'; n += 1
+assert n == 1
+wb.save(sys.argv[2])`, out + '/' + theirs.name, sent]);
+  } catch (e) { sent = null; console.log('  skip  (no python3 with openpyxl to fill in a supervisor’s file) ' + String(e.stderr || e).slice(-300)); }
+  if (sent) {
+    const before = await back.locator('tr:has-text("Park, Kim") .box.done').count();
+    await back.setInputFiles('#file', sent); await back.waitForFunction(() => /file: /.test(document.getElementById('said').textContent));
+    ok('a supervisor’s file sent back marks what they dated as received, and replaces nothing', /From Lee, Sam’s file: 2 check-ins marked received \(Park, Kim, 30 day; Park, Kim, 60 day\)/.test(await back.textContent('#said')) && (await back.locator('tr:has-text("Park, Kim") .box.done').count()) === before + 2 && (await back.locator('tr:has-text("Park, Kim") .box.done').first().textContent()).includes('Nov 20') && (await back.$$eval('#roster tbody th', l => l.length)) === 7 && (await back.$$eval('.team', l => l.length)) >= 3, await back.textContent('#said'));
+    await back.setInputFiles('#file', sent); await back.waitForFunction(() => /nothing new/.test(document.getElementById('said').textContent));
+    ok('taken in twice, it changes nothing', (await back.locator('tr:has-text("Park, Kim") .box.done').count()) === before + 2);
+    const bare = await ctx.newPage(); bare.on('pageerror', e => errors.push(String(e)));
+    await bare.goto(`${SITE}/?d=${door}&checkins`); await bare.setInputFiles('#file', sent); await bare.waitForFunction(() => document.getElementById('said').textContent.length > 0);
+    ok('with no roster open it is named for what it is and nothing is opened', /supervisor’s own file\. Open your workbook first/.test(await bare.textContent('#said')) && (await bare.$$eval('.team', l => l.length)) === 0, await bare.textContent('#said'));
+    await bare.close();
+  }
+  await back.fill('#t', 'Park, Kim\t9/1/2026\t\tLee, Sam\nOkafor, Dana\t10/19/2026\t\tLee, Sam\nNew, Person\t12/1/2026\t\tLee, Sam'); await back.click('#merge');
+  ok('a newer list adds the new hire, keeps what was received, and says when a name comes with another hire date', /3 rows read: 2 new, 1 already here/.test(await back.textContent('#said')) && /Added as a new person although the name is already here with another hire date: Park, Kim \(/.test(await back.textContent('#said')) && (await back.locator('tr:has-text("Okafor, Dana") .box.done').count()) === 1 && (await back.$$eval('#roster tbody th', l => l.length)) === 9, await back.textContent('#said'));
+  await back.close();
 
   // --- nothing leaves, nothing stays
   const blocked = await page.evaluate(async () => { try { await fetch(location.href); return 'sent'; } catch (e) { return 'blocked'; } });

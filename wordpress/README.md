@@ -253,6 +253,10 @@ file the page ever writes.
   gold is due within 14 days, green is in. Paste the current list again
   whenever you like: nobody is added twice, a changed supervisor is picked up,
   and someone back with a new adjusted date starts their check-ins over.
+  Nothing already received is touched, and people missing from the new list
+  stay. A name already here that arrives with a different hire date (and no
+  adjusted date) is added as a new person and said so, in case it is one
+  person with a corrected date.
   *has left* on a row stops anything further being owed for that person. Then
   *Save workbook*. Opened by clicking or dropping in Edge or Chrome, the file
   is written back in place (the browser asks once); if it is open in Excel at
@@ -270,8 +274,23 @@ file the page ever writes.
   [CHOOSE DEPT] > [CHOOSE JOB]`. A supervisor can also have a *job
   descriptions link* (their department's folder on the shared drive): the
   field beside their address, or a third column in the *Supervisor emails*
-  paste. Only `http://` and `https://` links are taken; when one is set it is
-  added beside the path, clickable.
+  paste. A web address (`https://...`) or a shared-drive folder
+  (`\\server\share\folder`, or `P:\folder` where everyone has the same drive
+  letter) is taken; when one is set it is added beside the path, clickable,
+  and again under the key on their tab.
+- **Links under the key.** Each supervisor's tab lists the blank forms under
+  its key: *To print* goes to the form's tab, *Word copy* to the same form as
+  a Word document on the Word forms tab (double-click it there to open it in
+  Word, fill it in and save a copy). The job descriptions link sits beside
+  them.
+- **A supervisor's file coming back.** A supervisor can type the date in a
+  Received box in their own file and send the file back. With your workbook
+  open, drop theirs on the page (several at once is fine): the dates they
+  typed are marked received on your roster, matched by name and start date,
+  and nothing else changes. Anything other than a date in a Received box
+  counts as received today. Names not on your roster are listed. Then *Save
+  workbook*. A completed form still comes back on paper or as a saved Word
+  copy; the page does not read forms.
 - **Their own file, on request.** *Save their file* beside the Copy buttons
   saves `Check-ins - <supervisor>.xlsx`: that supervisor's tab, the form tabs
   and the forms as Word documents, nobody else's people. Nothing is saved
@@ -369,6 +388,50 @@ tab, nothing is sent and nothing is kept.
 
 The file is `screen.html`; `goat-drop-test/e2e-screen.js <door> <dir>` tests
 it with made-up lists.
+
+## The food truck directory
+
+The truck icon in the bottom bar (shown once the portal is unlocked) opens a
+directory of the food trucks that visit. Like the check-in tracker, the
+record is **one Excel workbook kept on this computer** (`Food trucks.xlsx`);
+the page reads it and writes it and connects to nothing.
+
+- **A card for each truck:** logo, name, kind of food, contact person, phone,
+  email, website, the next visit booked, notes, and its rating. Search, or
+  sort A to Z, best rated, next visit, or longest since a visit. Phone and
+  email are links.
+- **Add or edit** with *+ Add a food truck* or a card's *Edit*. The logo is a
+  picture dropped or chosen; the most recent menu is a picture or a PDF (its
+  first page becomes the picture), with the date it is as of. Pictures are
+  shrunk on the spot so the workbook stays small.
+- **Ratings from the staff poll.** A card's *Ratings* takes the results of
+  one visit: the date and how many people chose each number of stars. Type
+  the five counts, or paste the responses (one to a line, as copied from the
+  poll's results or its Excel export) and the page counts them. *Copy the
+  poll wording for Outlook* gives the question and the five choices to paste
+  into an Outlook poll. Outlook cannot be read from here, so the results are
+  brought over by hand. Each visit is kept; the card shows the average over
+  all votes.
+- **Booking and the flyer.** A truck's *Next visit* takes the date, the
+  hours (from and until) and where it will park. Once a date is set the card
+  shows *Make the flyer*: a landscape picture (1920 x 1080) of a truck in
+  the logo's own colour with the logo on its side, the most recent menu on a
+  board beside it, and the day, hours and place across the top. The line at
+  the bottom can be changed. *Copy picture* and *Copy message* put the
+  picture and a short note for staff on the clipboard to paste into an
+  email; *Save picture* keeps it as a PNG. It is drawn on this computer.
+- **Save to Excel** writes the workbook: a **Directory** tab (one row a
+  truck with its logo, a filter on the header, the rating coloured), a
+  **Ratings** tab (one row a rated visit), a **Menus** tab (each menu as a
+  picture), and a hidden **Page data** tab that holds the pictures so they
+  come back when the workbook is opened here again.
+- **The council can edit the workbook in Excel:** contact details, next
+  visit, hours, place and notes on the Directory tab, a new truck on a new row, a new row
+  of results on the Ratings tab. Opened on the page again, those changes are
+  picked up. The *Ref* column ties a row to its pictures and ratings.
+
+The file is `trucks.html`; `goat-drop-test/e2e-trucks.js <door> <dir>` tests
+it with made-up trucks.
 
 ## The newsletter maker
 
