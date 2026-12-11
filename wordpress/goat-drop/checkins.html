@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--ink:#0b0c17;--gold:#d9b25f;--ghost:#f5eedd;--jade:#7fd6a8;--red:#e5484d;--amber:#e9b949;--line:rgba(217,178,95,.28)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink)}
+body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;flex-direction:column;gap:14px;padding:26px 30px 90px;max-width:1240px;margin:0 auto;min-height:100vh}
+[hidden]{display:none!important}
+body{animation:arrive .7s cubic-bezier(.2,.8,.2,1)}@keyframes arrive{from{opacity:0;transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
+button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible,label:focus-within{outline:1px dashed rgba(217,178,95,.7);outline-offset:3px}
+input[type=text],input[type=email],input[type=date]{background:rgba(245,238,221,.04);border:1px solid var(--line);border-radius:7px;color:var(--ghost);font:inherit;padding:5px 9px;min-width:0;color-scheme:dark}
+input:focus{outline:0;border-color:var(--gold)}
+input::placeholder,textarea::placeholder{color:rgba(245,238,221,.32)}
+#top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#top label{display:flex;align-items:center;gap:7px;color:rgba(245,238,221,.6)}
+#top .sp{flex:1}
+.star{display:block;width:26px;height:26px;background:var(--gold);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);opacity:.35;transition:opacity .3s,transform .3s}
+.star:hover{opacity:.8}
+#drop{display:block;border:1px dashed rgba(217,178,95,.45);border-radius:10px;padding:18px 16px;text-align:center;color:rgba(245,238,221,.6);cursor:pointer;transition:border-color .2s,background .2s}
+#drop.over,#drop:hover{border-color:var(--gold);background:rgba(217,178,95,.06)}
+#drop.has{border-style:solid;color:var(--ghost)}
+#drop input{position:absolute;width:1px;height:1px;opacity:0}
+#add{display:flex;gap:12px;align-items:stretch}
+#t{flex:1;height:92px;background:rgba(245,238,221,.04);border:1px solid var(--line);border-radius:10px;color:var(--ghost);font:inherit;padding:10px 14px;resize:vertical;white-space:pre;overflow:auto;tab-size:18;caret-color:var(--gold)}
+#t:focus{outline:0;border-color:var(--gold)}
+#add .side{display:flex;flex-direction:column;justify-content:space-between;gap:8px;width:230px}
+#add .side label{color:rgba(245,238,221,.6);display:flex;gap:7px;align-items:flex-start;line-height:1.35}
+.btn{border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--gold);font-weight:700;letter-spacing:.05em;transition:background .2s,border-color .2s,opacity .2s;white-space:nowrap}
+.btn:hover{background:rgba(217,178,95,.1);border-color:var(--gold)}
+.btn:disabled{opacity:.3;pointer-events:none}
+.btn.hot{background:var(--gold);color:#1a1200;border-color:var(--gold)}
+#said{color:rgba(245,238,221,.75);white-space:pre-wrap;min-height:1.5em}
+#said.ok{color:var(--jade)}#said.bad{color:var(--red)}
+#roster{display:flex;flex-direction:column;gap:20px}
+.team{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.team header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:rgba(217,178,95,.07);border-bottom:1px solid var(--line)}
+.team h2{margin:0;font-size:14px;color:var(--gold);letter-spacing:.04em}
+.team .n{color:rgba(245,238,221,.6)}
+.team .n b.bad{color:var(--red)}.team .n b.warn{color:var(--amber)}
+.team header .sp{flex:1}
+.btn.copy{padding:4px 9px;font-size:11.5px}
+.btn.copy.did{color:var(--jade);border-color:rgba(127,214,168,.5)}
+#who{display:flex;gap:12px;align-items:stretch}
+#w{flex:1;height:92px;background:rgba(245,238,221,.04);border:1px solid var(--line);border-radius:10px;color:var(--ghost);font:inherit;padding:10px 14px;resize:vertical;white-space:pre;overflow:auto;tab-size:18;caret-color:var(--gold)}
+#w:focus{outline:0;border-color:var(--gold)}
+#who .side{display:flex;flex-direction:column;justify-content:flex-end;width:230px}
+summary{cursor:pointer;color:rgba(245,238,221,.6);padding:2px 0 8px}summary:hover{color:var(--gold)}
+.team header input.mail{width:200px}.team header input.jd{width:170px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;table-layout:fixed;min-width:980px}
+thead th:first-child{width:25%;text-align:left}thead th:nth-child(2){width:11%}thead th:last-child{width:13%}
+tbody th{overflow:hidden;text-overflow:ellipsis}
+th,td{padding:6px 8px;border-bottom:1px solid rgba(217,178,95,.12);text-align:center;white-space:nowrap}
+thead th{color:rgba(245,238,221,.5);font-weight:400;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+tbody th{text-align:left;font-weight:700}
+tbody th small{font-weight:400;color:rgba(245,238,221,.5);margin-left:8px}
+.tag{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:4px;margin-left:8px;background:#1d4ed8;color:#fff}
+.tag.gone{background:#4b5563}
+tr.left th,tr.left td{color:rgba(245,238,221,.4)}
+.box{display:inline-block;min-width:74px;padding:4px 6px;border:1px solid rgba(245,238,221,.22);border-radius:7px;color:rgba(245,238,221,.75);transition:transform .15s,background .2s}
+.box:hover{transform:scale(1.06);border-color:var(--gold)}
+.box small{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.box.done{background:rgba(127,214,168,.16);border-color:var(--jade);color:var(--jade)}
+.box.over{background:rgba(229,72,77,.16);border-color:var(--red);color:#ff8f93}
+.box.soon{background:rgba(233,185,73,.14);border-color:var(--amber);color:var(--amber)}
+.box.closed{opacity:.35;pointer-events:none}
+.mini{color:rgba(245,238,221,.4);font-size:11px;margin-left:8px;opacity:0;transition:opacity .2s}
+tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px 20px;background:rgba(11,12,23,.94);border-top:1px solid var(--line)}
+#report{display:none}
+@media print{
+  @page{margin:.5in}
+  html,body{background:#fff}
+  body{display:block;padding:0;max-width:none;color:#374151;font:13px/1.5 "Segoe UI",Arial,sans-serif;animation:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body>*:not(#report){display:none!important}
+  #report{display:block}
+  #report .hd{border-bottom:3px solid #1f3a5f;padding-bottom:12px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+  #report .eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#1f3a5f;font-weight:700}
+  #report h1{margin:4px 0;font-size:22px;color:#111827}
+  #report .sub,#report .stamp{color:#6b7280;font-size:12px}#report .stamp b{display:block;color:#111827}
+  #report h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#111827;margin:22px 0 8px}
+  #report .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  #report .tile{border:1px solid #e5e7eb;border-radius:10px;padding:10px 14px}
+  #report .tile .v{font-size:24px;font-weight:700;color:#111827}#report .tile .l{font-size:11px;color:#6b7280}
+  #report .tile.bad .v{color:#b42318}
+  #report .summary{font-size:14px;color:#111827;margin:14px 0;padding:10px 14px;background:#f6f7f9;border-left:3px solid #1f3a5f}
+  #report table{width:100%;border:1px solid #e5e7eb;font-size:12px}
+  #report th,#report td{text-align:left;padding:6px 10px;border-bottom:1px solid #e5e7eb;color:#374151;white-space:normal}
+  #report thead th{background:#f6f7f9;color:#6b7280;font-size:10px;font-weight:600}
+  #report tbody th{color:#111827}
+  #report .r{text-align:right}#report .badtext{color:#b42318;font-weight:600}
+  #report tr{break-inside:avoid}
+  #report .method,#report .empty,#report .foot{color:#6b7280;font-size:11px;margin-top:16px}
+}
+#ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
+@media print{#ver{display:none}}
+</style></head>
+<body>
+<div id="ver">check-ins · {{VERSION}}</div>
+<div id="top">
+  <button id="back" class="star" type="button" aria-label="Back" title="Back"></button>
+  <span class="sp"></span>
+  <label>You <input id="me" type="text" placeholder="your name" autocomplete="off"></label>
+  <label>Organization <input id="org" type="text" placeholder="organization" autocomplete="off"></label>
+  <label>As of <input id="asof" type="date"></label>
+</div>
+<label id="drop"><input id="file" type="file" accept=".xlsx,.docx" multiple><span id="fname">Drop your check-in workbook here, or click to choose it (.xlsx). First time: paste the rows below. Your blank check-in forms (Word, .docx) can be dropped here too: they are then embedded in every workbook the page saves.</span></label>
+<div id="add">
+  <textarea id="t" aria-label="Hire list rows, copied from Excel" spellcheck="false" autocomplete="off" autocapitalize="off"
+    placeholder="Paste the rows here, copied out of Excel: name, hire date, adjusted hire date, supervisor.&#10;Okafor, Dana&#9;10/19/2026&#9;&#9;Lee, Sam&#10;(the adjusted date counts only when it differs from the hire date, and marks a rehire)"></textarea>
+  <div class="side">
+    <label><input id="past" type="checkbox"> <span>everything due before today is already in</span></label>
+    <button id="merge" class="btn" type="button" disabled>Add to the roster</button>
+  </div>
+</div>
+<details id="assign">
+  <summary>Supervisor emails and job description links</summary>
+  <div id="who">
+    <textarea id="w" aria-label="Supervisors, their email addresses and job description links" spellcheck="false" autocomplete="off" autocapitalize="off"
+      placeholder="One row for each supervisor, copied from Excel: supervisor (last, first), their email, and (if you like) the link to their job descriptions.&#10;Or typed:  Lee, Sam <sam.lee@example.org> https://drive.example.org/job-descriptions"></textarea>
+    <div class="side"><button id="set" class="btn" type="button" disabled>Set addresses</button></div>
+  </div>
+</details>
+<div id="said" role="status"></div>
+<div id="roster"></div>
+<div id="bar">
+  <button id="save" class="btn" type="button" disabled>Save workbook</button>
+  <button id="lead" class="btn" type="button" disabled>Copy leadership report</button>
+  <button id="print" class="btn" type="button" disabled>Print report</button>
+  <button id="words" class="btn" type="button">Save the Word forms</button>
+</div>
+<div id="report"></div>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  // Nothing on this page talks to anything: it is served with connect-src 'none'. The roster
+  // lives in one Excel workbook that stays on this computer. The page opens it, works out what
+  // is due, writes it back, and puts each email on the clipboard to paste into a message. The
+  // workbook is the only file it ever writes. Nothing is kept in the browser.
+  var el = function (id) { return document.getElementById(id); };
+  var said = el('said'), t = el('t'), drop = el('drop');
+  var S = { hires: [], teams: {}, me: { name: '', org: '' }, files: [] };
+  var handle = null, dirty = false, copied = {};
+
+  // ------------------------------------------------------------------ days
+  // A date is a count of days since 1970-01-01, so adding thirty is adding thirty.
+  var DAY = 864e5, SOON = 14, LOOKAHEAD = 30;
+  function ymd(y, m, d) { return Math.round(Date.UTC(y, m - 1, d) / DAY); }
+  function parts(e) { var x = new Date(e * DAY); return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()]; }
+  function addMonths(e, n) {
+    var p = parts(e), m = p[1] - 1 + n, y = p[0] + Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return ymd(y, m + 1, Math.min(p[2], new Date(Date.UTC(y, m + 1, 0)).getUTCDate()));
+  }
+  var M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var ML = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function short(e) { var p = parts(e); return M3[p[1] - 1] + ' ' + p[2]; }
+  function medium(e) { var p = parts(e); return M3[p[1] - 1] + ' ' + p[2] + ', ' + p[0]; }
+  function long(e) { var p = parts(e); return ML[p[1] - 1] + ' ' + p[2] + ', ' + p[0]; }
+  function iso(e) { var p = parts(e); return p[0] + '-' + ('0' + p[1]).slice(-2) + '-' + ('0' + p[2]).slice(-2); }
+  function now() { var n = new Date(); return ymd(n.getFullYear(), n.getMonth() + 1, n.getDate()); }
+  function today() { var v = /^(\d{4})-(\d\d)-(\d\d)$/.exec(el('asof').value); return v ? ymd(+v[1], +v[2], +v[3]) : now(); }
+
+  function real(y, m, d) {
+    if (!(y >= 1950 && y <= 2100) || m < 1 || m > 12 || d < 1) return null;
+    var e = ymd(y, m, d), p = parts(e); return p[1] === m && p[2] === d ? e : null;
+  }
+  function month(s) {
+    s = s.toLowerCase().replace(/\.$/, '');
+    for (var i = 0; i < 12; i++) if (s === M3[i].toLowerCase() || s === ML[i].toLowerCase() || (i === 8 && s === 'sept')) return i + 1;
+    return 0;
+  }
+  /** A date however it was written. A bare number in Excel's range is its day count; with no year, the one nearest today. */
+  function parseDate(raw, ref) {
+    var s = String(raw == null ? '' : raw).trim().replace(/^"|"$/g, '').trim(), m, y;
+    if (!s || s.length > 40) return null;
+    s = s.replace(/[ T]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?( ?[AaPp][Mm])?Z?$/, '').replace(/^[A-Za-z]{3,9},\s+(?=[A-Za-z])/, '').replace(/(\d)(st|nd|rd|th)\b/gi, '$1').replace(/\s+/g, ' ');
+    if ((m = /^(\d{5})(\.0+)?$/.exec(s))) return +m[1] >= 20000 && +m[1] <= 80000 ? +m[1] - 25569 : null;
+    var yy = function (v) { return v.length === 2 ? 2000 + +v : +v; };
+    if ((m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(s))) return real(+m[1], +m[2], +m[3]);
+    if ((m = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})$/.exec(s))) return real(yy(m[4]), +m[1], +m[3]);
+    if ((m = /^([A-Za-z]+\.?) (\d{1,2}),? (\d{4})$/.exec(s)) && month(m[1])) return real(+m[3], month(m[1]), +m[2]);
+    if ((m = /^(\d{1,2})[ -]([A-Za-z]+)[ -](\d{4}|\d{2})$/.exec(s)) && month(m[2])) return real(yy(m[3]), month(m[2]), +m[1]);
+    var md = null;
+    if ((m = /^(\d{1,2})\/(\d{1,2})$/.exec(s))) md = [+m[1], +m[2]];
+    else if ((m = /^([A-Za-z]+) (\d{1,2})$/.exec(s)) && month(m[1])) md = [month(m[1]), +m[2]];
+    else if ((m = /^(\d{1,2})[ -]([A-Za-z]+)$/.exec(s)) && month(m[2])) md = [month(m[2]), +m[1]];
+    if (!md) return null;
+    var best = null; y = parts(ref)[0];
+    [-1, 0, 1].forEach(function (k) { var e = real(y + k, md[0], md[1]); if (e != null && (best == null || Math.abs(e - ref) < Math.abs(best - ref))) best = e; });
+    return best;
+  }
+
+  // ------------------------------------------------------------------ what is owed
+  var MS = [
+    { k: '30d', label: '30-day check-in', head: '30 day', due: function (s) { return s + 30; } },
+    { k: '60d', label: '60-day check-in', head: '60 day', due: function (s) { return s + 60; } },
+    { k: '90d', label: '90-day check-in', head: '90 day', due: function (s) { return s + 90; } },
+    { k: 'eval90', label: '90-day evaluation', head: '90-day eval', due: function (s) { return s + 90; } },
+    { k: '6m', label: '6-month check-in', head: '6 month', due: function (s) { return addMonths(s, 6); } },
+    { k: '1y', label: '1-year check-in', head: '1 year', due: function (s) { return addMonths(s, 12); } }
+  ];
+  function status(h, m, td) {
+    if (h.done[m.k] != null) return 'done';
+    if (h.term != null) return 'closed';
+    var due = m.due(h.start);
+    return due < td ? 'over' : due <= td + SOON ? 'soon' : 'up';
+  }
+  function tally(hires, td, only) {
+    var c = { hires: hires.length, done: 0, over: 0, soon: 0, up: 0, closed: 0, term: 0 };
+    hires.forEach(function (h) { if (h.term != null) c.term++; MS.forEach(function (m) { if (!only || m === only) c[status(h, m, td)]++; }); });
+    c.active = c.hires - c.term; c.pct = c.done + c.over > 0 ? Math.round(c.done * 100 / (c.done + c.over)) : null;
+    return c;
+  }
+  function lower(s) { return s.toLowerCase(); }
+  /** A department's name as it is matched: case, spacing and the spacing round an ampersand do not matter. */
+  function dkey(s) { return lower(s).replace(/\s*&\s*/g, ' & ').replace(/\s+/g, ' ').trim(); }
+  function byDueThenName(a, b) { return a.due - b.due || (lower(a.h.name) < lower(b.h.name) ? -1 : lower(a.h.name) > lower(b.h.name) ? 1 : 0); }
+  function overdue(hires, td) {
+    var out = []; hires.forEach(function (h) { MS.forEach(function (m) { if (status(h, m, td) === 'over') out.push({ h: h, m: m, due: m.due(h.start) }); }); });
+    return out.sort(byDueThenName);
+  }
+  function coming(hires, td, days) {
+    var out = []; hires.forEach(function (h) { if (h.term != null) return; MS.forEach(function (m) { var d = m.due(h.start); if (h.done[m.k] == null && d >= td && d <= td + days) out.push({ h: h, m: m, due: d }); }); });
+    return out.sort(byDueThenName);
+  }
+  function order(hires) {
+    return hires.slice().sort(function (a, b) { return (a.term != null) - (b.term != null) || a.start - b.start || (lower(a.name) < lower(b.name) ? -1 : lower(a.name) > lower(b.name) ? 1 : 0); });
+  }
+  /** A person's or supervisor's name as it is matched: case and spacing do not matter. */
+  function skey(s) { return lower(s).replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ').trim(); }
+  /** A link is a web address or a folder on a shared drive (\\server\share\folder, P:\folder) and nothing else. */
+  function okLink(x) { x = String(x || '').trim(); return /^https?:\/\/[^\s<>"']+$/i.test(x) || /^(\\\\[^\\\/\s<>"|?*]+\\[^<>"|?*\t\r\n]+|[A-Za-z]:\\[^<>"|?*\t\r\n]*)$/.test(x) ? x : ''; }
+  /** What a link is as an address to click: a drive path becomes a file: address. */
+  function href(x) { if (/^https?:/i.test(x)) return x; var p = x.replace(/\\/g, '/'); return encodeURI(/^\/\//.test(p) ? 'file:' + p : 'file:///' + p).replace(/#/g, '%23'); }
+  /** Where the job descriptions live on the shared drive, stated on every 90-day evaluation instruction. */
+  var JD_PATH = 'PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS > [CHOOSE DEPT] > [CHOOSE JOB]';
+  var EVAL = "For the 90-day evaluation, use the employee's job description as the evaluation form, found on the shared drive at " + JD_PATH + ".";
+  /** One list and who it goes to: a supervisor, their people, their address. */
+  function teams() {
+    var by = {}, keys = [], shown = {};
+    S.hires.forEach(function (h) { var k = h.sup ? skey(h.sup) : ''; if (!by[k]) { by[k] = []; keys.push(k); shown[k] = h.sup || 'No supervisor'; } by[k].push(h); });
+    keys.sort(function (a, b) { return (!a) - (!b) || (a < b ? -1 : a > b ? 1 : 0); });
+    return keys.map(function (k) { return { key: k, heading: shown[k], hires: order(by[k]), contact: k ? shown[k] : '', email: k && S.teams[k] ? S.teams[k].email || '' : '', link: k && S.teams[k] ? S.teams[k].link || '' : '' }; });
+  }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function personName(s) { var p = s.split(',').map(function (x) { return x.trim(); }); return p.length === 2 && p[0] && p[1] ? p[1] + ' ' + p[0] : s.trim(); }
+  function firstName(who) {
+    if (!who) return '';
+    var w = personName(who).split(' ').filter(function (x) { return x && !/^(dr|mr|mrs|ms|mx)\.?$/i.test(x); });
+    return w[0] || '';
+  }
+  function signature() { return [S.me.name, S.me.org].filter(function (x) { return x; }).join('\n') || 'Human Resources'; }
+
+  // ------------------------------------------------------------------ the emails
+  // A message is a list of paragraphs and tables. It goes on the clipboard twice over: as a
+  // formatted table for Outlook, and as plain text for anything else.
+  function hesc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  var FONT = 'font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#111827';
+  function asHtml(bits) {
+    return '<div style="' + FONT + '">' + bits.map(function (b) {
+      if (typeof b === 'string') return '<p style="margin:0 0 11pt 0">' + hesc(b).replace(/\n/g, '<br>') + '</p>';
+      if (b.p) return '<p style="margin:0 0 11pt 0">' + hesc(b.p) + (b.link ? ' Job descriptions: <a href="' + hesc(href(b.link)) + '">' + hesc(b.link) + '</a>' : '') + '</p>';
+      var td = 'border:1px solid #d1d5db;padding:4px 9px;' + FONT;
+      return (b.name ? '<p style="margin:0 0 4pt 0"><b>' + hesc(b.name) + '</b></p>' : '') + '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 11pt 0"><tr>' +
+        b.head.map(function (h) { return '<th style="' + td + ';background:#1f3a5f;color:#ffffff;text-align:left">' + hesc(h) + '</th>'; }).join('') + '</tr>' +
+        b.rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td style="' + td + (i === 0 ? ';font-weight:bold' : '') + (b.red && i === r.length - 1 ? ';color:#b42318;font-weight:bold' : '') + '">' + hesc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+    }).join('') + '</div>';
+  }
+  function asText(bits) {
+    return bits.map(function (b) {
+      if (typeof b === 'string') return b + '\n';
+      if (b.p) return b.p + (b.link ? ' Job descriptions: ' + b.link : '') + '\n';
+      return (b.name ? b.name + '\n' : '') + b.rows.map(function (r) { return '  \u2022 ' + r[0] + ': ' + r.slice(1).join(', '); }).join('\n') + '\n';
+    }).join('\n');
+  }
+  /** The right message for where a supervisor's people stand: a nudge, a heads-up, or a thank-you. */
+  function teamEmail(team, td) {
+    var hires = team.hires, od = overdue(hires, td), soon = coming(hires, td, SOON), first = firstName(team.contact), subject, bits = [];
+    var who = function (h) { return h.name + (h.rehire ? ' (rehire)' : ''); };
+    var late = function (list) { return { head: ['Team member', 'Check-in', 'Was due', 'Past due'], red: true, rows: list.map(function (i) { return [who(i.h), i.m.label, short(i.due), plural(td - i.due, 'day')]; }) }; };
+    var ahead = function (list) { return { head: ['Team member', 'Check-in', 'Due', 'In'], rows: list.map(function (i) { return [who(i.h), i.m.label, short(i.due), i.due === td ? 'today' : plural(i.due - td, 'day')]; }) }; };
+    bits.push(first ? 'Hi ' + first + ',' : 'Hello,');
+    if (od.length) {
+      subject = 'Action needed: ' + plural(od.length, 'new hire check-in') + ' past due';
+      bits.push('A quick reminder that the following new hire ' + (od.length === 1 ? 'check-in is' : 'check-ins are') + ' past due. Please complete and return ' + (od.length === 1 ? 'it' : 'them') + ' to HR as soon as you can:');
+      bits.push(late(od));
+      if (soon.length) { bits.push('Also coming due in the next two weeks:'); bits.push(ahead(soon)); }
+    } else if (soon.length) {
+      subject = 'Upcoming: ' + plural(soon.length, 'new hire check-in') + ' due soon';
+      bits.push('A heads-up that the following new hire ' + (soon.length === 1 ? 'check-in is' : 'check-ins are') + ' coming due in the next two weeks:');
+      bits.push(ahead(soon));
+      bits.push('Please return ' + (soon.length === 1 ? 'it' : 'each one') + ' to HR once it is complete.');
+    } else {
+      subject = 'New hire check-ins: your team is current';
+      var next = coming(hires, td, 366)[0];
+      bits.push('Thank you: every new hire check-in due for your team so far has been received. Nothing is needed from you right now.' + (next ? '\n\nThe next one is ' + next.h.name + "'s " + next.m.label + ', due ' + short(next.due) + '.' : ''));
+    }
+    if (od.concat(soon).some(function (i) { return i.m.k === 'eval90'; })) bits.push({ p: EVAL, link: team.link });
+    var left = hires.filter(function (h) { return h.term != null; }).sort(function (a, b) { return lower(a.name) < lower(b.name) ? -1 : 1; });
+    if (left.length) bits.push('No longer with us, so nothing further is needed for: ' + left.map(function (h) { return h.name + ' (left ' + short(h.term) + ')'; }).join('; ') + '.');
+    bits.push('Thank you,\n' + signature());
+    return { subject: subject, text: asText(bits), html: asHtml(bits) };
+  }
+  /** The one sentence a reader takes away. */
+  function summaryLine(td) {
+    var hires = S.hires, c = tally(hires, td), ts = teams();
+    if (!hires.length) return 'No new hires are being tracked.';
+    var head = c.pct == null ? 'No check-ins have come due yet for the ' + plural(hires.length, 'new hire') + ' being tracked.'
+      : c.over === 0 ? 'All ' + plural(c.done, 'item') + ' due to date across ' + plural(hires.length, 'new hire') + ' have been received.'
+      : c.pct + '% of items due to date have been received; ' + plural(c.over, 'item') + ' ' + (c.over === 1 ? 'is' : 'are') + ' past due.';
+    var worst = null; ts.forEach(function (x) { var n = tally(x.hires, td).over; if (n > 0 && (!worst || n > worst.n)) worst = { name: x.heading, n: n }; });
+    return head + (worst && ts.length > 1 ? ' ' + worst.name + ' has the most outstanding (' + worst.n + ').' : '');
+  }
+
+  // ------------------------------------------------------------------ writing a workbook
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  var CRC = (function () { var t = [], n, c, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    var chunks = [], central = [], at = 0, total = 0;
+    var u16 = function (n) { return [n & 255, n >>> 8 & 255]; }, u32 = function (n) { return [n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24 & 255]; };
+    Object.keys(files).forEach(function (name) {
+      var n = enc.encode(name), d = typeof files[name] === 'string' ? enc.encode(files[name]) : files[name];
+      var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc(d)), u32(d.length), u32(d.length), u16(n.length), u16(0));
+      var local = new Uint8Array([0x50, 0x4B, 3, 4].concat(common));
+      central.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(at))), n);
+      chunks.push(local, n, d); at += local.length + n.length + d.length;
+    });
+    var size = central.reduce(function (a, c) { return a + c.length; }, 0), count = central.length / 2;
+    chunks = chunks.concat(central, [new Uint8Array([0x50, 0x4B, 5, 6].concat(u16(0), u16(0), u16(count), u16(count), u32(size), u32(at), u16(0)))]);
+    chunks.forEach(function (c) { total += c.length; });
+    var out = new Uint8Array(total), o = 0; chunks.forEach(function (c) { out.set(c, o); o += c.length; });
+    return out;
+  }
+  function xesc(s) { return String(s).replace(/[\x00-\x08\x0B-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function ref(r, c) { var s = ''; c++; while (c > 0) { var k = (c - 1) % 26; s = String.fromCharCode(65 + k) + s; c = (c - 1 - k) / 26; } return s + (r + 1); }
+  function mix(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
+  var XHEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+  /** Just enough of .xlsx for a formatted, many-tabbed tracker: an .xlsx is a zip of XML. */
+  function Book() { this.sheets = []; this.styles = []; this.keys = {}; this.sid({}); }
+  Book.prototype.sid = function (o) {
+    var n = [!!o.b, !!o.i, o.sz || 11, o.c || '111827', o.f || null, !!o.bd, o.al || 'left', !!o.w, o.fmt || null], k = JSON.stringify(n);
+    if (this.keys[k] == null) { this.keys[k] = this.styles.length; this.styles.push(n); }
+    return this.keys[k];
+  };
+  Book.prototype.sheet = function (name) {
+    var base = (name.replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '') || 'Sheet').slice(0, 31), unique = base, n = 2, book = this;
+    var taken = function (x) { return book.sheets.some(function (s) { return lower(s.name) === lower(x); }); };
+    while (taken(unique)) { var tail = ' (' + n++ + ')'; unique = base.slice(0, 31 - tail.length) + tail; }
+    var s = { name: unique, rows: {}, hts: {}, wds: {}, merges: [], links: [], jumps: [], oles: [], fr: 0, fc: 0, land: false, tall: false, rep: null };
+    var put = function (r, c, xml) { (s.rows[r] = s.rows[r] || {})[c] = xml; };
+    s.text = function (r, c, v, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st || {}) + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(v) + '</t></is></c>'); };
+    s.number = function (r, c, v, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st || { al: 'right' }) + '"><v>' + v + '</v></c>'); };
+    s.date = function (r, c, e, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(mix(st, { fmt: st.fmt || 'mmm d, yyyy' })) + '"><v>' + (e + 25569) + '</v></c>'); };
+    s.blank = function (r, c, st) { put(r, c, '<c r="' + ref(r, c) + '" s="' + book.sid(st) + '"/>'); };
+    s.link = function (r, c, v, url, st) { s.text(r, c, v, mix(st || {}, { c: '1D4ED8' })); s.links.push([ref(r, c), href(url)]); };
+    s.jump = function (r, c, v, tab, cell, st) { s.text(r, c, v, mix(st || {}, { c: '1D4ED8' })); s.jumps.push([ref(r, c), "'" + tab.replace(/'/g, "''") + "'!" + (cell || 'A1')]); };
+    s.portrait = function () { s.tall = true; };
+    // A Word document embedded in the sheet, shown as a picture over rows r to r2 of column c: double-click opens it in Word.
+    s.embed = function (r, c, r2, docx, png) { s.oles.push({ r: r, c: c, r2: r2, docx: docx, png: png }); };
+    s.merge = function (r, c, r2, c2) { s.merges.push(ref(r, c) + ':' + ref(r2, c2)); };
+    s.width = function (c, w) { s.wds[c] = w; }; s.height = function (r, h) { s.hts[r] = h; };
+    s.freeze = function (r, c) { s.fr = r; s.fc = c; }; s.landscape = function (a, b) { s.land = true; s.rep = [a, b]; };
+    this.sheets.push(s); return s;
+  };
+  Book.prototype.bytes = function () {
+    var sheets = this.sheets, styles = this.styles, files = {}, nums = function (o) { return Object.keys(o).map(Number).sort(function (a, b) { return a - b; }); };
+    files['[Content_Types].xml'] = XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' + (sheets.some(function (s) { return s.oles.length; }) ? '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/><Default Extension="png" ContentType="image/png"/><Default Extension="docx" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>' : '') + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>';
+    files['_rels/.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    var names = sheets.map(function (s, i) { return s.rep ? '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + xesc(s.name.replace(/'/g, "''")) + '\'!$' + (s.rep[0] + 1) + ':$' + (s.rep[1] + 1) + '</definedName>' : ''; }).join('');
+    files['xl/workbook.xml'] = XHEAD + '<workbook xmlns="' + MAIN + '" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+      sheets.map(function (s, i) { return '<sheet name="' + xesc(s.name) + '" sheetId="' + (i + 1) + '"' + (s.hid ? ' state="hidden"' : '') + ' r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' + (names ? '<definedNames>' + names + '</definedNames>' : '') + '</workbook>';
+    files['xl/_rels/workbook.xml.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+      '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    // styles: equal looks are written once and shared
+    var uniq = function (list) { var seen = {}, out = []; list.forEach(function (x) { var k = JSON.stringify(x); if (!seen[k]) { seen[k] = 1; out.push(x); } }); return out; };
+    var at = function (list, x) { var k = JSON.stringify(x); for (var i = 0; i < list.length; i++) if (JSON.stringify(list[i]) === k) return i; return -1; };
+    var fmts = uniq(styles.map(function (s) { return s[8]; }).filter(function (x) { return x; }));
+    var fonts = uniq(styles.map(function (s) { return [s[0], s[1], s[2], s[3]]; })), fills = uniq(styles.map(function (s) { return s[4]; }).filter(function (x) { return x; }));
+    var edge = '<color rgb="FFD1D5DB"/>', x = XHEAD + '<styleSheet xmlns="' + MAIN + '">';
+    if (fmts.length) x += '<numFmts count="' + fmts.length + '">' + fmts.map(function (f, i) { return '<numFmt numFmtId="' + (164 + i) + '" formatCode="' + xesc(f) + '"/>'; }).join('') + '</numFmts>';
+    x += '<fonts count="' + fonts.length + '">' + fonts.map(function (f) { return '<font>' + (f[0] ? '<b/>' : '') + (f[1] ? '<i/>' : '') + '<sz val="' + f[2] + '"/><color rgb="FF' + f[3] + '"/><name val="Calibri"/><family val="2"/></font>'; }).join('') + '</fonts>';
+    x += '<fills count="' + (fills.length + 2) + '"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + fills.map(function (f) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + f + '"/><bgColor indexed="64"/></patternFill></fill>'; }).join('') + '</fills>';
+    x += '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin">' + edge + '</left><right style="thin">' + edge + '</right><top style="thin">' + edge + '</top><bottom style="thin">' + edge + '</bottom><diagonal/></border></borders>';
+    x += '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + styles.length + '">';
+    styles.forEach(function (s) {
+      var fill = s[4] ? at(fills, s[4]) + 2 : 0, fmt = s[8] ? 164 + at(fmts, s[8]) : 0;
+      x += '<xf numFmtId="' + fmt + '" fontId="' + at(fonts, [s[0], s[1], s[2], s[3]]) + '" fillId="' + fill + '" borderId="' + (s[5] ? 1 : 0) + '" xfId="0" applyFont="1"' + (fill ? ' applyFill="1"' : '') + (s[5] ? ' applyBorder="1"' : '') + (fmt ? ' applyNumberFormat="1"' : '') +
+        ' applyAlignment="1"><alignment horizontal="' + s[6] + '" vertical="center"' + (s[7] ? ' wrapText="1"' : '') + '/></xf>';
+    });
+    files['xl/styles.xml'] = x + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    var embedded = 0;
+    sheets.forEach(function (s, i) {
+      var b = XHEAD + '<worksheet xmlns="' + MAIN + '" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' + (s.land || s.tall ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + '<sheetViews><sheetView workbookViewId="0" showGridLines="0">';
+      if (s.fr || s.fc) b += '<pane' + (s.fc ? ' xSplit="' + s.fc + '"' : '') + (s.fr ? ' ySplit="' + s.fr + '"' : '') + ' topLeftCell="' + ref(s.fr, s.fc) + '" activePane="' + (s.fr && s.fc ? 'bottomRight' : s.fr ? 'bottomLeft' : 'topRight') + '" state="frozen"/>';
+      b += '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/>';
+      if (nums(s.wds).length) b += '<cols>' + nums(s.wds).map(function (c) { return '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + s.wds[c] + '" customWidth="1"/>'; }).join('') + '</cols>';
+      b += '<sheetData>';
+      var all = {}; nums(s.rows).concat(nums(s.hts)).forEach(function (r) { all[r] = 1; });
+      nums(all).forEach(function (r) {
+        b += '<row r="' + (r + 1) + '"' + (s.hts[r] ? ' ht="' + s.hts[r] + '" customHeight="1"' : '') + '>';
+        if (s.rows[r]) nums(s.rows[r]).forEach(function (c) { b += s.rows[r][c]; });
+        b += '</row>';
+      });
+      b += '</sheetData>';
+      if (s.merges.length) b += '<mergeCells count="' + s.merges.length + '">' + s.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
+      var rels = s.links.map(function (l, k) { return '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + xesc(l[1]) + '" TargetMode="External"/>'; }), tail = '';
+      if (s.links.length + s.jumps.length) b += '<hyperlinks>' + s.links.map(function (l, k) { return '<hyperlink ref="' + l[0] + '" r:id="rId' + (k + 1) + '"/>'; }).join('') +
+        s.jumps.map(function (j) { return '<hyperlink ref="' + j[0] + '" location="' + xesc(j[1]) + '"/>'; }).join('') + '</hyperlinks>';
+      if (s.oles.length) {
+        // Each embedded document is a part of its own, a picture to show for it, and a shape that places the picture.
+        var vml = '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="' + (i + 1) + '"/></o:shapelayout>' +
+          '<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype>';
+        var vrels = '', vid = rels.length + 1;
+        rels.push('<Relationship Id="rId' + vid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing' + (i + 1) + '.vml"/>');
+        tail = '<legacyDrawing r:id="rId' + vid + '"/><oleObjects>';
+        s.oles.forEach(function (o, k) {
+          var n = ++embedded, shape = (i + 1) * 1024 + k + 1, rid = rels.length + 1;
+          files['xl/embeddings/Microsoft_Word_Document' + n + '.docx'] = o.docx; files['xl/media/image' + n + '.png'] = o.png;
+          rels.push('<Relationship Id="rId' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/Microsoft_Word_Document' + n + '.docx"/>');
+          vrels += '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image' + n + '.png"/>';
+          vml += '<v:shape id="_x0000_s' + shape + '" type="#_x0000_t75" style="position:absolute;margin-left:120pt;margin-top:60pt;width:230pt;height:76pt;z-index:' + (k + 1) + '" filled="t" fillcolor="window [65]" stroked="f" o:insetmode="auto"><v:fill color2="window [65]"/><v:imagedata o:relid="rId' + (k + 1) + '" o:title=""/>' +
+            '<x:ClientData ObjectType="Pict"><x:SizeWithCells/><x:Anchor>' + [o.c, 4, o.r, 2, o.c + 1, 0, o.r2 + 1, 0].join(', ') + '</x:Anchor><x:CF>Pict</x:CF><x:AutoPict/></x:ClientData></v:shape>';
+          tail += '<oleObject progId="Word.Document.12" dvAspect="DVASPECT_ICON" shapeId="' + shape + '" r:id="rId' + rid + '"/>';
+        });
+        tail += '</oleObjects>';
+        files['xl/drawings/vmlDrawing' + (i + 1) + '.vml'] = vml + '</xml>';
+        files['xl/drawings/_rels/vmlDrawing' + (i + 1) + '.vml.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + vrels + '</Relationships>';
+      }
+      if (rels.length) files['xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels'] = XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join('') + '</Relationships>';
+      b += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' + (s.land ? '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : s.tall ? '<pageSetup orientation="portrait" fitToWidth="1" fitToHeight="0"/>' : '') + tail + '</worksheet>';
+      files['xl/worksheets/sheet' + (i + 1) + '.xml'] = b;
+    });
+    return zip(files);
+  };
+
+  // The looks, the same as the phone's trackers.
+  var NAVY = '1F3A5F', MUTED = '6B7280', GREY = 'F3F4F6';
+  var title = { b: 1, sz: 16, c: NAVY }, sub = { sz: 10, c: MUTED }, strong = { b: 1 };
+  var head = { b: 1, c: 'FFFFFF', f: NAVY, bd: 1, al: 'center', w: 1 }, headLeft = mix(head, { al: 'left' });
+  var subHead = { b: 1, sz: 10, c: '374151', f: 'E8EDF3', bd: 1, al: 'center' };
+  var cell = { bd: 1 }, cellCenter = { bd: 1, al: 'center' };
+  var received = { c: '166534', f: 'DCFCE7', bd: 1, al: 'center' }, pastDue = { b: 1, c: 'B42318', f: 'FEE4E2', bd: 1, al: 'center' };
+  var dueSoon = { b: 1, c: '93500B', f: 'FEF0C7', bd: 1, al: 'center' }, closed = { c: '9CA3AF', f: GREY, bd: 1, al: 'center' };
+  var goneName = { i: 1, c: MUTED, f: GREY, bd: 1 }, rehireName = { b: 1, c: '1D4ED8', bd: 1 }, note = { sz: 10, c: MUTED, w: 1 };
+  var FIRST = 2, LAST = FIRST + MS.length * 2 - 1, PHONE_FIRST = 3, BLUE = '1D4ED8';
+  function stamp(td, extra) { return ['As of ' + long(td)].concat(extra || [], S.me.org || [], S.me.name ? 'Prepared by ' + S.me.name : []).join('   ·   '); }
+
+  function teamSheet(s, team, td) {
+    var c = tally(team.hires, td), i, r;
+    s.width(0, 34); s.width(1, 14); for (i = FIRST; i <= LAST; i++) s.width(i, 13.5);
+    s.text(0, 0, 'New Hire Check-in Tracker', title); s.merge(0, 0, 0, LAST); s.height(0, 26);
+    s.text(1, 0, stamp(td, team.contact || []), sub); s.merge(1, 0, 1, LAST);
+    s.text(2, 0, [c.active + ' new ' + (c.active === 1 ? 'hire' : 'hires'), c.over + ' past due', c.soon + ' due in the next 14 days', c.done + ' received'].concat(c.term ? c.term + ' left' : []).join('   ·   '), strong); s.merge(2, 0, 2, LAST);
+    var evalNote = '90-day evaluation: use the employee\u2019s job description as the evaluation form, found at ' + JD_PATH + '.';
+    s.height(3, 6);
+    ['Team member', 'Start date'].forEach(function (label, k) { s.text(4, k, label, k ? head : headLeft); s.blank(5, k, head); s.merge(4, k, 5, k); });
+    MS.forEach(function (m, k) { var col = FIRST + k * 2; s.text(4, col, m.label, head); s.blank(4, col + 1, head); s.merge(4, col, 4, col + 1); s.text(5, col, 'Due', subHead); s.text(5, col + 1, 'Received', subHead); });
+    s.height(4, 20); r = 6;
+    team.hires.forEach(function (h) {
+      var gone = h.term != null;
+      s.text(r, 0, h.name + (gone ? ' (left ' + short(h.term) + ')' : ''), gone ? goneName : h.rehire ? rehireName : { bd: 1, b: 1 });
+      s.date(r, 1, h.start, gone ? closed : cellCenter);
+      MS.forEach(function (m, k) {
+        var col = FIRST + k * 2, st = status(h, m, td), due = m.due(h.start);
+        if (st === 'done') { s.date(r, col, due, received); s.date(r, col + 1, h.done[m.k], received); }
+        else if (st === 'closed') { s.text(r, col, 'n/a', closed); s.text(r, col + 1, 'n/a', closed); }
+        else { s.date(r, col, due, st === 'over' ? pastDue : st === 'soon' ? dueSoon : cellCenter); s.blank(r, col + 1, cellCenter); }
+      });
+      s.height(r, 19); r++;
+    });
+    if (!team.hires.length) { s.text(r, 0, 'No new hires.', sub); r++; }
+    r++;
+    s.text(r, 0, 'Key', strong); s.text(r, 1, 'Received', received); s.text(r, 2, 'Past due', pastDue); s.text(r, 3, 'Due soon', dueSoon); s.text(r, 4, 'Left', closed); r++;
+    s.text(r, 0, 'Name in blue', rehireName); s.text(r, 1, 'A rehire: every date counts from the adjusted hire date.', sub); s.merge(r, 1, r, LAST); r++;
+    s.text(r, 0, 'Name in grey', goneName); s.text(r, 1, 'No longer here: nothing further is owed.', sub); s.merge(r, 1, r, LAST);
+    r += 2;
+    var slot = 0;
+    FORMS.forEach(function (f) {
+      if (!S.files.some(function (x) { return x.form === f[0]; })) return;
+      if (!slot) { s.text(r, 0, 'Blank forms', strong); r++; }
+      s.jump(r, 0, WORD_LABEL[f[0]] + ' check-in', 'Word forms', 'A' + (5 + 5 * slot)); slot++; r++;
+    });
+    if (slot) r++;
+    s.text(r, 0, '90-day evaluation', strong);
+    if (team.link) { s.link(r, 1, 'Job descriptions: ' + team.link, team.link); s.merge(r, 1, r, LAST); r++; }
+    s.text(r, 1, evalNote, sub); s.merge(r, 1, r, LAST);
+    r += 2;
+    s.text(r, 0, 'Confidential: personnel information.', sub); s.merge(r, 0, r, LAST);
+    s.freeze(6, 1); s.landscape(4, 5);
+  }
+  function tallyLine(s, r, name, goesTo, c, bold) {
+    var base = bold ? { bd: 1, b: 1, f: 'E8EDF3' } : cell, num = mix(base, { al: 'right' });
+    s.text(r, 0, name, mix(base, { b: 1 })); s.text(r, 1, goesTo, base); s.number(r, 2, c.active, num); s.number(r, 3, c.done, num);
+    s.number(r, 4, c.over, c.over ? mix(pastDue, { al: 'right' }) : num); s.number(r, 5, c.soon, c.soon ? mix(dueSoon, { al: 'right' }) : num); s.number(r, 6, c.term, num);
+    if (c.pct == null) s.text(r, 7, 'nothing due yet', mix(base, { c: MUTED, al: 'right' })); else s.number(r, 7, c.pct / 100, mix(num, { fmt: '0%' }));
+  }
+  var SUMMARY_HEAD = ['Supervisor (tab)', 'Email', 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Left', 'Completion'];
+  function summarySheet(s, ts, tabs, td) {
+    [30, 46, 12, 12, 12, 16, 13, 13].forEach(function (w, c) { s.width(c, w); });
+    s.text(0, 0, 'New Hire Check-in Trackers', title); s.merge(0, 0, 0, 7); s.height(0, 26);
+    s.text(1, 0, stamp(td), sub); s.merge(1, 0, 1, 7);
+    s.text(2, 0, 'One tab per supervisor follows. Each tab is that supervisor’s own list.', sub); s.merge(2, 0, 2, 7);
+    SUMMARY_HEAD.forEach(function (label, c) { s.text(4, c, label, c < 2 ? headLeft : head); }); s.height(4, 20);
+    var r = 5;
+    ts.forEach(function (team, i) { tallyLine(s, r++, tabs[i], team.email, tally(team.hires, td), false); });
+    tallyLine(s, r, 'Everyone', '', tally(S.hires, td), true); r += 2;
+    s.text(r, 0, 'Completion is what has been received out of everything that has reached its due date. Nothing is counted as due for an employee who has left.', note); s.merge(r, 0, r, 7); s.height(r, 32);
+    s.freeze(5, 1); s.landscape(4, 4);
+  }
+  // The record this page reads back. Everything else in the workbook is drawn from it.
+  var ROSTER_HEAD = ['Name', 'Hire date', 'Adjusted hire date', 'Supervisor', 'Left'].concat(MS.map(function (m) { return m.label; }));
+  function rosterSheet(s, td) {
+    var day = { bd: 1, al: 'center', fmt: 'm/d/yyyy' };
+    [28, 13, 18, 28, 13].forEach(function (w, c) { s.width(c, w); }); MS.forEach(function (m, k) { s.width(5 + k, 17); });
+    s.text(0, 0, 'Roster', title);
+    s.text(1, 0, 'This tab is the record: the check-in page reads it and rebuilds every other tab from it each time it saves. An adjusted hire date that differs from the hire date is a rehire (name in blue), and everything counts from it. Under a check-in, a date means the form was received that day; empty means not yet. You can type here too.', note);
+    s.merge(1, 0, 1, ROSTER_HEAD.length - 1); s.height(1, 44);
+    ROSTER_HEAD.forEach(function (label, c) { s.text(3, c, label, c === 0 || c === 3 ? headLeft : head); }); s.height(3, 32);
+    order(S.hires).sort(function (a, b) { return skey(a.sup) < skey(b.sup) ? -1 : skey(a.sup) > skey(b.sup) ? 1 : 0; }).forEach(function (h, i) {
+      var r = 4 + i;
+      s.text(r, 0, h.name, h.rehire ? rehireName : { bd: 1, b: 1 });
+      // A rehire is an adjusted date beside a different hire date, or beside none when the first date was never known.
+      if (!h.rehire) s.date(r, 1, h.start, day); else if (h.first != null) s.date(r, 1, h.first, day); else s.blank(r, 1, day);
+      if (h.rehire) s.date(r, 2, h.start, day); else s.blank(r, 2, day);
+      s.text(r, 3, h.sup, cell);
+      if (h.term != null) s.date(r, 4, h.term, day); else s.blank(r, 4, day);
+      MS.forEach(function (m, k) { if (h.done[m.k] != null) s.date(r, 5 + k, h.done[m.k], mix(day, { c: '166534', f: 'DCFCE7' })); else s.blank(r, 5 + k, day); });
+    });
+    s.freeze(4, 1);
+  }
+  function setupSheet(s, ts) {
+    s.width(0, 30); s.width(1, 36); s.width(2, 60);
+    s.text(0, 0, 'Setup', title);
+    s.text(1, 0, 'Your name', strong); s.text(1, 1, S.me.name, cell);
+    s.text(2, 0, 'Organization', strong); s.text(2, 1, S.me.org, cell);
+    ['Supervisor', 'Email', 'Job descriptions link'].forEach(function (label, c) { s.text(4, c, label, headLeft); });
+    var seen = {}, rows = ts.filter(function (team) { return team.key; }).map(function (team) { seen[team.key] = 1; return [team.heading, team.email, team.link]; });
+    // Supervisors given an address ahead of anyone reporting to them are kept for when someone does.
+    Object.keys(S.teams).forEach(function (k) { var x = S.teams[k]; if (!seen[k] && (x.email || x.link)) rows.push([x.name || k, x.email || '', x.link || '']); });
+    rows.forEach(function (row, i) { s.text(5 + i, 0, row[0], mix(cell, { b: 1 })); s.text(5 + i, 1, row[1], cell); if (row[2]) s.link(5 + i, 2, row[2], row[2], cell); else s.blank(5 + i, 2, cell); });
+  }
+  // The check-in forms are the user's own Word documents, dropped on the page. The page writes none of its own.
+  var FORMS = [['30-day'], ['60-day'], ['90-day'], ['6-month'], ['1-year']];
+  function formKey(x) { var k = lower(x).replace(/[^a-z0-9]/g, ''); return FORMS.map(function (f) { return f[0]; }).filter(function (f) { return f.replace('-', '') === k || k.indexOf(f.replace('-', '')) === 0; })[0] || ''; }
+  // The forms as Word documents. A blank form dropped on the page (.docx) is kept byte for byte in
+  // the workbook's Form files tab, so it travels with the record, and goes out as it is with every
+  // supervisor's file. A form nobody has dropped is not in the workbook at all.
+  var WORD_LABEL = { '30-day': '30-Day', '60-day': '60-Day', '90-day': '90-Day', '6-month': '6-Month', '1-year': '1-Year' }, CHUNK = 30000, WORD_MAX = 3000000;
+  function b64(bytes) { var out = '', i; for (i = 0; i < bytes.length; i += 8190) out += btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + 8190))); return out; }
+  function unb64(text) { var bin = atob(text), out = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  function formFilesSheet(s) {
+    s.width(0, 12); s.width(1, 40); s.width(2, 8); s.width(3, 60);
+    s.text(0, 0, 'Form files', title);
+    s.text(1, 0, 'Your check-in forms as Word documents, kept here so they travel with the workbook. The check-in page reads this tab and hands the documents out with each supervisor’s file. This tab is hidden and is not to be edited: to change a form, drop the new Word file on the page.', note);
+    s.merge(1, 0, 1, 3); s.height(1, 32);
+    ['Form', 'File name', 'Part', 'Data'].forEach(function (label, c) { s.text(3, c, label, headLeft); });
+    var r = 4;
+    S.files.forEach(function (f) {
+      var data = b64(f.bytes), k, part = 1;
+      for (k = 0; k < data.length; k += CHUNK) { s.text(r, 0, f.form, cell); s.text(r, 1, f.name, cell); s.number(r, 2, part++, cell); s.text(r, 3, data.slice(k, k + CHUNK), { sz: 8, c: MUTED }); s.height(r, 16); r++; }
+    });
+    s.freeze(4, 0); s.hid = true;
+  }
+  /** The Word documents out of a workbook's Form files tab. */
+  function filesFrom(sheets) {
+    var tab = sheets.filter(function (s) { return lower(s.name) === 'form files'; })[0], at = -1, got = {}, order = [], out = [];
+    if (!tab) return out;
+    tab.rows.some(function (r, i) { if (lower(str(r[0])) === 'form' && lower(str(r[1])) === 'file name') { at = i; return true; } return false; });
+    if (at < 0) return out;
+    tab.rows.slice(at + 1).forEach(function (r) {
+      var form = formKey(str(r[0])), data = r[3] == null ? '' : String(r[3]).replace(/\s+/g, '');
+      if (!form || !data) return;
+      if (!got[form]) { got[form] = { form: form, name: str(r[1]), data: '' }; order.push(form); }
+      got[form].data += data;
+    });
+    order.forEach(function (form) {
+      try { var bytes = unb64(got[form].data); if (bytes[0] === 0x50 && bytes[1] === 0x4B) out.push({ form: form, name: wordName(got[form].name, form), bytes: bytes }); } catch (e) {}
+    });
+    return out;
+  }
+  function wordName(name, form) { var n = String(name || '').replace(/[\\/:*?"<>|\x00-\x1F]/g, ' ').replace(/\s+/g, ' ').trim(); return /\.docx$/i.test(n) && n.length > 5 ? n.slice(0, 120) : WORD_LABEL[form] + ' Check-in.docx'; }
+  /** The forms that have been dropped, by file name, in the order of the check-ins. */
+  function wordForms() {
+    var out = {};
+    FORMS.forEach(function (f) { var own = S.files.filter(function (x) { return x.form === f[0]; })[0]; if (own) out[own.name] = own.bytes; });
+    return out;
+  }
+  /** The picture that stands for an embedded form: a page with a W, the form's name, and what to do. */
+  function wordPicture(label, name) {
+    var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 600; c.height = 200;
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 600, 200); g.strokeStyle = '#9CA3AF'; g.lineWidth = 2; g.strokeRect(1, 1, 598, 198);
+    g.fillStyle = '#1F3A5F'; g.fillRect(24, 30, 108, 140); g.fillStyle = '#FFFFFF'; g.font = 'bold 84px Calibri, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('W', 78, 104);
+    g.textAlign = 'left'; g.fillStyle = '#111827'; g.font = 'bold 34px Calibri, Arial, sans-serif'; g.fillText(label, 156, 62, 424);
+    g.fillStyle = '#374151'; g.font = '22px Calibri, Arial, sans-serif'; g.fillText(name, 156, 108, 424);
+    g.fillStyle = '#1D4ED8'; g.font = 'bold 22px Calibri, Arial, sans-serif'; g.fillText('Double-click to open in Word', 156, 150, 424);
+    return unb64(c.toDataURL('image/png').split(',')[1]);
+  }
+  /** The forms themselves, as Word documents embedded in the workbook: one file carries everything. */
+  function wordSheet(s) {
+    var docs = wordForms(), r = 4;
+    s.width(0, 30); s.width(1, 46); s.width(2, 40);
+    s.text(0, 0, 'Check-in forms (Word)', title); s.height(0, 26);
+    s.text(1, 0, 'Each form below is a Word document kept inside this workbook. Double-click one to open it in Word, then print it or use Save As to keep a copy. If Excel asks, choose Enable Editing first.', note);
+    s.merge(1, 0, 1, 2); s.height(1, 32);
+    ['Form', 'Word document'].forEach(function (label, c) { s.text(3, c, label, headLeft); });
+    FORMS.forEach(function (f) {
+      var own = S.files.filter(function (x) { return x.form === f[0]; })[0], name = own ? own.name : WORD_LABEL[f[0]] + ' Check-in.docx';
+      if (!docs[name]) return;
+      s.text(r, 0, WORD_LABEL[f[0]] + ' check-in', { b: 1 }); s.text(r + 1, 0, name, sub);
+      for (var k = 0; k < 4; k++) s.height(r + k, 20);
+      s.embed(r, 1, r + 3, docs[name], wordPicture(WORD_LABEL[f[0]] + ' check-in', name)); r += 5;
+    });
+    s.portrait();
+  }
+  /** A Word form dropped on the page: which form it is comes from its file name. */
+  async function addWord(file) {
+    var form = formKey(file.name.replace(/\.docx$/i, '')), bytes;
+    if (!form) return { bad: file.name + ': the file name has to begin with the form it is (30-day, 60-day, 90-day, 6-month or 1-year), so the page knows which one it replaces.' };
+    if (file.size > WORD_MAX) return { bad: file.name + ': too large to keep in the workbook (3 MB at most).' };
+    try { bytes = new Uint8Array(await file.arrayBuffer()); if (!(await unzip(bytes.buffer))['word/document.xml']) throw 0; } catch (e) { return { bad: file.name + ': not a Word document (.docx) this page can read.' }; }
+    S.files = S.files.filter(function (x) { return x.form !== form; }).concat({ form: form, name: wordName(file.name, form), bytes: bytes });
+    return { form: form };
+  }
+  /** Whatever was dropped or chosen: Word forms are added to what is open, a workbook is opened. */
+  async function take(files, h) {
+    var list = Array.prototype.slice.call(files || []), words = list.filter(function (f) { return /\.docx$/i.test(f.name); }), books = list.filter(function (f) { return !/\.docx$/i.test(f.name); });
+    for (var b = 0; b < books.length; b++) await load(books[b], list.length === 1 ? h : null);
+    if (!words.length) return;
+    var ok = [], bad = [];
+    for (var i = 0; i < words.length; i++) { var got = await addWord(words[i]); if (got.bad) bad.push(got.bad); else ok.push(got.form); }
+    if (ok.length) touched();
+    var have = FORMS.map(function (f) { return f[0]; }).filter(function (k) { return S.files.some(function (x) { return x.form === k; }); });
+    say((ok.length ? 'Word ' + (ok.length === 1 ? 'form' : 'forms') + ' in: ' + have.join(', ') + '. Save workbook keeps ' + (have.length === 1 ? 'it' : 'them') + ' inside your workbook, and every workbook this page saves carries ' + (have.length === 1 ? 'it' : 'them') + ' exactly as given, to open from its Word forms tab, so make sure each is the blank form and not a filled-in copy.' : '') +
+      (bad.length ? (ok.length ? '\n' : '') + 'Not used: ' + bad.join(' | ') : ''), bad.length ? (ok.length ? '' : 'bad') : 'ok');
+  }
+  /** The whole thing: Summary, the record, a tab per supervisor, then the forms. */
+  function masterBook(td) {
+    var b = new Book(), ts = teams(), summary = b.sheet('Summary'), roster = b.sheet('Roster'), setup = b.sheet('Setup');
+    var tabs = ts.map(function (team) { var s = b.sheet(team.heading); teamSheet(s, team, td); return s.name; });
+    summarySheet(summary, ts, tabs, td); rosterSheet(roster, td); setupSheet(setup, ts);
+    if (S.files.length) { wordSheet(b.sheet('Word forms')); formFilesSheet(b.sheet('Form files')); }
+    return b.bytes();
+  }
+  /** One supervisor's own file: their people, the forms, their link. Nobody else is in it. */
+  function supervisorBook(team, td) { var b = new Book(); teamSheet(b.sheet(team.heading), team, td); if (S.files.length) wordSheet(b.sheet('Word forms')); return b.bytes(); }
+  function leadershipRows(td) {
+    return {
+      total: tally(S.hires, td), od: overdue(S.hires, td), soon: coming(S.hires, td, LOOKAHEAD),
+      sups: teams().map(function (x) { return [x.heading, tally(x.hires, td)]; }),
+      miles: MS.map(function (m) { return [m.label.charAt(0).toUpperCase() + m.label.slice(1), tally(S.hires, td, m)]; }),
+      left: S.hires.filter(function (h) { return h.term != null; }).sort(function (a, b) { return lower(a.name) < lower(b.name) ? -1 : 1; })
+    };
+  }
+  /** The leadership report as a message to paste. */
+  function leadershipMail(td) {
+    var L = leadershipRows(td), bits = ['Hello,', 'Here is the new hire check-in and evaluation report as of ' + long(td) + '.', summaryLine(td)];
+    var counts = function (name, first, rows) { return { name: name, head: [first, 'New hires', 'Received', 'Past due', 'Due in 14 days', 'Completion'], rows: rows.map(function (r) { var x = r[1]; return [r[0], String(x.active), String(x.done), String(x.over), String(x.soon), x.pct == null ? 'nothing due yet' : x.pct + '%']; }) }; };
+    bits.push(counts('By supervisor', 'Supervisor', L.sups.concat([['Everyone', L.total]])));
+    bits.push(counts('By milestone', 'Milestone', L.miles));
+    var who = function (h) { return h.name + (h.rehire ? ' (rehire)' : ''); };
+    if (L.od.length) bits.push({ name: 'Past due', head: ['Employee', 'Supervisor', 'Item', 'Due', 'Days past due'], red: true, rows: L.od.map(function (i) { return [who(i.h), i.h.sup || 'No supervisor', i.m.label, medium(i.due), String(td - i.due)]; }) });
+    if (L.soon.length) bits.push({ name: 'Due in the next ' + LOOKAHEAD + ' days', head: ['Employee', 'Supervisor', 'Item', 'Due', 'Days out'], rows: L.soon.map(function (i) { return [who(i.h), i.h.sup || 'No supervisor', i.m.label, medium(i.due), String(i.due - td)]; }) });
+    bits.push('Thank you,\n' + signature());
+    return { subject: 'New hire check-in report: ' + medium(td), text: asText(bits), html: asHtml(bits) };
+  }
+
+  // ------------------------------------------------------------------ reading a workbook
+  async function inflate(bytes) {
+    var s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  async function unzip(buf) {
+    var b = new Uint8Array(buf), v = new DataView(buf), end = -1;
+    for (var i = b.length - 22; i >= Math.max(0, b.length - 66000); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw new Error('not a workbook');
+    var count = v.getUint16(end + 10, true), at = v.getUint32(end + 16, true), files = {};
+    for (var n = 0; n < count; n++) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw new Error('not a workbook');
+      var method = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), nameLen = v.getUint16(at + 28, true);
+      var extra = v.getUint16(at + 30, true), comment = v.getUint16(at + 32, true), local = v.getUint32(at + 42, true);
+      var name = dec.decode(b.subarray(at + 46, at + 46 + nameLen));
+      var start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+      var data = b.subarray(start, start + size);
+      if (method === 8) data = await inflate(data); else if (method !== 0) throw new Error('not a workbook');
+      files[name] = data;
+      at += 46 + nameLen + extra + comment;
+    }
+    return files;
+  }
+  /** Every tab as rows of cells: text as text, numbers as numbers. Reads what this page writes and what Excel saves over it. */
+  function readBook(files) {
+    var xml = function (name) { return files[name] ? new DOMParser().parseFromString(dec.decode(files[name]), 'application/xml') : null; };
+    var tags = function (node, name) { return Array.prototype.slice.call(node.getElementsByTagNameNS('*', name)); };
+    var wb = xml('xl/workbook.xml'), rels = xml('xl/_rels/workbook.xml.rels'), sst = xml('xl/sharedStrings.xml'), strings = [], target = {};
+    if (!wb || !rels) throw new Error('not a workbook');
+    var textOf = function (node) { return tags(node, 't').filter(function (x) { return x.parentNode.localName !== 'rPh'; }).map(function (x) { return x.textContent; }).join(''); };
+    if (sst) strings = tags(sst, 'si').map(textOf);
+    tags(rels, 'Relationship').forEach(function (r) { target[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    return tags(wb, 'sheet').map(function (sh) {
+      var id = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'), path = target[id] || '';
+      var doc = xml(path.charAt(0) === '/' ? path.slice(1) : 'xl/' + path), rows = [];
+      if (doc) tags(doc, 'row').forEach(function (row) {
+        var r = +row.getAttribute('r') - 1, out = rows[r] = rows[r] || [];
+        tags(row, 'c').forEach(function (c) {
+          var m = /^([A-Z]+)/.exec(c.getAttribute('r') || ''), col = 0, k, type = c.getAttribute('t'), v = tags(c, 'v')[0], val;
+          if (!m) return; for (k = 0; k < m[1].length; k++) col = col * 26 + m[1].charCodeAt(k) - 64;
+          if (type === 'inlineStr') val = textOf(c); else if (!v) return; else if (type === 's') val = strings[+v.textContent] || ''; else if (type === 'str' || type === 'b' || type === 'e') val = v.textContent; else val = +v.textContent;
+          out[col - 1] = val;
+        });
+      });
+      for (var i = 0; i < rows.length; i++) rows[i] = rows[i] || [];
+      return { name: sh.getAttribute('name'), rows: rows };
+    });
+  }
+  function str(v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
+  function day(v, ref) { return typeof v === 'number' ? (v >= 20000 && v <= 80000 ? Math.floor(v) - 25569 : null) : parseDate(v, ref); }
+  /** A department's name as older workbooks keyed it. */
+  function dkey(s) { return lower(s).replace(/\s*&\s*/g, ' & ').replace(/\s+/g, ' ').trim(); }
+  /** The roster out of a workbook: from its Roster tab, or failing that from department tabs laid out the way the phone writes them. */
+  function fromBook(sheets, td) {
+    var out = { hires: [], teams: {}, me: { name: '', org: '' }, files: filesFrom(sheets) }, find = function (n) { return sheets.filter(function (s) { return lower(s.name) === n; })[0]; };
+    var roster = find('roster'), setup = find('setup'), summary = find('summary'), depts = {};
+    // Workbooks from before supervisors: a department went to someone. That someone is now the supervisor.
+    var olden = setup && lower(str((setup.rows[4] || [])[0])) === 'department';
+    var settle = function (h, dept, mgr) {
+      var d = depts[dkey(dept || 'No department')] || {}, email = d.email || '';
+      h.sup = d.contact || mgr || dept || '';
+      if (h.sup && email && !out.teams[skey(h.sup)]) out.teams[skey(h.sup)] = { email: email, name: h.sup };
+    };
+    if (setup) setup.rows.forEach(function (r, i) {
+      var a = lower(str(r[0]));
+      if (a === 'your name') out.me.name = str(r[1]); else if (a === 'organization') out.me.org = str(r[1]);
+      else if (i > 4 && a && olden) depts[dkey(a)] = { contact: str(r[1]), email: str(r[2]) };
+      else if (i > 4 && a) out.teams[skey(a)] = { email: str(r[1]), name: str(r[0]), link: okLink(str(r[2])) };
+    });
+    if (roster) {
+      var at = -1, cols = {};
+      roster.rows.some(function (r, i) { if (lower(str(r[0])) === 'name') { at = i; return true; } return false; });
+      if (at < 0) throw new Error('no roster');
+      roster.rows[at].forEach(function (h, c) { cols[lower(str(h))] = c; });
+      var old = cols['start date'] != null;
+      roster.rows.slice(at + 1).forEach(function (r) {
+        var get = function (k) { return cols[k] == null ? null : r[cols[k]]; }, name = str(get('name')), h;
+        var yes = /^(y|yes|true|x|1)$/i.test(str(get('rehire')));
+        if (old) {
+          var start = day(get('start date'), td); if (!name || start == null) return;
+          h = { name: name, start: start, rehire: yes, first: day(get('first hire date'), td), term: day(get('terminated'), td), done: {} };
+          settle(h, str(get('department')), str(get('manager')));
+          var mail = str(get('manager email')); if (h.sup && mail && !out.teams[skey(h.sup)]) out.teams[skey(h.sup)] = { email: mail, name: h.sup };
+        } else {
+          var hired = day(get('hire date'), td), adj = day(get('adjusted hire date'), td); if (!name || (hired == null && adj == null)) return;
+          var re = adj != null && hired != null && adj !== hired;
+          h = { name: name, sup: str(get('supervisor')), start: re || hired == null ? adj : hired, rehire: re || yes || hired == null, first: re ? hired : null, term: day(get('left'), td), done: {} };
+        }
+        MS.forEach(function (m) {
+          var v = get(lower(m.label)), d = day(v, td);
+          // A tick or a "yes" is as good as a date: taken as received on the day it was due.
+          if (d != null) h.done[m.k] = d; else if (str(v)) h.done[m.k] = m.due(h.start);
+        });
+        out.hires.push(h);
+      });
+      return out;
+    }
+    // The phone's workbook: a tab per department, each headed "New Hire Check-in Tracker: <department>".
+    var PRE = 'New Hire Check-in Tracker: ';
+    sheets.forEach(function (s) {
+      var head = str((s.rows[0] || [])[0]); if (head.indexOf(PRE) !== 0) return;
+      var dept = head.slice(PRE.length), at = -1; if (dept === 'No department') dept = '';
+      s.rows.some(function (r, i) { if (str(r[0]) === 'Team member') { at = i; return true; } return false; });
+      if (at < 0) return;
+      for (var i = at + 2; i < s.rows.length; i++) {
+        var r = s.rows[i], name = str(r[0]), start = day(r[2], td); if (!name || name === 'Key') break; if (start == null) continue;
+        var tag = str(r[1]), gone = /(?:Terminated|Left) (.+)$/.exec(tag), h = { name: name, dept: dept, start: start, rehire: /Rehire/.test(tag), first: null, term: null, done: {} };
+        if (gone) { var e = parseDate(gone[1].replace(/,.*$/, ''), td); h.term = e != null && e < start ? addMonths(e, 12) : e; if (h.term == null) h.term = td; }
+        MS.forEach(function (m, k) { var d = day(r[PHONE_FIRST + k * 2 + 1], td); if (d != null) h.done[m.k] = d; });
+        out.hires.push(h);
+      }
+    });
+    if (summary) {
+      var names = {}; sheets.forEach(function (s) { var head = str((s.rows[0] || [])[0]); if (head.indexOf(PRE) === 0) names[lower(s.name)] = head.slice(PRE.length); });
+      summary.rows.forEach(function (r, i) {
+        var tab = lower(str(r[0])), to = str(r[1]).split(/\s+·\s+/);
+        if (i > 4 && names[tab] && str(r[1]) && !setup) depts[dkey(names[tab])] = to.length > 1 ? { contact: to[0], email: to[1] } : /@/.test(to[0]) ? { contact: '', email: to[0] } : { contact: to[0], email: '' };
+      });
+      var bits = str((summary.rows[1] || [])[0]).split(/\s+·\s+/).slice(1);
+      if (!setup) bits.forEach(function (x) { if (/^Prepared by /.test(x)) out.me.name = x.slice(12); else out.me.org = x; });
+    }
+    if (!out.hires.length) throw new Error('no roster');
+    out.hires.forEach(function (h) { settle(h, h.dept, ''); delete h.dept; });
+    return out;
+  }
+
+  // ------------------------------------------------------------------ reading a pasted list
+  /** A supervisor's own file is not the record: it is recognised so it is never opened as one. */
+  function isTeamFile(sheets) {
+    return sheets.some(function (s) { return str((s.rows[0] || [])[0]).indexOf('New Hire Check-in Tracker') === 0 && s.rows.some(function (r) { return r && str(r[0]) === 'Team member' && str(r[1]) === 'Start date'; }); });
+  }
+
+  function clean(s) { return s.trim().replace(/^"+|"+$/g, '').trim().replace(/\s+/g, ' '); }
+  /**
+   * Rows of: name (last, first), hire date, adjusted hire date, supervisor (last, first).
+   * The dates are found first. What stands before them is the name and what follows is the
+   * supervisor, so a row copied out of Excel and a row typed with commas read the same.
+   */
+  function parseList(text, td) {
+    var lines = text.replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).filter(function (l) { return l.trim(); });
+    var out = { hires: [], skipped: [], old: false };
+    // The payroll export this page used to take has a department column. It is not guessed at.
+    if (lines.slice(0, 3).some(function (l) { return /department|dept\b|name\s*-\s*(last|first)|termination/i.test(l) && !/\d{1,4}[\/.-]\d{1,2}[\/.-]\d{2,4}/.test(l); })) { out.old = true; return out; }
+    lines.forEach(function (line, n) {
+      // Typed rather than copied from Excel: the dates are set apart first, so the commas inside names do no harm.
+      var cells = (line.indexOf('\t') >= 0 ? line : line.replace(/\b\d{1,4}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/g, '\t$&\t')).split('\t').map(function (c) { return clean(c).replace(/^[,;|\s]+|[,;|\s]+$/g, ''); }), raw = line.trim().replace(/\t/g, '  ');
+      var at = -1; cells.some(function (c, i) { if (parseDate(c, td) != null) { at = i; return true; } return false; });
+      if (at < 0) {
+        // The header row, or a title above it, is passed over without a word.
+        if (n < 3 && /name|hire|date|supervisor|employee/i.test(line) && !out.hires.length) return;
+        out.skipped.push(raw + ' (no hire date found)'); return;
+      }
+      var name = cells.slice(0, at).filter(function (x) { return x; }).join(', '), hired = parseDate(cells[at], td), rest = cells.slice(at + 1), adj = null;
+      while (rest.length && (rest[0] === '' || (adj == null && parseDate(rest[0], td) != null))) { var x = rest.shift(); if (x) adj = parseDate(x, td); }
+      var sup = rest.filter(function (x) { return x; }).join(', '), re = adj != null && adj !== hired;
+      if (!name) { out.skipped.push(raw + ' (no name found)'); return; }
+      out.hires.push({ name: name, sup: sup, start: re ? adj : hired, rehire: re, first: re ? hired : null });
+    });
+    return out;
+  }
+  /** Adds a list to the roster: nobody twice, a new supervisor picked up, a return starts over. */
+  function mergeList(parsed, past, td) {
+    var n = { added: 0, same: 0, back: 0, moved: 0, twins: [] }, spelt = {};
+    // A supervisor is spelt the way they were first spelt, so one person is one heading.
+    Object.keys(S.teams).forEach(function (k) { if (S.teams[k].name) spelt[k] = S.teams[k].name; });
+    S.hires.forEach(function (h) { if (h.sup && !spelt[skey(h.sup)]) spelt[skey(h.sup)] = h.sup; });
+    parsed.forEach(function (p) {
+      if (p.sup) { if (spelt[skey(p.sup)]) p.sup = spelt[skey(p.sup)]; else spelt[skey(p.sup)] = p.sup; }
+      var mine = S.hires.filter(function (h) { return skey(h.name) === skey(p.name); });
+      var same = mine.filter(function (h) { return h.start === p.start || (!p.rehire && h.first === p.start); })[0];
+      var back = !same && p.rehire ? mine.filter(function (h) { return h.start < p.start; })[0] : null;
+      if (same) {
+        if (p.sup && skey(p.sup) !== skey(same.sup || '')) { same.sup = p.sup; n.moved++; }
+        if (p.rehire) { same.rehire = true; if (same.first == null) same.first = p.first; }
+        n.same++;
+      } else if (back) {
+        back.first = back.first != null ? back.first : p.first != null ? p.first : back.start;
+        back.sup = p.sup || back.sup; back.start = p.start; back.done = {}; back.rehire = true; back.term = null; n.back++;
+      } else {
+        if (mine.length) n.twins.push(p.name + ' (' + medium(mine[0].start) + ' here, ' + medium(p.start) + ' in the list)');
+        var h = { name: p.name, sup: p.sup, start: p.start, rehire: p.rehire, first: p.first, term: null, done: {} };
+        if (past) MS.forEach(function (m) { if (m.due(h.start) < td) h.done[m.k] = m.due(h.start); });
+        S.hires.push(h); n.added++;
+      }
+    });
+    return n;
+  }
+
+  // ------------------------------------------------------------------ onto the clipboard
+  function download(bytes, name, type) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: type })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  var XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  /** Puts text on the clipboard, with a formatted version beside it when there is one. Nothing is downloaded and nothing opens. */
+  function copy(text, html) {
+    var done = false, on = function (e) {
+      e.clipboardData.setData('text/plain', text); if (html) e.clipboardData.setData('text/html', html);
+      e.preventDefault(); done = true;
+    };
+    document.addEventListener('copy', on);
+    try { document.execCommand('copy'); } catch (e) {}
+    document.removeEventListener('copy', on);
+    if (done) return Promise.resolve(true);
+    if (!navigator.clipboard) return Promise.resolve(false);
+    var both = html && window.ClipboardItem ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]) : navigator.clipboard.writeText(text);
+    return both.then(function () { return true; }, function () { return false; });
+  }
+
+  // ------------------------------------------------------------------ the page
+  function say(text, tone) { said.textContent = text; said.className = tone || ''; }
+  function touched() { dirty = true; el('save').classList.add('hot'); }
+  function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function render() {
+    var td = today(), box = el('roster'), any = S.hires.length > 0;
+    box.textContent = '';
+    ['save', 'lead', 'print'].forEach(function (id) { el(id).disabled = !any; });
+    var counts = function (c) {
+      var n = node('span', 'n');
+      n.appendChild(document.createTextNode(plural(c.active, 'hire') + ' \u00b7 ')); n.appendChild(node('b', c.over ? 'bad' : '', c.over + ' past due'));
+      n.appendChild(document.createTextNode(' \u00b7 ')); n.appendChild(node('b', c.soon ? 'warn' : '', c.soon + ' due soon')); n.appendChild(document.createTextNode(' \u00b7 ' + c.done + ' in'));
+      return n;
+    };
+    teams().forEach(function (team) {
+      var sec = node('section', 'team'), hd = node('header');
+      hd.appendChild(node('h2', '', team.heading)); hd.appendChild(counts(tally(team.hires, td))); hd.appendChild(node('span', 'sp'));
+      if (team.key) {
+        var mail = node('input', 'mail');
+        mail.type = 'email'; mail.placeholder = 'their email'; mail.value = team.email; mail.setAttribute('aria-label', 'Email for ' + team.heading);
+        var jd = node('input', 'jd');
+        jd.type = 'text'; jd.placeholder = 'job descriptions link or folder'; jd.value = team.link; jd.setAttribute('aria-label', 'Job descriptions link for ' + team.heading);
+        var keep = function () { S.teams[team.key] = { email: team.email, name: team.heading, link: team.link }; touched(); };
+        mail.addEventListener('input', function () { team.email = mail.value.trim(); keep(); });
+        jd.addEventListener('input', function () { var v = jd.value.trim(); if (v && !okLink(v)) return; team.link = v; keep(); });
+        jd.addEventListener('change', function () { if (jd.value.trim() && !okLink(jd.value.trim())) say('That link was not kept: it has to be a web address (https://...) or a shared-drive folder (\\\\server\\share\\folder).', 'bad'); });
+        hd.appendChild(mail); hd.appendChild(jd);
+        [['address', 'Copy address', function () { return [team.email]; }, 'Address'],
+         ['subject', 'Copy subject', function () { return [teamEmail(team, today()).subject]; }, 'Subject'],
+         ['message', 'Copy message', function () { var m = teamEmail(team, today()); return [m.text, m.html]; }, 'Message']].forEach(function (x) {
+          var id = team.key + '|' + x[0], b = node('button', 'btn copy ' + x[0] + (copied[id] ? ' did' : ''), (copied[id] ? '\u2713 ' : '') + x[1]);
+          b.type = 'button';
+          b.addEventListener('click', function () {
+            var what = x[2]();
+            if (!what[0]) { say('There is no address for ' + team.heading + ' yet. Type it beside their name, or paste a list under Supervisor emails.', 'bad'); return; }
+            copy(what[0], what[1]).then(function (done) {
+              if (!done) { say('This browser would not let the page copy. Nothing was copied.', 'bad'); return; }
+              copied[id] = 1; b.classList.add('did'); b.textContent = '\u2713 ' + x[1];
+              say(x[3] + ' for ' + team.heading + ' copied. Paste it into your message in Outlook.', 'ok');
+            });
+          });
+          hd.appendChild(b);
+        });
+        var file = node('button', 'btn copy file', 'Save their file');
+        file.type = 'button';
+        file.addEventListener('click', function () {
+          download(supervisorBook(team, today()), 'Check-ins - ' + team.heading.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() + '.xlsx', XLSX);
+          say('The file for ' + team.heading + ' is in your downloads: their people and nobody else, with the check-in forms inside it as Word documents (the Word forms tab). Attach it to your message.', 'ok');
+        });
+        hd.appendChild(file);
+      }
+      sec.appendChild(hd);
+      var wrap = node('div', 'scroll'), table = node('table'), thead = node('thead'), tr = node('tr'), tb = node('tbody');
+      ['Team member', 'Start'].concat(MS.map(function (m) { return m.head; }), ['']).forEach(function (x) { tr.appendChild(node('th', '', x)); });
+      thead.appendChild(tr); table.appendChild(thead);
+      team.hires.forEach(function (h) {
+        var row = node('tr', h.term != null ? 'left' : ''), th = node('th', '', h.name);
+        th.scope = 'row';
+        if (h.rehire) { var tg = node('span', 'tag', 'Rehire'); if (h.first != null) tg.title = 'First hired ' + medium(h.first); th.appendChild(tg); }
+        if (h.term != null) th.appendChild(node('span', 'tag gone', 'Left ' + short(h.term)));
+        row.appendChild(th); row.appendChild(node('td', '', medium(h.start)));
+        MS.forEach(function (m) {
+          var st = status(h, m, td), cellNode = node('td'), b = node('button', 'box ' + st);
+          b.type = 'button';
+          b.appendChild(node('small', '', st === 'done' ? 'in' : st === 'over' ? 'past due' : st === 'soon' ? 'due soon' : st === 'closed' ? 'n/a' : 'due'));
+          b.appendChild(document.createTextNode(st === 'done' ? short(h.done[m.k]) : st === 'closed' ? '–' : short(m.due(h.start))));
+          b.setAttribute('aria-label', h.name + ', ' + m.label + (st === 'done' ? ', received ' + medium(h.done[m.k]) + '. Click to undo.' : ', due ' + medium(m.due(h.start)) + '. Click when it is in.'));
+          b.addEventListener('click', function () { if (h.done[m.k] != null) delete h.done[m.k]; else h.done[m.k] = today(); touched(); render(); });
+          cellNode.appendChild(b); row.appendChild(cellNode);
+        });
+        var end = node('td'), gone = node('button', 'mini', h.term != null ? 'still here' : 'has left'), del = node('button', 'mini', 'remove');
+        gone.type = del.type = 'button';
+        gone.addEventListener('click', function () { h.term = h.term != null ? null : today(); touched(); render(); });
+        del.addEventListener('click', function () { if (!confirm('Remove ' + h.name + ' from the roster?')) return; S.hires.splice(S.hires.indexOf(h), 1); touched(); render(); });
+        end.appendChild(gone); end.appendChild(del); row.appendChild(end); tb.appendChild(row);
+      });
+      table.appendChild(tb); wrap.appendChild(table); sec.appendChild(wrap);
+      box.appendChild(sec);
+    });
+  }
+
+  async function load(file, h) {
+    if (!file) return;
+    try {
+      var sheets = readBook(await unzip(await file.arrayBuffer()));
+      if (!sheets.some(function (x) { return lower(x.name) === 'roster'; }) && isTeamFile(sheets)) { say('That is a supervisor\u2019s own file, not your workbook. Nothing was opened.', 'bad'); return; }
+      if (dirty && !confirm('The roster on screen has changes that are not saved. Open this workbook instead?')) return;
+      var got = fromBook(sheets, today()), hadFiles = S.files;
+      if (!got.files.length) got.files = hadFiles;
+      S = got; handle = h || null; dirty = false; copied = {}; el('save').classList.remove('hot');
+      el('me').value = S.me.name; el('org').value = S.me.org;
+      el('fname').textContent = file.name + ' · ' + plural(S.hires.length, 'person'); drop.classList.add('has');
+      say(handle ? 'Opened. Save writes straight back to this file.' : 'Opened. Save gives you the updated workbook to put in its place.', 'ok');
+      render();
+    } catch (e) {
+      say(e.message === 'no roster' ? 'That workbook has no Roster tab this page can read.' : 'That is not an Excel workbook this page can read.', 'bad');
+    }
+  }
+  var PICK = { multiple: true, types: [{ description: 'Excel workbook or Word forms', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] } }] };
+  drop.addEventListener('click', function (e) {
+    if (!window.showOpenFilePicker) return;
+    e.preventDefault();
+    window.showOpenFilePicker(PICK).then(function (hs) { return Promise.all(hs.map(function (x) { return x.getFile(); })).then(function (fs) { return take(fs, hs.length === 1 ? hs[0] : null); }); }).catch(function () {});
+  });
+  el('file').addEventListener('change', function (e) { take(e.target.files, null).then(function () { e.target.value = ''; }); });
+  ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) {
+    var item = e.dataTransfer.items && e.dataTransfer.items[0], file = e.dataTransfer.files[0];
+    var all = e.dataTransfer.files;
+    if (!file) return;
+    if (all.length === 1 && !/\.docx$/i.test(file.name) && item && item.getAsFileSystemHandle) item.getAsFileSystemHandle().then(function (h) { load(file, h && h.kind === 'file' ? h : null); }, function () { load(file, null); });
+    else take(all, null);
+  });
+
+  t.addEventListener('input', function () { el('merge').disabled = !t.value.trim(); });
+  el('merge').addEventListener('click', function () {
+    var td = today(), got = parseList(t.value, td);
+    if (got.old) { say('Those look like the older list, with a department column. This page now takes four columns: name (last, first), hire date, adjusted hire date, supervisor (last, first). Nothing was added.', 'bad'); return; }
+    if (!got.hires.length) { say('Nobody could be read from that. Each row needs a name and a hire date.' + (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 5).join(' | ') : ''), 'bad'); return; }
+    var known = {}; teams().forEach(function (x) { known[x.key] = 1; });
+    var n = mergeList(got.hires, el('past').checked, td), fresh = teams().filter(function (x) { return x.key && !known[x.key]; }).map(function (x) { return x.heading; });
+    t.value = ''; el('merge').disabled = true; touched(); render();
+    say(plural(got.hires.length, 'row') + ' read: ' + n.added + ' new, ' + n.same + ' already here' + (n.back ? ', ' + n.back + ' back as a rehire' : '') + (n.moved ? ', ' + n.moved + ' with a new supervisor' : '') + '.' +
+      (fresh.length && Object.keys(known).length ? '\nNew ' + (fresh.length === 1 ? 'supervisor' : 'supervisors') + ', with a section and a tab of their own: ' + fresh.join('; ') + '. Add their email.' : '') +
+      (n.twins.length ? '\nAdded as a new person although the name is already here with another hire date: ' + n.twins.join('; ') + '. If that is one person with a corrected date, remove the row that is wrong.' : '') +
+      (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 8).join(' | ') + (got.skipped.length > 8 ? ' | and ' + (got.skipped.length - 8) + ' more' : '') : ''), got.skipped.length || n.twins.length ? '' : 'ok');
+  });
+  /** Rows of supervisor, address and (if given) link, however they come: cells from Excel, or "Lee, Sam <sam.lee@example.org> https://...". */
+  function parseOwners(text) {
+    var out = [], bad = [];
+    text.replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var raw = line.trim().replace(/\t/g, '  '), u = /https?:\/\/[^\s<>"']+|(?:\\\\[^\\\/\s<>"|?*]+\\|\b[A-Za-z]:\\)[^<>"|?*\t]*/i.exec(line), link = u ? okLink(u[0]) : '';
+      if (u) line = line.slice(0, u.index) + '\t' + line.slice(u.index + u[0].length);
+      var m = /[^\s<>(),;:|"]+@[^\s<>(),;:|"]+/.exec(line), email = m ? m[0] : '';
+      if (!m && !link) { if (!/supervisor|manager|name|e-?mail/i.test(line)) bad.push(raw); return; }
+      if (m) line = line.slice(0, m.index) + '\t' + line.slice(m.index + m[0].length);
+      var name = line.split(/\t/).map(function (c) { return clean(c.replace(/[<>():;|]/g, ' ')).replace(/^,+|,+$/g, '').trim(); }).filter(function (x) { return x; }).join(', ');
+      if (name) out.push({ name: name, email: email, link: link }); else bad.push(raw);
+    });
+    return { list: out, bad: bad };
+  }
+  el('w').addEventListener('input', function () { el('set').disabled = !el('w').value.trim(); });
+  el('set').addEventListener('click', function () {
+    var got = parseOwners(el('w').value), on = {}, missing = [];
+    if (!got.list.length) { say('No supervisor with an address or a link could be read from that. Give each row a name and an email address.', 'bad'); return; }
+    S.hires.forEach(function (h) { if (h.sup) on[skey(h.sup)] = 1; });
+    got.list.forEach(function (o) { var k = skey(o.name), was = S.teams[k] || {}; S.teams[k] = { email: o.email || was.email || '', name: was.name || o.name, link: o.link || was.link || '' }; if (!on[k]) missing.push(o.name); });
+    var bare = teams().filter(function (x) { return x.key && !x.email; }).map(function (x) { return x.heading; });
+    el('w').value = ''; el('set').disabled = true; touched(); render();
+    say(got.list.length + (got.list.length === 1 ? ' supervisor' : ' supervisors') + ' set' + (got.list.some(function (o) { return o.link; }) ? ', with ' + got.list.filter(function (o) { return o.link; }).length + ' job description link' + (got.list.filter(function (o) { return o.link; }).length === 1 ? '' : 's') : '') + '.' +
+      (missing.length ? '\nNot a supervisor on the roster (check the spelling; kept in case): ' + missing.join(' | ') : '') +
+      (bare.length ? '\nStill without an address: ' + bare.join(' | ') : '') +
+      (got.bad.length ? '\nNot used: ' + got.bad.slice(0, 5).join(' | ') : ''), missing.length || bare.length || got.bad.length ? '' : 'ok');
+  });
+  el('me').addEventListener('input', function () { S.me.name = el('me').value.trim(); touched(); });
+  el('org').addEventListener('input', function () { S.me.org = el('org').value.trim(); touched(); });
+  el('asof').value = iso(now());
+  el('asof').addEventListener('change', render);
+
+  el('save').addEventListener('click', async function () {
+    var bytes = masterBook(today()), done = function (text) { dirty = false; el('save').classList.remove('hot'); say(text, 'ok'); };
+    if (handle) {
+      try { var w = await handle.createWritable(); await w.write(bytes); await w.close(); done('Saved to ' + handle.name + '.'); return; }
+      catch (e) { download(bytes, handle.name, XLSX); done('Could not write to ' + handle.name + ' (it may be open in Excel). The updated workbook is in your downloads instead: put it in place of the old one.'); return; }
+    }
+    download(bytes, 'New hire check-ins.xlsx', XLSX);
+    done('The workbook is in your downloads. Keep it somewhere safe on this computer: it is the only record, and what you open here next time.');
+  });
+  el('words').addEventListener('click', function () {
+    if (!S.files.length) { say('No Word forms have been dropped yet. Drop your blank forms (.docx) on the page first.', 'bad'); return; }
+    download(zip(wordForms()), 'Check-in forms.zip', 'application/zip');
+    say('The check-in forms are in your downloads as Check-in forms.zip, one Word document each.', 'ok');
+  });
+  el('lead').addEventListener('click', function () {
+    var m = leadershipMail(today());
+    copy(m.subject + '\n\n' + m.text, m.html).then(function (done) {
+      say(done ? 'The leadership report is copied. Paste it into a message in Outlook; the subject could be "' + m.subject + '".' : 'This browser would not let the page copy. Nothing was copied.', done ? 'ok' : 'bad');
+    });
+  });
+
+  // The report for leadership, laid out for paper: printing shows this and nothing else.
+  function report(td) {
+    var L = leadershipRows(td), c = L.total;
+    var tile = function (v, l, bad) { return '<div class="tile' + (bad ? ' bad' : '') + '"><div class="v">' + v + '</div><div class="l">' + l + '</div></div>'; };
+    var counts = function (name, first, rows) {
+      return '<h2>' + name + '</h2><table><thead><tr><th>' + first + '</th><th class="r">New hires</th><th class="r">Received</th><th class="r">Past due</th><th class="r">Due soon</th><th class="r">Completion</th></tr></thead><tbody>' +
+        rows.map(function (r) { var x = r[1]; return '<tr><th scope="row">' + hesc(r[0]) + '</th><td class="r">' + x.active + '</td><td class="r">' + x.done + '</td><td class="r' + (x.over ? ' badtext' : '') + '">' + x.over + '</td><td class="r">' + x.soon + '</td><td class="r">' + (x.pct == null ? 'nothing due yet' : x.pct + '%') + '</td></tr>'; }).join('') + '</tbody></table>';
+    };
+    var items = function (name, label, list, n, bad, none) {
+      if (!list.length) return '<h2>' + name + '</h2><p class="empty">' + none + '</p>';
+      return '<h2>' + name + '</h2><table><thead><tr><th>Employee</th><th>Supervisor</th><th>Item</th><th>Due</th><th class="r">' + label + '</th></tr></thead><tbody>' +
+        list.map(function (i) { return '<tr><th scope="row">' + hesc(i.h.name + (i.h.rehire ? ' (rehire)' : '')) + '</th><td>' + hesc(i.h.sup || 'No supervisor') + '</td><td>' + i.m.label + '</td><td>' + medium(i.due) + '</td><td class="r' + (bad ? ' badtext' : '') + '">' + n(i) + '</td></tr>'; }).join('') + '</tbody></table>';
+    };
+    return '<div class="hd"><div><div class="eyebrow">' + hesc(S.me.org || 'Human Resources') + '</div><h1>New Hire Check-in &amp; Evaluation Report</h1><div class="sub">30, 60 and 90-day check-ins, 90-day evaluations, 6-month and 1-year check-ins</div></div>' +
+      '<div class="stamp"><b>As of ' + long(td) + '</b>' + (S.me.name ? 'Prepared by ' + hesc(S.me.name) : '') + '</div></div>' +
+      '<div class="tiles">' + tile(c.active, 'New hires tracked' + (c.term ? ' (' + c.term + ' more have left)' : '')) + tile(c.pct == null ? '–' : c.pct + '%', 'Completion of items due to date') + tile(c.over, 'Past due', c.over > 0) + tile(L.soon.length, 'Due in the next ' + LOOKAHEAD + ' days') + '</div>' +
+      '<p class="summary">' + hesc(summaryLine(td)) + '</p>' + counts('By supervisor', 'Supervisor', L.sups) + counts('By milestone', 'Milestone', L.miles) +
+      items('Past due', 'Days past due', L.od, function (i) { return td - i.due; }, true, 'Nothing is past due.') + items('Due in the next ' + LOOKAHEAD + ' days', 'Days out', L.soon, function (i) { return i.due - td; }, false, 'Nothing comes due in this window.') +
+      (L.left.length ? '<h2>Left during tracking</h2><table><thead><tr><th>Employee</th><th>Supervisor</th><th>Start date</th><th>Left</th><th class="r">Received before leaving</th></tr></thead><tbody>' +
+        L.left.map(function (h) { return '<tr><th scope="row">' + hesc(h.name) + '</th><td>' + hesc(h.sup || 'No supervisor') + '</td><td>' + medium(h.start) + '</td><td>' + medium(h.term) + '</td><td class="r">' + Object.keys(h.done).length + ' of ' + MS.length + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+      '<p class="method">Completion is the share of items received out of all items that have reached their due date (items received early count as received). Past due means not received by the due date. Nothing is counted as due or past due for an employee who has left. For a rehire, dates count from the adjusted hire date. Check-ins fall 30, 60 and 90 days, 6 months and 1 year after the start date; the 90-day evaluation falls with the 90-day check-in.</p>' +
+      '<p class="foot">Confidential: personnel information. For the named recipient only.</p>';
+  }
+  el('print').addEventListener('click', function () { el('report').innerHTML = report(today()); window.print(); });
+  window.addEventListener('afterprint', function () { el('report').textContent = ''; });
+
+  el('back').addEventListener('click', function () {
+    if (history.length > 1) history.back();
+    else location.search = location.search.replace(/&checkins\b=?/, '');
+  });
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  // A copy kept in the browser's memory may be an older version of this page: fetch it afresh instead.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+  window.addEventListener('pagehide', function () { t.value = ''; S = { hires: [], teams: {}, me: { name: '', org: '' }, files: [] }; handle = null; });
+  render();
+})();
+</script>
+</body></html>

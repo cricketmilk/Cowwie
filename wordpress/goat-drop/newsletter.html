@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>&#10022;</title>
+<style nonce="{{NONCE}}">
+:root{--ink:#0b0c17;--gold:#d9b25f;--ghost:#f5eedd;--jade:#7fd6a8;--red:#e5484d;--line:rgba(217,178,95,.28)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink)}
+body{color:var(--ghost);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:22px 26px 80px;max-width:1500px;margin:0 auto}
+[hidden]{display:none!important}
+button{appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:1px dashed rgba(217,178,95,.7);outline-offset:3px}
+input[type=text],textarea,select{background:rgba(245,238,221,.04);border:1px solid var(--line);border-radius:7px;color:var(--ghost);font:inherit;padding:5px 9px;min-width:0;width:100%;color-scheme:dark}
+textarea{resize:vertical;min-height:70px;line-height:1.45}
+input:focus,textarea:focus,select:focus{outline:0;border-color:var(--gold)}
+input::placeholder,textarea::placeholder{color:rgba(245,238,221,.32)}
+#ver{position:fixed;right:10px;top:6px;font:10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:rgba(245,238,221,.28);pointer-events:none;z-index:5}
+#top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+#top h1{margin:0 8px 0 0;font-size:15px;color:var(--gold);letter-spacing:.08em;font-weight:700}
+#top .sp{flex:1}
+.btn{border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--gold);font-weight:700;letter-spacing:.05em;transition:background .2s,border-color .2s,opacity .2s;white-space:nowrap}
+.btn:hover{background:rgba(217,178,95,.1);border-color:var(--gold)}
+.btn:disabled{opacity:.3;pointer-events:none}
+.btn.hot{background:var(--gold);color:#1a1200;border-color:var(--gold)}
+.btn.did{color:var(--jade);border-color:rgba(127,214,168,.5)}
+.btn.small{padding:3px 8px;font-size:11.5px}
+#drop{display:block;border:1px dashed rgba(217,178,95,.45);border-radius:10px;padding:18px 16px;text-align:center;color:rgba(245,238,221,.65);cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:10px}
+#drop.over,#drop:hover{border-color:var(--gold);background:rgba(217,178,95,.06)}
+#drop input{position:absolute;width:1px;height:1px;opacity:0}
+#said{color:rgba(245,238,221,.75);white-space:pre-wrap;min-height:1.5em;margin-bottom:10px}
+#said.ok{color:var(--jade)}#said.bad{color:var(--red)}
+#work{display:grid;grid-template-columns:minmax(420px,1fr) minmax(480px,720px);gap:22px;align-items:start}
+@media (max-width:1050px){#work{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:12px;color:rgba(245,238,221,.55);font-weight:400;letter-spacing:.1em;text-transform:uppercase}
+.row{display:flex;gap:8px;margin-bottom:7px;align-items:center}
+.row label{flex:1;display:flex;flex-direction:column;gap:2px;color:rgba(245,238,221,.5);font-size:11px}
+.row label.tick{flex:none;flex-direction:row;align-items:center;gap:6px;color:rgba(245,238,221,.7);font-size:12px}
+.row label.tick input{width:auto}
+.swatches{display:flex;gap:7px}
+.swatches button{width:22px;height:22px;border-radius:50%;border:2px solid transparent}
+.swatches button[aria-pressed=true]{border-color:var(--ghost)}
+.item{display:grid;grid-template-columns:150px 1fr;gap:12px}
+.item.bare{grid-template-columns:1fr}
+.item .pic{position:relative}
+.item .pic img{width:150px;max-height:210px;object-fit:contain;border-radius:6px;background:#fff;cursor:zoom-in;display:block}
+.item .pic small{display:block;margin-top:4px;color:rgba(245,238,221,.45);font-size:10.5px;line-height:1.3}
+.item .bar{display:flex;gap:6px;align-items:center;margin-bottom:7px}
+.item .bar .sp{flex:1}
+.item .bar b{color:var(--gold);font-size:11px;letter-spacing:.08em}
+#zoom{position:fixed;inset:0;background:rgba(5,5,10,.92);display:flex;align-items:center;justify-content:center;z-index:20;cursor:zoom-out}
+#zoom img{max-width:94vw;max-height:94vh;background:#fff;border-radius:6px}
+#side{position:sticky;top:14px}
+#side h2{margin:0 0 8px;font-size:12px;color:rgba(245,238,221,.55);font-weight:400;letter-spacing:.1em;text-transform:uppercase}
+#paper{background:#fff;color:#1f2933;border-radius:6px;padding:18px;max-height:calc(100vh - 90px);overflow:auto}
+#empty{color:rgba(245,238,221,.5);padding:8px 2px}
+@media print{
+  html,body{background:#fff}
+  body{padding:0;max-width:none}
+  #top,#drop,#said,#edit,#side h2,#ver,#zoom{display:none!important}
+  #work{display:block}
+  #side{position:static}
+  #paper{max-height:none;overflow:visible;padding:0;border-radius:0}
+  #paper>table{margin:0 auto}
+  #paper table table{break-inside:avoid;page-break-inside:avoid}
+  @page{size:letter;margin:.5in}
+}
+</style>
+</head>
+<body data-version="{{VERSION}}">
+<div id="ver">newsletter &middot; {{VERSION}}</div>
+<div id="top">
+  <h1>NEWSLETTER</h1>
+  <button class="btn" id="save" type="button" disabled title="Saves this issue as a file on this computer, to open again later">Save issue</button>
+  <span class="sp"></span>
+  <button class="btn" id="copy" type="button" disabled title="Copies the newsletter. Paste it into a new message in Outlook">Copy for Outlook</button>
+  <button class="btn" id="print" type="button" disabled title="Prints, or saves as a PDF: choose Save as PDF as the printer">Print or save as PDF</button>
+</div>
+<label id="drop"><input id="pick" type="file" multiple accept="image/*,application/pdf,.pdf,.json,application/json">Drop your flyers here, or click to choose them: pictures (PNG, JPG) or PDFs, several at once. A saved issue can be dropped here too.</label>
+<div id="said" role="status">Each flyer becomes one item. Type the headline and the facts that matter; the flyer sits beside the fields to read from. Nothing leaves this computer.</div>
+<div id="work">
+  <div id="edit">
+    <div class="card">
+      <h2>Masthead</h2>
+      <div class="row"><label>Title<input id="m-title" type="text" placeholder="The Weekly Rounds"></label><label>Issue<input id="m-sub" type="text" placeholder="December 2026"></label></div>
+      <div class="row"><label>From<input id="m-org" type="text" placeholder="Human Resources"></label></div>
+      <div class="row"><label>A line or two to open with (optional)<textarea id="m-intro" rows="2"></textarea></label></div>
+      <div class="row"><div class="swatches" id="swatches"></div><span class="sp"></span><label class="tick"><input id="m-pics" type="checkbox" checked>Flyer pictures in the email</label></div>
+    </div>
+    <div id="items"></div>
+    <div id="empty">No items yet. Drop some flyers above.</div>
+    <button class="btn" id="blank" type="button">Add an item without a flyer</button>
+  </div>
+  <div id="side">
+    <h2>Preview</h2>
+    <div id="paper"></div>
+  </div>
+</div>
+<div id="zoom" hidden><img alt=""></div>
+<script nonce="{{NONCE}}" src="{{LIB}}pdf" id="pdfjs"></script>
+<script nonce="{{NONCE}}" src="{{LIB}}pdfworker" id="pdfworker"></script>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+  var el = function (id) { return document.getElementById(id); };
+  var said = el('said');
+  var KINDS = ['Event', 'Reminder', 'Deadline', 'Training', 'Benefits', 'Recognition', 'Announcement'];
+  var ACCENTS = ['#1F3A5F', '#0F766E', '#7A1F2B', '#4C2A85', '#334155', '#2F6B3A'];
+  // The issue being made. Kept nowhere but here until it is saved as a file.
+  var N = { title: '', sub: '', org: '', intro: '', accent: ACCENTS[0], pics: true, items: [] };
+  var dirty = false, seq = 0;
+
+  function say(text, tone) { said.textContent = text; said.className = tone || ''; }
+  function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function okLink(s) { s = String(s || '').trim(); return /^https?:\/\/[^\s<>"']+$/i.test(s) ? s : ''; }
+  function touched() { dirty = true; el('save').classList.add('hot'); paint(); }
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ------------------------------------------------------------------ reading a flyer
+  // A picture is drawn onto a canvas and kept as a JPEG at two sizes: one to read from while
+  // typing, one small enough to sit in an email.
+  function shrink(source, w, h, max, quality) {
+    var k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(source, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', quality);
+  }
+  async function fromImage(file) {
+    var bmp = await createImageBitmap(file);
+    var out = { img: shrink(bmp, bmp.width, bmp.height, 1400, 0.85), thumb: shrink(bmp, bmp.width, bmp.height, 420, 0.8) };
+    if (bmp.close) bmp.close();
+    return out;
+  }
+  // A PDF's first page becomes the picture, and the words on its first pages are read off it
+  // here, by the PDF reader that came with the page, to give the fields a first draft.
+  async function fromPdf(file) {
+    if (!window.pdfjsLib) throw new Error('reader');
+    var doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), disableFontFace: true, isEvalSupported: false, useSystemFonts: false, disableRange: true, disableStream: true, disableAutoFetch: true }).promise;
+    var page = await doc.getPage(1), base = page.getViewport({ scale: 1 });
+    var vp = page.getViewport({ scale: Math.min(3, 1400 / Math.max(base.width, base.height)) });
+    var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    var lines = [];
+    for (var p = 1; p <= Math.min(doc.numPages, 3); p++) {
+      var pg = p === 1 ? page : await doc.getPage(p), tc = await pg.getTextContent(), row = null;
+      tc.items.forEach(function (it) {
+        if (!it.str || !it.str.trim()) return;
+        var y = it.transform[5], size = Math.abs(it.transform[3]) || it.height || 0;
+        if (row && Math.abs(row.y - y) < Math.max(2, size * 0.5)) { row.text += (/\s$/.test(row.text) || /^\s/.test(it.str) ? '' : ' ') + it.str; row.size = Math.max(row.size, size); }
+        else { row = { y: y, text: it.str, size: size, page: p }; lines.push(row); }
+      });
+    }
+    var out = { img: c.toDataURL('image/jpeg', 0.85), thumb: shrink(c, c.width, c.height, 420, 0.8), pages: doc.numPages };
+    lines.forEach(function (l) { l.text = l.text.replace(/\s+/g, ' ').trim(); });
+    lines = lines.filter(function (l) { return l.text; });
+    if (lines.length) Object.assign(out, draft(lines));
+    try { doc.destroy(); } catch (e) {}
+    return out;
+  }
+  // A first guess from the words on a flyer: the largest words are the headline, a line with
+  // a date or a time is when, a line naming a place is where, the rest is the body.
+  var WHEN = /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b|\b\d{1,2}(:\d{2})?\s?(a\.?m\.?|p\.?m\.?)\b/i;
+  var WHERE = /^\s*(where|location|place)\s*[:\-]\s*|\b(room|rm\.?|conference|auditorium|cafeteria|lobby|classroom|floor|building|suite|via zoom|on teams|microsoft teams|zoom)\b/i;
+  var WHO = /@|\b(contact|questions|rsvp|register|call|ext\.?|extension)\b|\(\d{3}\)\s?\d{3}|\b\d{3}[-.]\d{3}[-.]\d{4}\b/i;
+  function draft(lines) {
+    var first = lines.filter(function (l) { return l.page === 1; });
+    var top = Math.max.apply(null, first.map(function (l) { return l.size; }));
+    var heads = first.filter(function (l) { return l.size >= top * 0.92 && l.text.length > 1; }).slice(0, 2);
+    var rest = lines.filter(function (l) { return heads.indexOf(l) < 0; });
+    var take = function (re) { var hit = []; rest = rest.filter(function (l) { if (hit.length < 2 && re.test(l.text) && l.text.length < 90) { hit.push(l.text); return false; } return true; }); return hit; };
+    var when = take(WHEN), where = take(WHERE), who = take(WHO);
+    var link = ''; rest = rest.filter(function (l) { var m = /https?:\/\/[^\s<>"']+/i.exec(l.text); if (m && !link) { link = m[0].replace(/[.,;)]+$/, ''); return l.text.replace(m[0], '').trim().length > 3; } return true; });
+    return {
+      head: heads.map(function (l) { return l.text; }).join(' ').slice(0, 140),
+      when: when.join(', ').slice(0, 140),
+      where: where.join(', ').replace(/^\s*(where|location|place)\s*[:\-]\s*/i, '').slice(0, 140),
+      contact: who.join(' ').slice(0, 200),
+      link: okLink(link),
+      body: rest.map(function (l) { return l.text; }).join(' ').slice(0, 600),
+      drafted: true
+    };
+  }
+  function blank() { return { id: ++seq, kind: 'Event', head: '', when: '', where: '', body: '', contact: '', link: '', img: '', thumb: '', show: true, from: '' }; }
+  async function addFiles(files) {
+    var added = 0, drafted = 0, bad = [];
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i], name = f.name || 'file';
+      try {
+        if (/\.json$/i.test(name) || f.type === 'application/json') { await openIssue(f); return; }
+        say('Reading ' + name + '…');
+        var isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(name);
+        if (!isPdf && !/^image\//.test(f.type) && !/\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) { bad.push(name + ' is not a picture or a PDF'); continue; }
+        var got = isPdf ? await fromPdf(f) : await fromImage(f);
+        var it = Object.assign(blank(), { from: name }, got);
+        if (got.drafted) drafted++;
+        N.items.push(it); added++;
+      } catch (e) { bad.push(name + ' could not be read'); }
+    }
+    draw(); if (added) touched();
+    var msg = added ? (added === 1 ? '1 flyer added.' : added + ' flyers added.') : '';
+    if (drafted) msg += ' The words on ' + (drafted === 1 ? 'the PDF were' : drafted + ' PDFs were') + ' read off as a first draft: check and trim them.';
+    if (added > drafted) msg += ' Type the headline and facts for ' + (added - drafted === 1 ? 'the picture' : 'the pictures') + ' from the flyer beside the fields.';
+    if (bad.length) msg += (msg ? '\n' : '') + bad.join('; ') + '.';
+    say(msg || 'Nothing was added.', bad.length ? 'bad' : 'ok');
+  }
+
+  // ------------------------------------------------------------------ the issue as a file
+  function download(text, name, type) {
+    var url = URL.createObjectURL(new Blob([text], { type: type })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+  }
+  function fileName() { return ('Newsletter - ' + [N.title, N.sub].filter(Boolean).join(' - ')).replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/ - $/, '').trim().slice(0, 110); }
+  function saveIssue() {
+    download(JSON.stringify({ app: 'goat-drop-newsletter', v: 1, issue: N }), fileName() + '.json', 'application/json');
+    dirty = false; el('save').classList.remove('hot');
+    say('Saved as ' + fileName() + '.json. Drop that file here to carry on with this issue.', 'ok');
+  }
+  async function openIssue(file) {
+    var d; try { d = JSON.parse(await file.text()); } catch (e) { d = null; }
+    if (!d || d.app !== 'goat-drop-newsletter' || !d.issue || !Array.isArray(d.issue.items)) { say(file.name + ' is not a saved issue.', 'bad'); return; }
+    if (dirty && !confirm('Open ' + file.name + ' in place of the issue on screen? What is on screen has not been saved.')) return;
+    var s = d.issue, str = function (v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; };
+    var pic = function (v) { return typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v) ? v : ''; };
+    N = { title: str(s.title, 120), sub: str(s.sub, 120), org: str(s.org, 120), intro: str(s.intro, 1200), accent: ACCENTS.indexOf(s.accent) >= 0 ? s.accent : ACCENTS[0], pics: s.pics !== false, items: [] };
+    s.items.slice(0, 60).forEach(function (i) {
+      N.items.push({ id: ++seq, kind: KINDS.indexOf(i.kind) >= 0 ? i.kind : 'Event', head: str(i.head, 200), when: str(i.when, 200), where: str(i.where, 200), body: str(i.body, 4000), contact: str(i.contact, 300), link: okLink(i.link), img: pic(i.img), thumb: pic(i.thumb), show: i.show !== false, from: str(i.from, 200) });
+    });
+    fill(); draw(); paint(); dirty = false; el('save').classList.remove('hot');
+    say('Opened ' + file.name + '.', 'ok');
+  }
+
+  // ------------------------------------------------------------------ the newsletter itself
+  // One piece of HTML serves the preview, the print and what is copied: tables and inline
+  // styles only, because that is what Outlook keeps.
+  var FONT = "font-family:'Segoe UI',Calibri,Arial,sans-serif;";
+  function paras(text, style) {
+    return String(text || '').split(/\n\s*\n|\n/).map(function (p) { return p.trim(); }).filter(Boolean)
+      .map(function (p) { return '<p style="margin:0 0 8px 0;' + style + '">' + esc(p) + '</p>'; }).join('');
+  }
+  function build(pics) {
+    var a = N.accent, items = N.items.filter(function (i) { return i.head.trim() || i.body.trim(); });
+    var dated = items.filter(function (i) { return i.when.trim() && i.head.trim(); });
+    var h = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="640" style="width:640px;max-width:100%;border-collapse:collapse;' + FONT + 'color:#1f2933;">';
+    h += '<tr><td bgcolor="' + a + '" style="background:' + a + ';padding:22px 26px;">'
+      + '<div style="' + FONT + 'font-size:28px;line-height:1.15;font-weight:700;color:#ffffff;">' + esc(N.title.trim() || 'Newsletter') + '</div>'
+      + (N.sub.trim() || N.org.trim() ? '<div style="' + FONT + 'font-size:13px;color:#ffffff;padding-top:6px;letter-spacing:.04em;">' + esc([N.sub.trim(), N.org.trim()].filter(Boolean).join('  ·  ')) + '</div>' : '')
+      + '</td></tr>';
+    if (N.intro.trim()) h += '<tr><td style="padding:16px 26px 4px 26px;">' + paras(N.intro, FONT + 'font-size:14px;line-height:1.5;color:#1f2933;') + '</td></tr>';
+    if (dated.length > 1) {
+      h += '<tr><td style="padding:14px 26px 6px 26px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;border:1px solid #d9dee5;">'
+        + '<tr><td colspan="2" bgcolor="#f1f4f8" style="background:#f1f4f8;padding:7px 12px;' + FONT + 'font-size:11px;font-weight:700;letter-spacing:.1em;color:' + a + ';">DATES AT A GLANCE</td></tr>';
+      dated.forEach(function (i) {
+        h += '<tr><td width="38%" valign="top" style="padding:6px 12px;border-top:1px solid #e5e9ef;' + FONT + 'font-size:13px;font-weight:700;color:#1f2933;">' + esc(i.when.trim()) + '</td>'
+          + '<td valign="top" style="padding:6px 12px;border-top:1px solid #e5e9ef;' + FONT + 'font-size:13px;color:#1f2933;">' + esc(i.head.trim()) + (i.where.trim() ? '<span style="color:#6b7684;"> · ' + esc(i.where.trim()) + '</span>' : '') + '</td></tr>';
+      });
+      h += '</table></td></tr>';
+    }
+    items.forEach(function (i, n) {
+      var pic = pics && i.show && i.thumb;
+      var facts = '';
+      if (i.when.trim()) facts += '<tr><td valign="top" style="padding:1px 10px 1px 0;' + FONT + 'font-size:12px;font-weight:700;color:#6b7684;white-space:nowrap;">WHEN</td><td valign="top" style="padding:1px 0;' + FONT + 'font-size:14px;color:#1f2933;">' + esc(i.when.trim()) + '</td></tr>';
+      if (i.where.trim()) facts += '<tr><td valign="top" style="padding:1px 10px 1px 0;' + FONT + 'font-size:12px;font-weight:700;color:#6b7684;white-space:nowrap;">WHERE</td><td valign="top" style="padding:1px 0;' + FONT + 'font-size:14px;color:#1f2933;">' + esc(i.where.trim()) + '</td></tr>';
+      var link = okLink(i.link);
+      var text = '<div style="' + FONT + 'font-size:11px;font-weight:700;letter-spacing:.1em;color:' + a + ';">' + esc(i.kind.toUpperCase()) + '</div>'
+        + (i.head.trim() ? '<div style="' + FONT + 'font-size:19px;line-height:1.25;font-weight:700;color:#111827;padding:2px 0 6px 0;">' + esc(i.head.trim()) + '</div>' : '')
+        + (facts ? '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 8px 0;">' + facts + '</table>' : '')
+        + paras(i.body, FONT + 'font-size:14px;line-height:1.5;color:#1f2933;')
+        + (i.contact.trim() ? '<p style="margin:0 0 6px 0;' + FONT + 'font-size:13px;line-height:1.45;color:#3d4753;">' + esc(i.contact.trim()) + '</p>' : '')
+        + (link ? '<p style="margin:0;' + FONT + 'font-size:13px;"><a href="' + esc(link) + '" style="color:' + a + ';font-weight:700;">' + esc(link.replace(/^https?:\/\//i, '').replace(/\/$/, '')) + '</a></p>' : '');
+      h += '<tr><td style="padding:' + (n === 0 ? 16 : 0) + 'px 26px 0 26px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;' + (n ? 'border-top:1px solid #d9dee5;' : '') + '"><tr>'
+        + '<td valign="top" style="padding:14px 0 14px 0;">' + text + '</td>'
+        + (pic ? '<td valign="top" width="170" style="width:170px;padding:14px 0 14px 18px;"><img src="' + i.thumb + '" width="170" alt="' + esc(i.head.trim() || 'Flyer') + '" style="display:block;width:170px;height:auto;border:1px solid #d9dee5;"></td>' : '')
+        + '</tr></table></td></tr>';
+    });
+    h += '<tr><td style="padding:10px 26px 18px 26px;border-top:3px solid ' + a + ';' + FONT + 'font-size:11px;color:#6b7684;">' + esc([N.title.trim(), N.sub.trim(), N.org.trim()].filter(Boolean).join('  ·  ')) + '</td></tr></table>';
+    return h;
+  }
+  function asText() {
+    var out = [(N.title.trim() || 'Newsletter').toUpperCase(), [N.sub.trim(), N.org.trim()].filter(Boolean).join(' · '), ''];
+    if (N.intro.trim()) out.push(N.intro.trim(), '');
+    N.items.filter(function (i) { return i.head.trim() || i.body.trim(); }).forEach(function (i) {
+      out.push(i.kind.toUpperCase() + ': ' + i.head.trim());
+      if (i.when.trim()) out.push('When: ' + i.when.trim());
+      if (i.where.trim()) out.push('Where: ' + i.where.trim());
+      if (i.body.trim()) out.push(i.body.trim());
+      if (i.contact.trim()) out.push(i.contact.trim());
+      if (okLink(i.link)) out.push(okLink(i.link));
+      out.push('');
+    });
+    return out.join('\n').trim() + '\n';
+  }
+  function ready() { return N.items.some(function (i) { return i.head.trim() || i.body.trim(); }); }
+  function paint() {
+    el('paper').innerHTML = build(true);
+    var on = ready();
+    el('copy').disabled = !on; el('print').disabled = !on; el('save').disabled = !N.items.length && !N.title.trim();
+    el('empty').hidden = N.items.length > 0;
+    document.body.dataset.items = N.items.length;
+  }
+  function copy(text, html) {
+    var done = false, on = function (e) { e.clipboardData.setData('text/plain', text); e.clipboardData.setData('text/html', html); e.preventDefault(); done = true; };
+    document.addEventListener('copy', on);
+    try { document.execCommand('copy'); } catch (e) {}
+    document.removeEventListener('copy', on);
+    if (done) return Promise.resolve(true);
+    if (!navigator.clipboard || !window.ClipboardItem) return Promise.resolve(false);
+    return navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]).then(function () { return true; }, function () { return false; });
+  }
+
+  // ------------------------------------------------------------------ the editor
+  function field(label, value, place, on, area) {
+    var l = node('label', null, label), i = document.createElement(area ? 'textarea' : 'input');
+    if (!area) i.type = 'text'; else i.rows = 4;
+    i.value = value; i.placeholder = place || ''; i.addEventListener('input', function () { on(i.value); touched(); });
+    l.appendChild(i); return l;
+  }
+  function draw() {
+    var box = el('items'); box.textContent = '';
+    N.items.forEach(function (it, n) {
+      var card = node('div', 'card'), grid = node('div', 'item' + (it.img ? '' : ' bare'));
+      card.dataset.id = it.id;
+      if (it.img) {
+        var pic = node('div', 'pic'), img = document.createElement('img');
+        img.src = it.img; img.alt = 'The flyer'; img.addEventListener('click', function () { el('zoom').firstChild.src = it.img; el('zoom').hidden = false; });
+        pic.appendChild(img); pic.appendChild(node('small', null, it.from + (it.pages > 1 ? ' (' + it.pages + ' pages; the first is shown)' : '') + '. Click to read it large.'));
+        grid.appendChild(pic);
+      }
+      var f = node('div'), bar = node('div', 'bar');
+      bar.appendChild(node('b', null, 'ITEM ' + (n + 1)));
+      var sel = document.createElement('select'); sel.style.width = 'auto'; sel.setAttribute('aria-label', 'Kind');
+      KINDS.forEach(function (k) { var o = node('option', null, k); o.value = k; sel.appendChild(o); });
+      sel.value = it.kind; sel.addEventListener('change', function () { it.kind = sel.value; touched(); });
+      bar.appendChild(sel); bar.appendChild(node('span', 'sp'));
+      var move = function (label, title, by) {
+        var b = node('button', 'btn small', label); b.type = 'button'; b.title = title; b.disabled = n + by < 0 || n + by >= N.items.length;
+        b.addEventListener('click', function () { N.items.splice(n + by, 0, N.items.splice(n, 1)[0]); draw(); touched(); });
+        return b;
+      };
+      bar.appendChild(move('↑', 'Move up', -1)); bar.appendChild(move('↓', 'Move down', 1));
+      var rm = node('button', 'btn small', 'Remove'); rm.type = 'button';
+      rm.addEventListener('click', function () { if (rm.dataset.sure) { N.items.splice(n, 1); draw(); touched(); } else { rm.dataset.sure = '1'; rm.textContent = 'Click again to remove'; } });
+      bar.appendChild(rm); f.appendChild(bar);
+      var row = function () { var r = node('div', 'row'); for (var i = 0; i < arguments.length; i++) r.appendChild(arguments[i]); return r; };
+      f.appendChild(row(field('Headline', it.head, 'Flu shot clinic', function (v) { it.head = v; })));
+      f.appendChild(row(field('When', it.when, 'Tue, Dec 15, 7 am to 3 pm', function (v) { it.when = v; }), field('Where', it.where, 'Main lobby', function (v) { it.where = v; })));
+      f.appendChild(row(field('What people need to know, in a few lines', it.body, 'Free for all staff. Bring your badge.', function (v) { it.body = v; }, true)));
+      f.appendChild(row(field('Who to contact', it.contact, 'Questions: Employee Health, ext. 4410', function (v) { it.contact = v; }), field('Link (optional)', it.link, 'https://', function (v) { it.link = v; })));
+      if (it.img) {
+        var tick = node('label', 'tick'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.show;
+        cb.addEventListener('change', function () { it.show = cb.checked; touched(); });
+        tick.appendChild(cb); tick.appendChild(document.createTextNode('Show the flyer as a small picture beside this item'));
+        f.appendChild(row(tick));
+      }
+      grid.appendChild(f); card.appendChild(grid); box.appendChild(card);
+    });
+  }
+  function fill() {
+    el('m-title').value = N.title; el('m-sub').value = N.sub; el('m-org').value = N.org; el('m-intro').value = N.intro; el('m-pics').checked = N.pics;
+    Array.prototype.forEach.call(el('swatches').children, function (b) { b.setAttribute('aria-pressed', b.dataset.c === N.accent ? 'true' : 'false'); });
+  }
+  [['m-title', 'title'], ['m-sub', 'sub'], ['m-org', 'org'], ['m-intro', 'intro']].forEach(function (p) {
+    el(p[0]).addEventListener('input', function () { N[p[1]] = this.value; touched(); });
+  });
+  el('m-pics').addEventListener('change', function () { N.pics = this.checked; touched(); });
+  ACCENTS.forEach(function (c) {
+    var b = node('button'); b.type = 'button'; b.dataset.c = c; b.style.background = c; b.title = 'Colour'; b.setAttribute('aria-label', 'Colour ' + c);
+    b.addEventListener('click', function () { N.accent = c; fill(); touched(); });
+    el('swatches').appendChild(b);
+  });
+  el('blank').addEventListener('click', function () { N.items.push(blank()); draw(); touched(); });
+  el('zoom').addEventListener('click', function () { this.hidden = true; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') el('zoom').hidden = true; });
+
+  var drop = el('drop');
+  el('pick').addEventListener('change', function () { var f = Array.prototype.slice.call(this.files); this.value = ''; addFiles(f); });
+  ['dragenter', 'dragover'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  document.addEventListener('drop', function (e) { var f = e.dataTransfer ? Array.prototype.slice.call(e.dataTransfer.files) : []; if (f.length) addFiles(f); });
+  document.addEventListener('paste', function (e) {
+    var f = e.clipboardData && e.clipboardData.files ? Array.prototype.slice.call(e.clipboardData.files) : [];
+    if (f.length && !/^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName || '')) { e.preventDefault(); addFiles(f); }
+  });
+
+  el('save').addEventListener('click', saveIssue);
+  el('print').addEventListener('click', function () { window.print(); });
+  el('copy').addEventListener('click', function () {
+    var b = this;
+    copy(asText(), '<html><body>' + build(N.pics) + '</body></html>').then(function (ok) {
+      if (ok) { b.classList.add('did'); setTimeout(function () { b.classList.remove('did'); }, 2500); }
+      say(ok ? 'Copied. Start a new message in Outlook, click in the body and paste.' + (N.pics ? ' If the pictures do not come through, untick "Flyer pictures in the email" and copy again, or attach the PDF.' : '') : 'The browser would not copy. Use Print or save as PDF and attach that.', ok ? 'ok' : 'bad');
+    });
+  });
+  if (window.pdfjsLib) { try { pdfjsLib.GlobalWorkerOptions.workerSrc = 'none'; } catch (e) {} }
+  fill(); paint();
+})();
+</script>
+</body></html>
