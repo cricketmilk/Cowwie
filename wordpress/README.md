@@ -268,7 +268,7 @@ file the page ever writes.
   Names that are nobody's supervisor on the roster are listed back, so a typo
   shows. Addresses are kept in the workbook's Setup tab.
 - **The 90-day evaluation.** The employee's job description is the evaluation
-  form, and every instruction about it — the supervisor's tab, the 90-day form
+  form, and every instruction about it — under the key on the supervisor's
   tab, and *Copy message* whenever a 90-day is past due or coming due — states
   where to find it: `PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS >
   [CHOOSE DEPT] > [CHOOSE JOB]`. A supervisor can also have a *job
@@ -278,46 +278,27 @@ file the page ever writes.
   (`\\server\share\folder`, or `P:\folder` where everyone has the same drive
   letter) is taken; when one is set it is added beside the path, clickable,
   and again under the key on their tab.
-- **Links under the key.** Each supervisor's tab lists the blank forms under
-  its key, each a link to that form as a Word document on the Word forms tab
-  (double-click it there to open it in Word, fill it in and save a copy).
-  The job descriptions link follows, with where to find the evaluation form
-  stated under it.
-- **A supervisor's file coming back.** A supervisor can type the date in a
-  Received box in their own file and send the file back. With your workbook
-  open, drop theirs on the page (several at once is fine): the dates they
-  typed are marked received on your roster, matched by name and start date,
-  and nothing else changes. Anything other than a date in a Received box
-  counts as received today. Names not on your roster are listed. Then *Save
-  workbook*. A completed form still comes back on paper or as a saved Word
-  copy; the page does not read forms.
 - **Their own file, on request.** *Save their file* beside the Copy buttons
-  saves `Check-ins - <supervisor>.xlsx`: that supervisor's tab, the form tabs
-  and the forms as Word documents, nobody else's people. Nothing is saved
-  unless the button is clicked; the workbook stays the one record.
-- **The forms as Word documents.** Every workbook the page saves has a
-  **Word forms** tab with each check-in form embedded as a Word document:
-  double-click one in Excel and it opens in Word, to print or save a copy.
-  To use your own, drop your blank forms (.docx) on the page, several at once
-  if you like. The file name has to begin with the form it is (`30-Day
-  Check-in.docx`, `6 month Check-in 1.docx`, ...). Each is kept byte for byte
-  in the workbook (a hidden **Form files** tab is the page's own copy, so the
-  forms survive a re-save by a program that drops embedded objects) and is
-  embedded exactly as given in the main workbook and in every supervisor's
-  file, so drop the blank form, never a filled-in copy. A form you have not
-  dropped is written as a Word document from the wording below. *Save the
-  Word forms* gives the forms alone as `Check-in forms.zip`. Like the
-  wording, your documents live only in your workbook, never in the plugin or
-  on the site.
-- **The forms.** The workbook carries a printable tab per check-in form
-  (30-day, 60-day, 90-day, 6-month, 1-year), so the forms always travel with
-  the sheet — in the main workbook and in each supervisor's own file. The
-  wording starts as the built-in default and is written into the workbook's
-  **Form text** tab on every save, one row per line (Form, Line, Text; Line is
-  one of title, note, heading, text, bullet, field, question, box, signature).
-  To use your own wording, edit that tab in Excel — the form tabs follow on
-  the next save — or drop a workbook holding just a Form text tab on the page
-  once, and your wording replaces the default from then on.
+  saves `Check-ins - <supervisor>.xlsx`: that supervisor's tab and your Word
+  forms, nobody else's people. Nothing is saved unless the button is
+  clicked; the workbook stays the one record. A supervisor's file is not the
+  record: dropped on the page it is named for what it is and not opened.
+- **Your forms, as Word documents.** The page writes no forms of its own.
+  Drop your blank forms (.docx) on the page, several at once if you like.
+  The file name has to begin with the form it is (`30-Day Check-in.docx`,
+  `6 month Check-in 1.docx`, ...). Each is kept byte for byte in the
+  workbook (a hidden **Form files** tab is the page's own copy, so the forms
+  survive a re-save by a program that drops embedded objects) and is
+  embedded exactly as given on a **Word forms** tab of the main workbook and
+  of every supervisor's file, so drop the blank form, never a filled-in
+  copy. Under the key on each supervisor's tab, *Blank forms* lists them by
+  name, each a link to its document: double-click it there and it opens in
+  Word. A form you have not dropped is not listed. *Save the Word forms*
+  gives the forms alone as `Check-in forms.zip`. Your documents live only in
+  your workbook, never in the plugin or on the site.
+- **A new supervisor.** A pasted list that names a supervisor not seen
+  before gives them a section on the page and a tab in the workbook, and
+  the page says who is new so their email can be added.
 - **Emails, by copy and paste.** Each supervisor has *Copy address*, *Copy
   subject* and *Copy message*. Start a message in Outlook and paste each in.
   The message pastes as a formatted table (who, which check-in, when it was
@@ -328,9 +309,8 @@ file the page ever writes.
   due); *Print report* lays it out for paper or PDF.
 - **The workbook.** A Summary tab, a **Roster** tab (name, hire date,
   adjusted hire date, supervisor, left, then a date under each
-  check-in received), a Setup tab, a tab per supervisor, then the form tabs,
-  Word forms, Form text and (hidden, once a Word form has been dropped) Form
-  files. The supervisor tabs have no status column: a rehire's name
+  check-in received), a Setup tab, a tab per supervisor and, once a Word form has
+  been dropped, Word forms and (hidden) Form files. The supervisor tabs have no status column: a rehire's name
   is blue, someone who has left is grey, and the key says so. The Roster tab
   is the record; every other tab is rebuilt from it on each save. A date typed
   under a check-in on the Roster tab in Excel counts as received that day.
@@ -574,8 +554,8 @@ that no request was made.
 `goat-drop-test/e2e-checkins.js <door> <dir> [a workbook saved by 1.8 or 1.9]`
 is the check-in tracker: it pastes rows, saves the workbook, opens it again
 (also after another program has re-saved it), reads the clipboard after each
-Copy button, drops in a forms file (made-up wording) and a Word form, saves
-one supervisor's file, and checks the Word documents embedded in it, the form tabs, the job descriptions link, that nothing is
+Copy button, drops in a Word form, saves
+one supervisor's file, and checks the Word document embedded in it, the job descriptions link, that nothing is
 handed over unless asked for and that no request was made.
 `goat-drop-test/e2e-news.js <door> <dir>` is the newsletter maker: it makes
 a picture flyer and a PDF flyer, drops them in, and checks the draft read off
