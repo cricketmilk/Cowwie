@@ -279,10 +279,10 @@ file the page ever writes.
   letter) is taken; when one is set it is added beside the path, clickable,
   and again under the key on their tab.
 - **Links under the key.** Each supervisor's tab lists the blank forms under
-  its key: *To print* goes to the form's tab, *Word copy* to the same form as
-  a Word document on the Word forms tab (double-click it there to open it in
-  Word, fill it in and save a copy). The job descriptions link sits beside
-  them.
+  its key, each a link to that form as a Word document on the Word forms tab
+  (double-click it there to open it in Word, fill it in and save a copy).
+  The job descriptions link follows, with where to find the evaluation form
+  stated under it.
 - **A supervisor's file coming back.** A supervisor can type the date in a
   Received box in their own file and send the file back. With your workbook
   open, drop theirs on the page (several at once is fine): the dates they
