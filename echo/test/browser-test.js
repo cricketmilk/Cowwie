@@ -1,0 +1,57 @@
+// Two phones in the same room, in a real browser.
+//   node test/browser-test.js http://127.0.0.1:8088/04 <dir for screenshots>
+// Works against the plugin on a local WordPress or against pocket/server.js; a fresh room is assumed.
+const { chromium, devices } = require('playwright');
+const URL_ = process.argv[2] || 'http://127.0.0.1:8040/', OUT = process.argv[3] || '.';
+let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   ' : '  FAIL ') + name + (cond ? '' : '  ' + JSON.stringify(extra))); if (!cond) fails++; };
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [], outside = [];
+  const phone = async () => {
+    const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+    const page = await ctx.newPage();
+    page.on('console', (m) => { if (m.type() === 'error' && !/status of 429/.test(m.text())) errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('request', (r) => { if (new URL(r.url()).origin !== new URL(URL_).origin) outside.push(r.url()); });
+    await page.goto(URL_);
+    await page.waitForFunction(() => /YOU ARE [A-Z]+_\d\d/.test(document.getElementById('feed').textContent));
+    return page;
+  };
+  const a = await phone();
+  ok('alone, the page says so', /01 ON FREQUENCY/.test(await a.textContent('#here')) && /ALONE/.test(await a.textContent('#st')), await a.textContent('#st'));
+  const b = await phone();
+  const nameA = (await a.textContent('#feed')).match(/YOU ARE ([A-Z]+_\d\d)/)[1];
+  const nameB = (await b.textContent('#feed')).match(/YOU ARE ([A-Z]+_\d\d)/)[1];
+
+  await a.fill('#m', 'is anyone else <b>seeing</b> this');
+  ok('the counter counts down', (await a.textContent('#n')) === String(200 - 'is anyone else <b>seeing</b> this'.length));
+  await a.press('#m', 'Enter');
+  await b.waitForFunction(() => /is anyone else seeing this/.test(document.getElementById('feed').textContent), null, { timeout: 8000 });
+  ok('a message crosses to the other phone under the sender\'s handle', (await b.textContent('.m')).includes(nameA));
+  ok('markup arrives as text, never as elements', (await b.locator('#feed b').count()) === (await b.locator('.m').count()));
+  ok('the sender sees their own line marked', (await a.locator('.m.mine').count()) === 1 && (await b.locator('.m.mine').count()) === 0);
+  ok('the box is cleared after sending', (await a.inputValue('#m')) === '');
+  await a.waitForFunction(() => /02 ON FREQUENCY/.test(document.getElementById('here').textContent), null, { timeout: 8000 });
+  ok('both are counted', true);
+
+  await b.fill('#m', 'yes. who is this');
+  await b.press('#m', 'Enter');
+  await a.waitForFunction(() => /who is this/.test(document.getElementById('feed').textContent), null, { timeout: 8000 });
+  await b.fill('#m', 'too fast');
+  await b.press('#m', 'Enter');
+  await b.waitForFunction(() => /COOLING/.test(document.getElementById('st').textContent), null, { timeout: 4000 });
+  ok('sending again at once is told to wait, and the words are kept', (await b.inputValue('#m')) === 'too fast');
+
+  await b.reload();
+  await b.waitForFunction(() => /YOU ARE [A-Z]+_\d\d/.test(document.getElementById('feed').textContent));
+  ok('a reload keeps the same handle', (await b.textContent('#feed')).includes('YOU ARE ' + nameB));
+  ok('and shows what was said before', /is anyone else seeing this/.test(await b.textContent('#feed')));
+
+  await a.screenshot({ path: OUT + '/room.png' });
+  ok('no console errors (the strict policy blocks nothing the page needs)', errors.length === 0, errors);
+  ok('nothing was loaded from anywhere else', outside.length === 0, outside);
+  await browser.close();
+  console.log(fails ? `\n${fails} FAILED` : '\nall passed');
+  process.exit(fails ? 1 : 0);
+})();
