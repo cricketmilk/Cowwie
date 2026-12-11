@@ -158,7 +158,7 @@ wb.save(sys.argv[1])`, formsFile]);
   ok('a link can come with the pasted list', /1 supervisor set, with 1 job description link/.test(await page.textContent('#said')) && (await page.inputValue('.team:has(h2:text-is("Brandt, Ana")) input.jd')) === 'https://drive.example.org/jd/brandt', await page.textContent('#said'));
   own = await save(page, 'Lee, Sam'); all = Object.values(own.files).join('\n');
   const rels = Object.keys(own.files).filter(n => /_rels\/sheet\d+\.xml\.rels$/.test(n)).map(n => own.files[n]).join('\n');
-  ok('their link is a real hyperlink on their tab', /<hyperlink ref="A4"/.test(own.files['xl/worksheets/sheet1.xml']) && rels.includes('Target="https://drive.example.org/jd/lee?x=1&amp;y=2" TargetMode="External"'), rels);
+  ok('their link is a real hyperlink on their tab', /<hyperlink ref="B\d+" r:id="rId1"/.test(own.files['xl/worksheets/sheet1.xml']) && rels.includes('Target="https://drive.example.org/jd/lee?x=1&amp;y=2" TargetMode="External"'), rels);
   if (formsFile) {
     const wbx = own.files['xl/workbook.xml'];
     ok('and the forms follow as tabs, numbered and with room to write', ['Lee, Sam', '30-day form', '90-day form'].every(n => wbx.includes(`name="${n}"`)) && (wbx.match(/<sheet /g) || []).length === 4 && all.includes('THIRTY DAY CHAT') && all.includes('1.  How is the coffee?') && all.includes('2.  Is the chair comfortable?') && all.includes('Anything to follow up') && all.includes('An unknown kind of line is plain text') && !all.includes('Not a form this page knows') && !/>Form text</.test(wbx), wbx);
@@ -246,7 +246,7 @@ wb.save(sys.argv[2])`, saved, resaved]);
   await back.setInputFiles('#file', saved); await back.waitForSelector('.team');
   await back.fill('.team:has(h2:text-is("Lee, Sam")) input.jd', '\\\\files01\\Public\\Human Resources\\Job Descriptions\\ICU');
   const theirs = await save(back, 'Lee, Sam'), tab = theirs.files['xl/worksheets/sheet1.xml'], tabRels = theirs.files['xl/worksheets/_rels/sheet1.xml.rels'] || '';
-  ok('under the key, each blank form is a link to its tab and to its Word copy', />Blank forms</.test(tab) && /<hyperlink ref="[A-Z]+\d+" location="'30-day form'!A1"\/>/.test(tab) && /location="'90-day form'!A1"/.test(tab) && /location="'Word forms'!A5"/.test(tab) && /location="'Word forms'!A10"/.test(tab) && (tab.match(/ location=/g) || []).length === 2 * theirs.words.length, tab.slice(-1500));
+  ok('under the key, each blank form is one link, to its Word document, and the evaluation note sits below the job descriptions link', />Blank forms</.test(tab) && !/To print/.test(tab) && /location="'Word forms'!A5"/.test(tab) && /location="'Word forms'!A10"/.test(tab) && (tab.match(/ location=/g) || []).length === theirs.words.length && tab.indexOf('Job descriptions: ') < tab.indexOf('90-day evaluation: use the employee') && tab.indexOf('>Key<') < tab.indexOf('90-day evaluation: use the employee'), tab.slice(-1500));
   ok('and a shared-drive folder for the job descriptions is a link that opens it', tabRels.includes('Target="file://files01/Public/Human%20Resources/Job%20Descriptions/ICU"') && tab.includes('Job descriptions: \\\\files01\\Public\\Human Resources\\Job Descriptions\\ICU'), tabRels);
   let sent = null;
   try {

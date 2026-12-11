@@ -462,8 +462,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.text(1, 0, stamp(td, team.contact || []), sub); s.merge(1, 0, 1, LAST);
     s.text(2, 0, [c.active + ' new ' + (c.active === 1 ? 'hire' : 'hires'), c.over + ' past due', c.soon + ' due in the next 14 days', c.done + ' received'].concat(c.term ? c.term + ' left' : []).join('   ·   '), strong); s.merge(2, 0, 2, LAST);
     var evalNote = '90-day evaluation: use the employee\u2019s job description as the evaluation form, found at ' + JD_PATH + '.';
-    if (team.link) s.link(3, 0, evalNote + ' Job descriptions: ' + team.link, team.link, { b: 1 }); else s.text(3, 0, evalNote, { b: 1, c: '374151' });
-    s.merge(3, 0, 3, LAST);
+    s.height(3, 6);
     ['Team member', 'Start date'].forEach(function (label, k) { s.text(4, k, label, k ? head : headLeft); s.blank(5, k, head); s.merge(4, k, 5, k); });
     MS.forEach(function (m, k) { var col = FIRST + k * 2; s.text(4, col, m.label, head); s.blank(4, col + 1, head); s.merge(4, col, 4, col + 1); s.text(5, col, 'Due', subHead); s.text(5, col + 1, 'Received', subHead); });
     s.height(4, 20); r = 6;
@@ -485,19 +484,18 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.text(r, 0, 'Name in blue', rehireName); s.text(r, 1, 'A rehire: every date counts from the adjusted hire date.', sub); s.merge(r, 1, r, LAST); r++;
     s.text(r, 0, 'Name in grey', goneName); s.text(r, 1, 'No longer here: nothing further is owed.', sub); s.merge(r, 1, r, LAST);
     r += 2;
-    s.text(r, 0, 'Blank forms', strong); s.text(r, 1, 'Click a form to go to it. "To print" is a tab of this workbook; "Word copy" is the same form as a Word document: double-click it there to open it in Word.', sub); s.merge(r, 1, r, LAST); r++;
+    s.text(r, 0, 'Blank forms', strong); s.text(r, 1, 'Click a form to go to its Word document, then double-click the document to open it in Word and complete it.', sub); s.merge(r, 1, r, LAST); r++;
     var slot = 0;
     FORMS.forEach(function (f) {
       var worded = S.forms.some(function (x) { return x.form === f[0]; }), own = S.files.some(function (x) { return x.form === f[0]; });
       if (!worded && !own) return;
       s.text(r, 0, WORD_LABEL[f[0]] + ' check-in', { b: 1 });
-      if (worded) { s.jump(r, 1, 'To print', f[1]); s.merge(r, 1, r, 2); }
-      s.jump(r, 3, 'Word copy', 'Word forms', 'A' + (5 + 5 * slot)); s.merge(r, 3, r, 4);
+      s.jump(r, 1, 'Open the Word form', 'Word forms', 'A' + (5 + 5 * slot)); s.merge(r, 1, r, 4);
       slot++; r++;
     });
     s.text(r, 0, '90-day evaluation', { b: 1 });
-    if (team.link) s.link(r, 1, 'Job descriptions: ' + team.link, team.link); else s.text(r, 1, 'Job descriptions: ' + JD_PATH, sub);
-    s.merge(r, 1, r, LAST);
+    if (team.link) { s.link(r, 1, 'Job descriptions: ' + team.link, team.link); s.merge(r, 1, r, LAST); r++; }
+    s.text(r, 1, evalNote, sub); s.merge(r, 1, r, LAST);
     r += 2;
     s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date, have it signed, and return the form to HR. An empty Received box is still owed. As each one is done, type the date in its Received box; send this file back to HR at any time and those dates are taken into HR\u2019s record. The 90-day evaluation is due with the 90-day check-in. The blank forms are linked above.', note);
     s.merge(r, 0, r, LAST); s.height(r, 60); r++;
