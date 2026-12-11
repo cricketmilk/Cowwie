@@ -145,7 +145,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   // workbook is the only file it ever writes. Nothing is kept in the browser.
   var el = function (id) { return document.getElementById(id); };
   var said = el('said'), t = el('t'), drop = el('drop');
-  var S = { hires: [], teams: {}, me: { name: '', org: '' }, forms: [], files: [] };
+  var S = { hires: [], teams: {}, me: { name: '', org: '' }, files: [] };
   var handle = null, dirty = false, copied = {};
 
   // ------------------------------------------------------------------ days
@@ -458,7 +458,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function teamSheet(s, team, td) {
     var c = tally(team.hires, td), i, r;
     s.width(0, 34); s.width(1, 14); for (i = FIRST; i <= LAST; i++) s.width(i, 13.5);
-    s.text(0, 0, 'New Hire Check-in Tracker: ' + team.heading, title); s.merge(0, 0, 0, LAST); s.height(0, 26);
+    s.text(0, 0, 'New Hire Check-in Tracker', title); s.merge(0, 0, 0, LAST); s.height(0, 26);
     s.text(1, 0, stamp(td, team.contact || []), sub); s.merge(1, 0, 1, LAST);
     s.text(2, 0, [c.active + ' new ' + (c.active === 1 ? 'hire' : 'hires'), c.over + ' past due', c.soon + ' due in the next 14 days', c.done + ' received'].concat(c.term ? c.term + ' left' : []).join('   ·   '), strong); s.merge(2, 0, 2, LAST);
     var evalNote = '90-day evaluation: use the employee\u2019s job description as the evaluation form, found at ' + JD_PATH + '.';
@@ -484,21 +484,17 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     s.text(r, 0, 'Name in blue', rehireName); s.text(r, 1, 'A rehire: every date counts from the adjusted hire date.', sub); s.merge(r, 1, r, LAST); r++;
     s.text(r, 0, 'Name in grey', goneName); s.text(r, 1, 'No longer here: nothing further is owed.', sub); s.merge(r, 1, r, LAST);
     r += 2;
-    s.text(r, 0, 'Blank forms', strong); s.text(r, 1, 'Click a form to go to its Word document, then double-click the document to open it in Word and complete it.', sub); s.merge(r, 1, r, LAST); r++;
     var slot = 0;
     FORMS.forEach(function (f) {
-      var worded = S.forms.some(function (x) { return x.form === f[0]; }), own = S.files.some(function (x) { return x.form === f[0]; });
-      if (!worded && !own) return;
-      s.text(r, 0, WORD_LABEL[f[0]] + ' check-in', { b: 1 });
-      s.jump(r, 1, 'Open the Word form', 'Word forms', 'A' + (5 + 5 * slot)); s.merge(r, 1, r, 4);
-      slot++; r++;
+      if (!S.files.some(function (x) { return x.form === f[0]; })) return;
+      if (!slot) { s.text(r, 0, 'Blank forms', strong); r++; }
+      s.jump(r, 0, WORD_LABEL[f[0]] + ' check-in', 'Word forms', 'A' + (5 + 5 * slot)); slot++; r++;
     });
-    s.text(r, 0, '90-day evaluation', { b: 1 });
+    if (slot) r++;
+    s.text(r, 0, '90-day evaluation', strong);
     if (team.link) { s.link(r, 1, 'Job descriptions: ' + team.link, team.link); s.merge(r, 1, r, LAST); r++; }
     s.text(r, 1, evalNote, sub); s.merge(r, 1, r, LAST);
     r += 2;
-    s.text(r, 0, 'How to use this: complete each check-in with your team member by its Due date, have it signed, and return the form to HR. An empty Received box is still owed. As each one is done, type the date in its Received box; send this file back to HR at any time and those dates are taken into HR\u2019s record. The 90-day evaluation is due with the 90-day check-in. The blank forms are linked above.', note);
-    s.merge(r, 0, r, LAST); s.height(r, 60); r++;
     s.text(r, 0, 'Confidential: personnel information.', sub); s.merge(r, 0, r, LAST);
     s.freeze(6, 1); s.landscape(4, 5);
   }
@@ -553,132 +549,12 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     Object.keys(S.teams).forEach(function (k) { var x = S.teams[k]; if (!seen[k] && (x.email || x.link)) rows.push([x.name || k, x.email || '', x.link || '']); });
     rows.forEach(function (row, i) { s.text(5 + i, 0, row[0], mix(cell, { b: 1 })); s.text(5 + i, 1, row[1], cell); if (row[2]) s.link(5 + i, 2, row[2], row[2], cell); else s.blank(5 + i, 2, cell); });
   }
-  // The check-in forms. The wording below is the default, written into every workbook's Form text
-  // tab (a line to a row) on save; edit it there in Excel, or drop a forms file, and that wording
-  // wins from then on. The form tabs are drawn from whatever wording is in.
-  // Keep the defaults in step with the phone's (app .../checkins/CheckInForms.kt).
-  var FORMS = [['30-day', '30-day form'], ['60-day', '60-day form'], ['90-day', '90-day form'], ['6-month', '6-month form'], ['1-year', '1-year form']];
-  var KINDS = ['title', 'note', 'heading', 'text', 'bullet', 'field', 'question', 'box', 'signature'];
-  var DEFAULT_FORMS = (function () {
-    var out = [];
-    function add(form, kind, text) { out.push({ form: form, kind: kind, text: text }); }
-    function front(form, title, note) {
-      add(form, 'title', title); add(form, 'note', note);
-      ['Employee name', 'Department / unit', 'Supervisor', 'Date'].forEach(function (f) { add(form, 'field', f); });
-    }
-    function back(form) {
-      add(form, 'box', 'Follow-ups agreed (what, who, by when)');
-      add(form, 'signature', 'Employee signature'); add(form, 'signature', 'Supervisor signature');
-    }
-    front('30-day', '30-Day Check-In', 'Complete this with your team member around their 30th day and return it to HR. The conversation matters more than the paperwork — use the questions as a guide.');
-    add('30-day', 'heading', 'Settling in');
-    add('30-day', 'question', 'How has your first month been? What stands out so far?');
-    add('30-day', 'question', 'Is the job what you expected? If not, where does it differ?');
-    add('30-day', 'question', 'How is training going? Is anything unclear or still needed?');
-    add('30-day', 'question', 'Do you have the equipment, access and supplies you need?');
-    add('30-day', 'question', 'How is the team? Do you know who to go to with questions?');
-    add('30-day', 'box', 'Anything else on your mind (schedule, workload, concerns)');
-    add('30-day', 'heading', 'For the supervisor');
-    add('30-day', 'question', 'Wins to recognize, and anything to address early');
-    back('30-day');
-    front('60-day', '60-Day Check-In', 'Complete this with your team member around their 60th day and return it to HR.');
-    add('60-day', 'heading', 'Finding a rhythm');
-    add('60-day', 'question', 'What is going well? What has gotten easier since your 30-day?');
-    add('60-day', 'question', 'Where do you still feel unsure, and what would help?');
-    add('60-day', 'question', 'How are the workload and schedule working for you?');
-    add('60-day', 'question', 'How are things with the team and the departments you work with?');
-    add('60-day', 'question', 'Would more training or shadowing help in the next month?');
-    add('60-day', 'box', 'Anything else to discuss');
-    add('60-day', 'heading', 'For the supervisor');
-    add('60-day', 'question', 'Progress against expectations, and anything to course-correct before the 90-day');
-    back('60-day');
-    front('90-day', '90-Day Check-In', 'Complete this with your team member around their 90th day, together with the 90-day evaluation, and return both to HR.');
-    add('90-day', 'heading', 'Looking back');
-    add('90-day', 'question', 'How do the first three months feel overall?');
-    add('90-day', 'question', 'What do you enjoy most about the job? What is hardest?');
-    add('90-day', 'question', 'Is there anything you need to be fully effective in your role?');
-    add('90-day', 'heading', 'Looking ahead');
-    add('90-day', 'question', 'What would you like to learn or work toward in the next six months?');
-    add('90-day', 'question', 'What should we keep doing, and what should we change?');
-    add('90-day', 'box', 'Anything else to discuss');
-    add('90-day', 'heading', 'For the supervisor');
-    add('90-day', 'question', 'Strengths observed, and areas to develop');
-    back('90-day');
-    front('6-month', '6-Month Check-In', 'Complete this with your team member around their sixth month and return it to HR.');
-    add('6-month', 'heading', 'The half-year mark');
-    add('6-month', 'question', 'How has the role developed since your 90-day? What has changed?');
-    add('6-month', 'question', 'What accomplishment are you most proud of so far?');
-    add('6-month', 'question', 'Is anything getting in the way of doing your best work?');
-    add('6-month', 'question', 'How supported do you feel by your supervisor and team?');
-    add('6-month', 'question', 'Is there cross-training or growth we should plan for?');
-    add('6-month', 'box', 'Anything else to discuss');
-    add('6-month', 'heading', 'For the supervisor');
-    add('6-month', 'question', 'How the first half year has gone, in a few lines');
-    back('6-month');
-    front('1-year', '1-Year Check-In', 'Complete this with your team member around their first anniversary and return it to HR.');
-    add('1-year', 'heading', 'The first year');
-    add('1-year', 'question', 'Looking back on the year, how do you feel about joining us?');
-    add('1-year', 'question', 'What went well this year? What was hardest?');
-    add('1-year', 'question', 'What are your goals for year two?');
-    add('1-year', 'question', 'What would make you want to stay and grow here?');
-    add('1-year', 'question', 'Is there anything leadership should hear?');
-    add('1-year', 'box', 'Anything else to discuss');
-    add('1-year', 'heading', 'For the supervisor');
-    add('1-year', 'question', 'A year in: how it has gone, and what is next for them');
-    back('1-year');
-    return out;
-  })();
-  // The forms are in from the first save; supplied wording replaces them.
-  if (!S.forms.length) S.forms = DEFAULT_FORMS.slice();
+  // The check-in forms are the user's own Word documents, dropped on the page. The page writes none of its own.
+  var FORMS = [['30-day'], ['60-day'], ['90-day'], ['6-month'], ['1-year']];
   function formKey(x) { var k = lower(x).replace(/[^a-z0-9]/g, ''); return FORMS.map(function (f) { return f[0]; }).filter(function (f) { return f.replace('-', '') === k || k.indexOf(f.replace('-', '')) === 0; })[0] || ''; }
-  function formSheet(s, key, link) {
-    var W = 96, r = 0, n = 0, lines = function (t, per) { return Math.max(1, Math.ceil(t.length / per)); };
-    var wrap = { w: 1 }, put = function (t, st, per, h) { s.text(r, 0, t, st); s.height(r, Math.max(h || 0, 15.5 * lines(t, per || W) + 3)); r++; };
-    s.width(0, W + 4);
-    S.forms.filter(function (f) { return f.form === key; }).forEach(function (f) {
-      var t = f.text;
-      if (f.kind === 'title') { if (r) r++; put(t, { b: 1, sz: 15, c: NAVY, w: 1 }, 60, 24); }
-      else if (f.kind === 'note') put(t, { sz: 10, c: MUTED, w: 1, i: 1 }, 110);
-      else if (f.kind === 'heading') { r++; put(t, { b: 1, c: 'FFFFFF', f: NAVY, w: 1 }, W, 19); n = 0; }
-      else if (f.kind === 'bullet') put('\u2022  ' + t, wrap);
-      else if (f.kind === 'field') { put(t.replace(/[:\s_]+$/, '') + ':', { b: 1, bd: 1, w: 1 }, W, 22); }
-      else if (f.kind === 'question') { n++; put(n + '.  ' + t.replace(/^\s*\d+\s*[.)]\s*/, ''), { b: 1, w: 1 }); s.blank(r, 0, { bd: 1 }); s.height(r, 46); r++; }
-      else if (f.kind === 'box') { put(t, { b: 1, f: 'E8EDF3', bd: 1, w: 1 }, W, 19); s.blank(r, 0, { bd: 1 }); s.height(r, 62); r++; }
-      else if (f.kind === 'signature') { r++; put(t.replace(/[:\s_]+$/, '') + ': ______________________________        Date: ______________', { b: 1 }, W, 26); }
-      else put(t, wrap);
-    });
-    if (key === '90-day') {
-      r++;
-      if (link) s.link(r, 0, EVAL + ' Job descriptions: ' + link, link, { b: 1, w: 1 }); else s.text(r, 0, EVAL, { b: 1, w: 1 });
-      s.height(r, 34); r++;
-    }
-    s.portrait();
-  }
-  function formSheets(b, link) { FORMS.forEach(function (f) { if (S.forms.some(function (x) { return x.form === f[0]; })) formSheet(b.sheet(f[1]), f[0], link); }); }
-  function formTextSheet(s) {
-    s.width(0, 12); s.width(1, 12); s.width(2, 120);
-    s.text(0, 0, 'Form text', title);
-    s.text(1, 0, 'The wording of the check-in forms, a line to a row. The form tabs are rebuilt from this each time the page saves, so change the wording here. Form: ' + FORMS.map(function (f) { return f[0]; }).join(', ') + '. Line: ' + KINDS.join(', ') + '.', note);
-    s.merge(1, 0, 1, 2); s.height(1, 32);
-    ['Form', 'Line', 'Text'].forEach(function (label, c) { s.text(3, c, label, headLeft); });
-    S.forms.forEach(function (f, i) { s.text(4 + i, 0, f.form, cell); s.text(4 + i, 1, f.kind, cell); s.text(4 + i, 2, f.text, { bd: 1, w: 1 }); });
-    s.freeze(4, 0);
-  }
-  /** The wording out of a workbook's Form text tab. */
-  function formsFrom(sheets) {
-    var tab = sheets.filter(function (s) { return lower(s.name) === 'form text'; })[0], out = [], at = -1;
-    if (!tab) return out;
-    tab.rows.some(function (r, i) { if (lower(str(r[0])) === 'form' && lower(str(r[1])) === 'line') { at = i; return true; } return false; });
-    if (at < 0) return out;
-    tab.rows.slice(at + 1).forEach(function (r) {
-      var form = formKey(str(r[0])), kind = lower(str(r[1])), text = str(r[2]);
-      if (form && text) out.push({ form: form, kind: KINDS.indexOf(kind) >= 0 ? kind : 'text', text: text.slice(0, 2000) });
-    });
-    return out.slice(0, 600);
-  }
   // The forms as Word documents. A blank form dropped on the page (.docx) is kept byte for byte in
   // the workbook's Form files tab, so it travels with the record, and goes out as it is with every
-  // supervisor's file. A form nobody has dropped is written as a Word document from the wording.
+  // supervisor's file. A form nobody has dropped is not in the workbook at all.
   var WORD_LABEL = { '30-day': '30-Day', '60-day': '60-Day', '90-day': '90-Day', '6-month': '6-Month', '1-year': '1-Year' }, CHUNK = 30000, WORD_MAX = 3000000;
   function b64(bytes) { var out = '', i; for (i = 0; i < bytes.length; i += 8190) out += btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + 8190))); return out; }
   function unb64(text) { var bin = atob(text), out = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
@@ -713,48 +589,10 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     return out;
   }
   function wordName(name, form) { var n = String(name || '').replace(/[\\/:*?"<>|\x00-\x1F]/g, ' ').replace(/\s+/g, ' ').trim(); return /\.docx$/i.test(n) && n.length > 5 ? n.slice(0, 120) : WORD_LABEL[form] + ' Check-in.docx'; }
-  var WNS = ' xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-  var WORD_PARTS = {
-    '[Content_Types].xml': XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>',
-    '_rels/.rels': XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    'word/_rels/document.xml.rels': XHEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>',
-    'word/settings.xml': XHEAD + '<w:settings' + WNS + '><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'
-  };
-  /** One form as a Word document, drawn from the wording: the same lines as its tab, with room to write. */
-  function formDocx(key, link) {
-    var W = 10080, n = 0, body = '';
-    var run = function (t, o) { return '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' + (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') + '<w:color w:val="' + (o.c || '111827') + '"/><w:sz w:val="' + (o.sz || 22) + '"/><w:szCs w:val="' + (o.sz || 22) + '"/></w:rPr><w:t xml:space="preserve">' + xesc(t) + '</w:t></w:r>'; };
-    var para = function (t, o) { o = o || {}; return '<w:p><w:pPr>' + (o.keep ? '<w:keepNext/>' : '') + (o.f ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.f + '"/>' : '') + '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 100 : o.after) + '"/></w:pPr>' + (t ? run(t, o) : '') + '</w:p>'; };
-    var edge = function (side) { return '<w:' + side + ' w:val="single" w:sz="6" w:space="0" w:color="9CA3AF"/>'; };
-    // Room to write: an empty ruled box of a fixed height that grows if it is typed into.
-    var room = function (h) {
-      return '<w:tbl><w:tblPr><w:tblW w:w="' + W + '" w:type="dxa"/><w:tblBorders>' + edge('top') + edge('left') + edge('bottom') + edge('right') + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="' + W + '"/></w:tblGrid>' +
-        '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="' + h + '" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="' + W + '" w:type="dxa"/></w:tcPr>' + para('', { after: 0 }) + '</w:tc></w:tr></w:tbl>' + para('', { after: 0, sz: 8 });
-    };
-    S.forms.filter(function (f) { return f.form === key; }).forEach(function (f) {
-      var t = f.text;
-      if (f.kind === 'title') body += para(t, { b: 1, sz: 32, c: NAVY, before: body ? 240 : 0, after: 80 });
-      else if (f.kind === 'note') body += para(t, { i: 1, sz: 20, c: MUTED, after: 160 });
-      else if (f.kind === 'heading') { body += para(t, { b: 1, c: 'FFFFFF', f: NAVY, before: 200, after: 120, keep: 1 }); n = 0; }
-      else if (f.kind === 'bullet') body += para('•  ' + t);
-      else if (f.kind === 'field') body += para(t.replace(/[:\s_]+$/, '') + ': ______________________________________________', { b: 1, after: 140 });
-      else if (f.kind === 'question') { n++; body += para(n + '.  ' + t.replace(/^\s*\d+\s*[.)]\s*/, ''), { b: 1, before: 80, after: 60, keep: 1 }) + room(900); }
-      else if (f.kind === 'box') body += para(t, { b: 1, f: 'E8EDF3', before: 80, after: 60, keep: 1 }) + room(1300);
-      else if (f.kind === 'signature') body += para(t.replace(/[:\s_]+$/, '') + ': ______________________________        Date: ______________', { b: 1, before: 320 });
-      else body += para(t);
-    });
-    if (key === '90-day') body += para(EVAL + (link ? ' Job descriptions: ' + link : ''), { b: 1, before: 240 });
-    var files = mix(WORD_PARTS, {});
-    files['word/document.xml'] = XHEAD + '<w:document' + WNS + '><w:body>' + body + '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="540" w:footer="540" w:gutter="0"/></w:sectPr></w:body></w:document>';
-    return zip(files);
-  }
-  /** Every form as a Word document, by file name: yours where you gave one, otherwise written from the wording. */
-  function wordForms(link) {
+  /** The forms that have been dropped, by file name, in the order of the check-ins. */
+  function wordForms() {
     var out = {};
-    FORMS.forEach(function (f) {
-      var own = S.files.filter(function (x) { return x.form === f[0]; })[0], name = own ? own.name : WORD_LABEL[f[0]] + ' Check-in.docx';
-      if (own) out[name] = own.bytes; else if (S.forms.some(function (x) { return x.form === f[0]; })) out[name] = formDocx(f[0], link);
-    });
+    FORMS.forEach(function (f) { var own = S.files.filter(function (x) { return x.form === f[0]; })[0]; if (own) out[own.name] = own.bytes; });
     return out;
   }
   /** The picture that stands for an embedded form: a page with a W, the form's name, and what to do. */
@@ -768,8 +606,8 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     return unb64(c.toDataURL('image/png').split(',')[1]);
   }
   /** The forms themselves, as Word documents embedded in the workbook: one file carries everything. */
-  function wordSheet(s, link) {
-    var docs = wordForms(link), r = 4;
+  function wordSheet(s) {
+    var docs = wordForms(), r = 4;
     s.width(0, 30); s.width(1, 46); s.width(2, 40);
     s.text(0, 0, 'Check-in forms (Word)', title); s.height(0, 26);
     s.text(1, 0, 'Each form below is a Word document kept inside this workbook. Double-click one to open it in Word, then print it or use Save As to keep a copy. If Excel asks, choose Enable Editing first.', note);
@@ -810,11 +648,11 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     var b = new Book(), ts = teams(), summary = b.sheet('Summary'), roster = b.sheet('Roster'), setup = b.sheet('Setup');
     var tabs = ts.map(function (team) { var s = b.sheet(team.heading); teamSheet(s, team, td); return s.name; });
     summarySheet(summary, ts, tabs, td); rosterSheet(roster, td); setupSheet(setup, ts);
-    formSheets(b, ''); wordSheet(b.sheet('Word forms'), ''); if (S.forms.length) formTextSheet(b.sheet('Form text')); if (S.files.length) formFilesSheet(b.sheet('Form files'));
+    if (S.files.length) { wordSheet(b.sheet('Word forms')); formFilesSheet(b.sheet('Form files')); }
     return b.bytes();
   }
   /** One supervisor's own file: their people, the forms, their link. Nobody else is in it. */
-  function supervisorBook(team, td) { var b = new Book(); teamSheet(b.sheet(team.heading), team, td); formSheets(b, team.link); wordSheet(b.sheet('Word forms'), team.link); return b.bytes(); }
+  function supervisorBook(team, td) { var b = new Book(); teamSheet(b.sheet(team.heading), team, td); if (S.files.length) wordSheet(b.sheet('Word forms')); return b.bytes(); }
   function leadershipRows(td) {
     return {
       total: tally(S.hires, td), od: overdue(S.hires, td), soon: coming(S.hires, td, LOOKAHEAD),
@@ -890,7 +728,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   function dkey(s) { return lower(s).replace(/\s*&\s*/g, ' & ').replace(/\s+/g, ' ').trim(); }
   /** The roster out of a workbook: from its Roster tab, or failing that from department tabs laid out the way the phone writes them. */
   function fromBook(sheets, td) {
-    var out = { hires: [], teams: {}, me: { name: '', org: '' }, forms: formsFrom(sheets), files: filesFrom(sheets) }, find = function (n) { return sheets.filter(function (s) { return lower(s.name) === n; })[0]; };
+    var out = { hires: [], teams: {}, me: { name: '', org: '' }, files: filesFrom(sheets) }, find = function (n) { return sheets.filter(function (s) { return lower(s.name) === n; })[0]; };
     var roster = find('roster'), setup = find('setup'), summary = find('summary'), depts = {};
     // Workbooks from before supervisors: a department went to someone. That someone is now the supervisor.
     var olden = setup && lower(str((setup.rows[4] || [])[0])) === 'department';
@@ -963,33 +801,9 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   }
 
   // ------------------------------------------------------------------ reading a pasted list
-  /** A supervisor's own file, sent back: the dates typed under Received are taken into the roster that is open. Nothing else in it is used. */
-  var TEAM_PRE = 'New Hire Check-in Tracker: ';
-  function teamTabs(sheets) {
-    return sheets.map(function (s) {
-      var head = str((s.rows[0] || [])[0]), at = -1; if (head.indexOf(TEAM_PRE) !== 0) return null;
-      s.rows.some(function (r, i) { if (r && str(r[0]) === 'Team member' && str(r[1]) === 'Start date') { at = i; return true; } return false; });
-      return at < 0 ? null : { who: head.slice(TEAM_PRE.length), rows: s.rows.slice(at + 2) };
-    }).filter(function (x) { return x; });
-  }
-  function takeBack(tabs, td) {
-    var n = { who: [], marked: [], missing: [] };
-    tabs.forEach(function (tab) {
-      n.who.push(tab.who);
-      tab.rows.some(function (r) {
-        r = r || []; var name = str(r[0]).replace(/ \(left [^)]*\)$/, ''), start = day(r[1], td);
-        if (!name || name === 'Key') return true; if (start == null) return false;
-        var h = S.hires.filter(function (x) { return skey(x.name) === skey(name) && x.start === start; })[0];
-        if (!h) { n.missing.push(name); return false; }
-        MS.forEach(function (m, k) {
-          var v = r[FIRST + k * 2 + 1], d = day(v, td);
-          if (h.done[m.k] != null || !str(v) || lower(str(v)) === 'n/a') return;
-          h.done[m.k] = d != null ? d : td; n.marked.push(h.name + ', ' + m.head);
-        });
-        return false;
-      });
-    });
-    return n;
+  /** A supervisor's own file is not the record: it is recognised so it is never opened as one. */
+  function isTeamFile(sheets) {
+    return sheets.some(function (s) { return str((s.rows[0] || [])[0]).indexOf('New Hire Check-in Tracker') === 0 && s.rows.some(function (r) { return r && str(r[0]) === 'Team member' && str(r[1]) === 'Start date'; }); });
   }
 
   function clean(s) { return s.trim().replace(/^"+|"+$/g, '').trim().replace(/\s+/g, ' '); }
@@ -1153,24 +967,10 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   async function load(file, h) {
     if (!file) return;
     try {
-      var sheets = readBook(await unzip(await file.arrayBuffer())), wording = formsFrom(sheets), hasRoster = sheets.some(function (x) { return lower(x.name) === 'roster'; }), tabs = hasRoster ? [] : teamTabs(sheets);
-      if (tabs.length) {
-        if (!S.hires.length) { say('That is a supervisor\u2019s own file. Open your workbook first, then drop this one and the dates typed in it are taken in.', 'bad'); return; }
-        var n = takeBack(tabs, today());
-        if (n.marked.length) { touched(); render(); }
-        say('From ' + n.who.join(' and ') + '\u2019s file: ' + (n.marked.length ? plural(n.marked.length, 'check-in') + ' marked received (' + n.marked.slice(0, 12).join('; ') + (n.marked.length > 12 ? '; and ' + (n.marked.length - 12) + ' more' : '') + '). Save workbook to keep ' + (n.marked.length === 1 ? 'it' : 'them') + '.' : 'nothing new; every date in it was already in your record.') +
-          (n.missing.length ? '\nNot on your roster, so not used: ' + n.missing.join('; ') : ''), n.missing.length ? '' : 'ok');
-        return;
-      }
-      if (dirty && !(wording.length && !hasRoster) && !confirm('The roster on screen has changes that are not saved. Open this workbook instead?')) return;
-      // A workbook that is only the forms' wording is added to what is open, not opened in its place.
-      if (wording.length && !sheets.some(function (x) { return lower(x.name) === 'roster'; })) {
-        S.forms = wording; touched(); render();
-        say('The check-in forms are in: ' + FORMS.filter(function (f) { return wording.some(function (x) { return x.form === f[0]; }); }).map(function (f) { return f[0]; }).join(', ') + '. They are kept in your workbook from the next save.', 'ok');
-        return;
-      }
-      var got = fromBook(sheets, today()), had = S.forms, hadFiles = S.files;
-      if (!got.forms.length) got.forms = had;
+      var sheets = readBook(await unzip(await file.arrayBuffer()));
+      if (!sheets.some(function (x) { return lower(x.name) === 'roster'; }) && isTeamFile(sheets)) { say('That is a supervisor\u2019s own file, not your workbook. Nothing was opened.', 'bad'); return; }
+      if (dirty && !confirm('The roster on screen has changes that are not saved. Open this workbook instead?')) return;
+      var got = fromBook(sheets, today()), hadFiles = S.files;
       if (!got.files.length) got.files = hadFiles;
       S = got; handle = h || null; dirty = false; copied = {}; el('save').classList.remove('hot');
       el('me').value = S.me.name; el('org').value = S.me.org;
@@ -1203,9 +1003,11 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     var td = today(), got = parseList(t.value, td);
     if (got.old) { say('Those look like the older list, with a department column. This page now takes four columns: name (last, first), hire date, adjusted hire date, supervisor (last, first). Nothing was added.', 'bad'); return; }
     if (!got.hires.length) { say('Nobody could be read from that. Each row needs a name and a hire date.' + (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 5).join(' | ') : ''), 'bad'); return; }
-    var n = mergeList(got.hires, el('past').checked, td);
+    var known = {}; teams().forEach(function (x) { known[x.key] = 1; });
+    var n = mergeList(got.hires, el('past').checked, td), fresh = teams().filter(function (x) { return x.key && !known[x.key]; }).map(function (x) { return x.heading; });
     t.value = ''; el('merge').disabled = true; touched(); render();
     say(plural(got.hires.length, 'row') + ' read: ' + n.added + ' new, ' + n.same + ' already here' + (n.back ? ', ' + n.back + ' back as a rehire' : '') + (n.moved ? ', ' + n.moved + ' with a new supervisor' : '') + '.' +
+      (fresh.length && Object.keys(known).length ? '\nNew ' + (fresh.length === 1 ? 'supervisor' : 'supervisors') + ', with a section and a tab of their own: ' + fresh.join('; ') + '. Add their email.' : '') +
       (n.twins.length ? '\nAdded as a new person although the name is already here with another hire date: ' + n.twins.join('; ') + '. If that is one person with a corrected date, remove the row that is wrong.' : '') +
       (got.skipped.length ? '\nNot used: ' + got.skipped.slice(0, 8).join(' | ') + (got.skipped.length > 8 ? ' | and ' + (got.skipped.length - 8) + ' more' : '') : ''), got.skipped.length || n.twins.length ? '' : 'ok');
   });
@@ -1252,7 +1054,8 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
     done('The workbook is in your downloads. Keep it somewhere safe on this computer: it is the only record, and what you open here next time.');
   });
   el('words').addEventListener('click', function () {
-    download(zip(wordForms('')), 'Check-in forms.zip', 'application/zip');
+    if (!S.files.length) { say('No Word forms have been dropped yet. Drop your blank forms (.docx) on the page first.', 'bad'); return; }
+    download(zip(wordForms()), 'Check-in forms.zip', 'application/zip');
     say('The check-in forms are in your downloads as Check-in forms.zip, one Word document each.', 'ok');
   });
   el('lead').addEventListener('click', function () {
@@ -1295,7 +1098,7 @@ tr:hover .mini,.mini:focus-visible{opacity:1}.mini:hover{color:var(--gold)}
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   // A copy kept in the browser's memory may be an older version of this page: fetch it afresh instead.
   window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
-  window.addEventListener('pagehide', function () { t.value = ''; S = { hires: [], teams: {}, me: { name: '', org: '' }, forms: [] }; handle = null; });
+  window.addEventListener('pagehide', function () { t.value = ''; S = { hires: [], teams: {}, me: { name: '', org: '' }, files: [] }; handle = null; });
   render();
 })();
 </script>
