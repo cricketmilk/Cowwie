@@ -276,7 +276,7 @@ file the page ever writes.
   paste. A web address (`https://...`) or a shared-drive folder
   (`\\server\share\folder`, or `P:\folder` where everyone has the same drive
   letter) is taken; when one is set it is added beside the path, clickable,
-  and again under the key on their tab.
+  and under the key on their tab as a link that reads *Job Descriptions*.
 - **Their own file, on request.** *Save their file* beside the Copy buttons
   saves `Check-ins - <supervisor>.xlsx`: that supervisor's tab and your Word
   forms, nobody else's people. Nothing is saved unless the button is
