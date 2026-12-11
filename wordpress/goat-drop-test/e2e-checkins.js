@@ -115,16 +115,19 @@ const LIST = [
   ok('Copy subject, the subject that fits', (await clip())['text/plain'] === 'Action needed: 1 new hire check-in past due', await clip());
   await sam.locator('.copy.message').click();
   let c = await clip();
-  ok('Copy message, the words as plain text', c['text/plain'].startsWith('Hi Sam,') && c['text/plain'].includes('Park, Kim: 30-day check-in, Nov 4, 28 days') && c['text/plain'].includes('Shah, Priya: 30-day check-in, Dec 9, 7 days') && c['text/plain'].includes('Alex Rivera\nMercy General Hospital') && !/attach/i.test(c['text/plain']), c['text/plain']);
-  ok('and as a formatted table for Outlook, with only their own people', /<table/.test(c['text/html']) && /Park, Kim/.test(c['text/html']) && /color:#b42318/.test(c['text/html']) && !/Nguyen|De La Cruz|Quinn/.test(c['text/html']), c['text/html']);
+  ok('Copy message: the first name, one short paragraph, the rows, and no sign-off', c['text/plain'].startsWith('Sam,\n\nA quick reminder that the following new hire check-in is past due, with more coming due in the next two weeks. Please complete and return them to HR as soon as you can. Links to the forms and job descriptions are available in the attached spreadsheet!\n\nPast due\n') && c['text/plain'].includes('Park, Kim: 30-day check-in, Nov 4, 28 days') && c['text/plain'].includes('Shah, Priya: 30-day check-in, Dec 9, 7 days') && c['text/plain'].trimEnd().endsWith('Shah, Priya: 30-day check-in, Dec 9, 7 days') && !/Alex Rivera|Mercy General|Thank you|Hi /.test(c['text/plain']), c['text/plain']);
+  ok('and as a formatted table for Outlook, with only their own people', /<table/.test(c['text/html']) && /Park, Kim/.test(c['text/html']) && /color:#b42318/.test(c['text/html']) && !/Nguyen|De La Cruz|Quinn|Alex Rivera/.test(c['text/html']) && (c['text/html'].match(/<p /g) || []).length === 4, c['text/html']);
   ok('what has been copied is marked', (await sam.locator('.copy.did').count()) === 3 && (await sam.locator('.copy.message').textContent()).startsWith('✓'));
   await page.locator('.team:has(h2:text-is("Brandt, Ana")) .copy.message').click();
   c = await clip();
-  ok('someone who left is mentioned and not chased', c['text/plain'].includes('Nguyen, Tom: 30-day check-in, Jun 17, 168 days') && c['text/plain'].includes('Wells, Jordan (left Dec 2)') && !/Wells, Jordan:/.test(c['text/plain']), c['text/plain']);
-  await page.click('#lead');
-  c = await clip();
-  ok('the leadership report is copied the same way', c['text/plain'].startsWith('New hire check-in report: Dec 2, 2026') && /By supervisor/.test(c['text/html']) && /Brandt, Ana/.test(c['text/html']) && /has the most outstanding/.test(c['text/plain']), c['text/plain']);
+  ok('someone who left is not chased, and nothing is added after the rows', c['text/plain'].startsWith('Ana,\n\nA quick reminder that the following new hire check-ins are past due. Please complete and return them to HR as soon as you can.') && c['text/plain'].includes('Nguyen, Tom: 30-day check-in, Jun 17, 168 days') && !/Wells, Jordan/.test(c['text/plain']) && c['text/plain'].trimEnd().endsWith('Nguyen, Tom: 6-month check-in, Nov 18, 14 days'), c['text/plain']);
   ok('none of that downloaded anything', files.length === 0, files);
+  const [rp] = await Promise.all([page.waitForEvent('download'), page.click('#lead')]); await rp.saveAs(out + '/report.pdf');
+  const pdf = fs.readFileSync(out + '/report.pdf'), pdfText = (() => { try { return execFileSync('pdftotext', ['-layout', out + '/report.pdf', '-']).toString(); } catch (e) { return null; } })();
+  ok('the leadership report is a PDF to keep', rp.suggestedFilename() === 'New hire check-in report - 2026-12-02.pdf' && pdf.subarray(0, 8).toString() === '%PDF-1.4' && pdf.subarray(-6).toString() === '%%EOF\n' && /Page 1 of \d/.test(pdfText == null ? 'Page 1 of 1' : pdfText), rp.suggestedFilename());
+  if (pdfText == null) console.log('  skip  (no pdftotext to read the report)');
+  else ok('with the figures, by supervisor and by milestone, and what is past due', /New Hire Check-in & Evaluation Report/.test(pdfText) && /As of December 2, 2026/.test(pdfText) && /Prepared by Alex Rivera/.test(pdfText) && /MERCY GENERAL HOSPITAL/.test(pdfText) && /BY SUPERVISOR/.test(pdfText) && /Brandt, Ana/.test(pdfText) && /BY MILESTONE/.test(pdfText) && /Nguyen, Tom\s+Brandt, Ana\s+30-day check-in\s+Jun 17, 2026\s+168/.test(pdfText) && /has the most outstanding/.test(pdfText) && /LEFT DURING TRACKING/.test(pdfText), pdfText);
+  files.length = 0;
 
   // --- one supervisor's own file, the forms, the 90-day link
   const save = async (p, who) => { const [d] = await Promise.all([p.waitForEvent('download'), p.locator(`.team:has(h2:text-is("${who}")) .copy.file`).click()]); const to = out + '/' + d.suggestedFilename(); await d.saveAs(to); const raw = unzip(fs.readFileSync(to), true), files = unzip(fs.readFileSync(to)); for (const n of Object.keys(files)) if (/\.(docx|png)$/.test(n)) delete files[n]; return { name: d.suggestedFilename(), files, words: Object.keys(raw).filter(n => /^xl\/embeddings\/.*\.docx$/.test(n)).map(n => raw[n]) }; };
@@ -142,7 +145,7 @@ const LIST = [
   ok('a link can come with the pasted list', /1 supervisor set, with 1 job description link/.test(await page.textContent('#said')) && (await page.inputValue('.team:has(h2:text-is("Brandt, Ana")) input.jd')) === 'https://drive.example.org/jd/brandt', await page.textContent('#said'));
   own = await save(page, 'Lee, Sam'); all = Object.values(own.files).join('\n');
   const rels = Object.keys(own.files).filter(n => /_rels\/sheet\d+\.xml\.rels$/.test(n)).map(n => own.files[n]).join('\n');
-  ok('their link is a real hyperlink on their tab', /<hyperlink ref="B\d+" r:id="rId1"/.test(own.files['xl/worksheets/sheet1.xml']) && rels.includes('Target="https://drive.example.org/jd/lee?x=1&amp;y=2" TargetMode="External"'), rels);
+  ok('their link is a real hyperlink on their tab', /<hyperlink ref="B\d+" r:id="rId1"/.test(own.files['xl/worksheets/sheet1.xml']) && />Job Descriptions</.test(own.files['xl/worksheets/sheet1.xml']) && !own.files['xl/worksheets/sheet1.xml'].includes('drive.example.org') && rels.includes('Target="https://drive.example.org/jd/lee?x=1&amp;y=2" TargetMode="External"'), rels);
   // --- the user's own Word forms, dropped on the page
   const docx = (text) => { const f = out + '/src.txt'; fs.writeFileSync(f, text); execFileSync('soffice', ['--headless', '--convert-to', 'docx:MS Word 2007 XML', '--outdir', out, f], { stdio: 'ignore' }); return fs.readFileSync(out + '/src.docx'); };
   let mine = null; try { mine = docx('EMPLOYEE 30 DAY CHECK-IN\nNAME:\nHow is your experience going thus far?\n'); } catch (e) { console.log('  skip  (no soffice to make a Word form)'); }
@@ -161,9 +164,7 @@ const LIST = [
   }
   await page.locator('.team:has(h2:text-is("Brandt, Ana")) .copy.message').click();
   c = await clip();
-  ok('a message about a 90-day evaluation says to use the job description, with the path and the link', c['text/plain'].includes("use the employee's job description as the evaluation form, found on the shared drive at PUBLIC DRIVE > HUMAN RESOURCES > JOB DESCRIPTIONS > [CHOOSE DEPT] > [CHOOSE JOB]. Job descriptions: https://drive.example.org/jd/brandt") && c['text/html'].includes('<a href="https://drive.example.org/jd/brandt">'), c['text/plain']);
-  await sam.locator('.copy.message').click();
-  ok('and one with no evaluation due does not', !/job description/.test((await clip())['text/plain']));
+  ok('a message with a 90-day evaluation due points to the attached spreadsheet and says nothing more', c['text/plain'].includes('Nguyen, Tom: 90-day evaluation') && c['text/plain'].includes('Links to the forms and job descriptions are available in the attached spreadsheet!') && !/shared drive|drive\.example\.org/.test(c['text/plain'] + c['text/html']), c['text/plain']);
   files.length = 0;
   await page.evaluate(() => { window.print = () => { window.__printed = document.getElementById('report').innerHTML; }; });
   await page.click('#print');
@@ -225,14 +226,18 @@ wb.save(sys.argv[2])`, saved, resaved]);
   await back.setInputFiles('#file', saved); await back.waitForSelector('.team');
   await back.fill('.team:has(h2:text-is("Lee, Sam")) input.jd', '\\\\files01\\Public\\Human Resources\\Job Descriptions\\ICU');
   const theirs = await save(back, 'Lee, Sam'), tab = theirs.files['xl/worksheets/sheet1.xml'], tabRels = theirs.files['xl/worksheets/_rels/sheet1.xml.rels'] || '';
-  ok('the evaluation note sits below the job descriptions link, under the key, and nothing is said about sending the file back', tab.indexOf('Job descriptions: ') < tab.indexOf('90-day evaluation: use the employee') && tab.indexOf('>Key<') < tab.indexOf('90-day evaluation: use the employee') && (tab.match(/ location=/g) || []).length === theirs.words.length && !/How to use this|send this file back/.test(tab), tab.slice(-1500));
-  ok('and a shared-drive folder for the job descriptions is a link that opens it', tabRels.includes('Target="file://files01/Public/Human%20Resources/Job%20Descriptions/ICU"') && tab.includes('Job descriptions: \\\\files01\\Public\\Human Resources\\Job Descriptions\\ICU'), tabRels);
+  ok('the evaluation note sits below the job descriptions link, under the key, and nothing is said about sending the file back', tab.indexOf('>Job Descriptions<') > 0 && tab.indexOf('>Job Descriptions<') < tab.indexOf('90-day evaluation: use the employee') && tab.indexOf('>Key<') < tab.indexOf('90-day evaluation: use the employee') && (tab.match(/ location=/g) || []).length === theirs.words.length && !/How to use this|send this file back/.test(tab), tab.slice(-1500));
+  ok('and a shared-drive folder for the job descriptions is a link that opens it', tabRels.includes('Target="file://files01/Public/Human%20Resources/Job%20Descriptions/ICU"') && />Job Descriptions</.test(tab) && !tab.includes('files01'), tabRels);
   await back.setInputFiles('#file', out + '/' + theirs.name); await back.waitForFunction(() => /supervisor/.test(document.getElementById('said').textContent));
   ok('a supervisor\u2019s own file is not opened as the record', /supervisor\u2019s own file, not your workbook\. Nothing was opened/.test(await back.textContent('#said')) && (await back.$$eval('#roster tbody th', l => l.length)) === 7, await back.textContent('#said'));
-  await back.fill('#t', 'Park, Kim\t9/1/2026\t\tLee, Sam\nOkafor, Dana\t10/19/2026\t\tLee, Sam\nNew, Person\t12/1/2026\t\tReyes, Carmen'); await back.click('#merge');
-  ok('a newer list adds the new hire, keeps what was received, and says when a name comes with another hire date', /3 rows read: 2 new, 1 already here/.test(await back.textContent('#said')) && /Added as a new person although the name is already here with another hire date: Park, Kim \(/.test(await back.textContent('#said')) && (await back.locator('tr:has-text("Okafor, Dana") .box.done').count()) === 1 && (await back.$$eval('#roster tbody th', l => l.length)) === 9 && /New supervisor, with a section and a tab of their own: Reyes, Carmen\. Add their email/.test(await back.textContent('#said')) && (await back.locator('.team:has(h2:text-is("Reyes, Carmen")) tbody th').count()) === 1, await back.textContent('#said'));
+  await back.fill('#t', 'Park, Kim\t9/1/2026\t\tLee, Sam\nOkafor, Dana\t10/19/2026\t\tLee, Sam\nNew, Person\t12/1/2026\t\tREYES, CARMEN'); await back.click('#merge');
+  ok('a newer list adds the new hire, keeps what was received, and says when a name comes with another hire date', /3 rows read: 2 new, 1 already here/.test(await back.textContent('#said')) && /Added as a new person although the name is already here with another hire date: Park, Kim \(/.test(await back.textContent('#said')) && (await back.locator('tr:has-text("Okafor, Dana") .box.done').count()) === 1 && (await back.$$eval('#roster tbody th', l => l.length)) === 9 && /New supervisor, with a section and a tab of their own: REYES, CARMEN\. Add their email/.test(await back.textContent('#said')) && (await back.locator('.team:has(h2:text-is("REYES, CARMEN")) tbody th').count()) === 1, await back.textContent('#said'));
   const [nd] = await Promise.all([back.waitForEvent('download'), back.click('#save')]); await nd.saveAs(out + '/with-new-supervisor.xlsx');
-  ok('and the saved workbook has a tab for the new supervisor', unzip(fs.readFileSync(out + '/with-new-supervisor.xlsx'))['xl/workbook.xml'].includes('name="Reyes, Carmen"'));
+  ok('and the saved workbook has a tab for the new supervisor', unzip(fs.readFileSync(out + '/with-new-supervisor.xlsx'))['xl/workbook.xml'].includes('name="REYES, CARMEN"'));
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: SITE }); await back.bringToFront();
+  await back.locator('.team:has(h2:text-is("REYES, CARMEN")) .copy.message').click();
+  const greet = await back.evaluate(() => navigator.clipboard.readText());
+  ok('a name kept in capitals is greeted the ordinary way, and a team that is current gets a short thank-you', greet.startsWith('Carmen,\n\nThank you: every new hire check-in due for your team so far has been received.') && !/Alex Rivera/.test(greet), greet);
   await back.close();
 
   // --- nothing leaves, nothing stays
