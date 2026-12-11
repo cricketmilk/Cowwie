@@ -1,3 +1,4 @@
+<?php http_response_code(404); exit; /* asked for directly, this file is not here; the plugin and pocket/server.js send everything after this line */ ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -42,9 +43,10 @@ footer:after{content:"_";animation:b 1s steps(1) infinite}
 <footer id="st" role="status">TUNING</footer>
 <script>
 (function(){
-var API="/api/echo",Q=API.indexOf("?")<0?"?":"&";
+// FAST, where the site has one, is the same API without the cost of starting WordPress for every poll.
+var API="/api/echo",FAST="",cur=FAST||API;
 function $(i){return document.getElementById(i)}
-var feed=$("feed"),inp=$("m"),st=$("st"),sid="",since=0,ttl=27e5,skew=0,fails=0,timer=0,you="",busy=0,hold=0,open=1,booted=0,dead=0;
+var feed=$("feed"),inp=$("m"),st=$("st"),sid="",since=0,ttl=27e5,skew=0,fails=0,timer=0,you="",busy=0,hold=0,open=1,booted=0,dead=0,was=0,stir=Date.now();
 try{sid=localStorage.getItem("echo")||""}catch(e){}
 if(!/^[a-f0-9]{32}$/.test(sid)){
   sid="";var a=new Uint8Array(16);
@@ -82,24 +84,35 @@ function gone(){
 }
 function poll(){
   if(dead)return;clearTimeout(timer);
-  fetch(API+Q+"s="+sid+"&since="+since+"&_="+Date.now(),{cache:"no-store"}).then(function(r){if(r.status==404)gone();return r.json()}).then(function(d){
+  var u=cur,first=!booted;
+  fetch(u+(u.indexOf("?")<0?"?":"&")+"s="+sid+"&since="+since+"&_="+Date.now(),{cache:"no-store"}).then(function(r){if(r.status==404&&!(first&&u===FAST))gone();return r.json()}).then(function(d){
     fails=0;if(d.tag){$("tag").textContent=d.tag;document.title=d.tag}skew=d.now-Date.now();ttl=d.ttl;
     if(!booted)boot(d);else if(d.you!==you)sys("THE FREQUENCY WAS RESET. YOU ARE NOW "+d.you);
     you=d.you;
+    if(was&&d.here>was)sys("SOMEONE TUNED IN");else if(d.here<was)sys("A SIGNAL FADED");
+    was=d.here;if(d.messages.length)stir=Date.now();
     $("here").textContent=two(d.here)+" ON FREQUENCY";
     for(var i=0;i<d.messages.length;i++)add(d.messages[i]);
     open=d.open;inp.disabled=!open;
     if(Date.now()>hold)st.textContent=open?(d.here<2?"LISTENING // YOU ARE ALONE HERE":"LISTENING"):"FREQUENCY CLOSED";
-  }).catch(function(){if(dead)return;fails++;say("SIGNAL LOST // RETRYING")}).then(function(){
-    if(dead)return;decay();if(!document.hidden)timer=setTimeout(poll,Math.min(2500*(1+fails),2e4))
+  }).catch(function(){
+    if(dead)return;
+    // The quick door did not answer as the room on the first try: use the ordinary one from now on.
+    if(first&&u===FAST&&cur===FAST){cur=API;fails=-1}
+    fails++;if(fails)say("SIGNAL LOST // RETRYING")
+  }).then(function(){
+    if(dead)return;decay();
+    // Quick while people are talking, slower as the room goes quiet.
+    var q=Date.now()-stir,base=q<45e3?2500:q<3e5?5e3:8e3;
+    if(!document.hidden)timer=setTimeout(poll,cur!==u?0:Math.min(base*(1+fails),2e4))
   })
 }
 function count(){$("n").textContent=200-inp.value.length}
-inp.oninput=count;
+inp.oninput=function(){count();stir=Date.now()};
 $("f").onsubmit=function(e){
   e.preventDefault();var v=inp.value.replace(/\s+/g," ").replace(/^ | $/g,"");
   if(!v||busy||!open)return;busy=1;
-  fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({s:sid,m:v})}).then(function(r){if(r.status==404)gone();return r.json().then(function(d){
+  stir=Date.now();fetch(cur,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({s:sid,m:v})}).then(function(r){if(r.status==404)gone();return r.json().then(function(d){
     if(r.status==200){inp.value="";count();feed.scrollTop=feed.scrollHeight;poll()}
     else if(r.status==429)say("COOLING // WAIT "+Math.ceil(d.wait/1e3)+"S",2500);
     else if(r.status==403)say("FREQUENCY CLOSED",2500);

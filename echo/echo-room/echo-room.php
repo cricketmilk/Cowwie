@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Echo Room
  * Description: A small anonymous terminal chat at one short address on this site. It does not exist until you launch it, and it is gone the moment you say so. Messages expire.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires PHP: 7.2
  * License: MIT
  */
@@ -39,6 +39,26 @@ function echo_room_state_file() {
     return $dir . '/state.php';
 }
 
+/**
+ * api.php answers polls without starting WordPress, so it cannot read the settings. This writes
+ * what it needs beside the state file whenever something changes, and removes it when the room goes.
+ */
+function echo_room_sync() {
+    $f = dirname(echo_room_state_file()) . '/config.php';
+    if (get_option('echo_room_live', '0') !== '1') {
+        if (is_file($f)) {
+            @unlink($f);
+        }
+        return;
+    }
+    $c = array(
+        'live' => true, 'until' => (int) get_option('echo_room_until', 0), 'cfg' => echo_room_cfg(),
+        // Behind a proxy or CDN, name the header that carries the visitor's own address, e.g. HTTP_CF_CONNECTING_IP.
+        'ip_header' => (string) apply_filters('echo_room_ip_header', ''),
+    );
+    @file_put_contents($f, ECHO_ROOM_GUARD . wp_json_encode($c, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+}
+
 function echo_room_wipe() {
     $f = echo_room_state_file();
     if (is_file($f)) {
@@ -71,6 +91,7 @@ function echo_room_launch($hours) {
     }
     update_option('echo_room_live', '1', false);
     update_option('echo_room_until', $hours > 0 ? (string) (time() + (int) round($hours * 3600)) : '0', false);
+    echo_room_sync();
 }
 
 /** Gone: the page, the API, every message, every name. Pages still open blank themselves on their next poll. */
@@ -78,6 +99,7 @@ function echo_room_vanish() {
     update_option('echo_room_live', '0', false);
     update_option('echo_room_until', '0', false);
     echo_room_wipe();
+    echo_room_sync();
 }
 
 /** Takes the details from the settings screen or the phone. Returns what was wrong, or ''. */
@@ -104,6 +126,7 @@ function echo_room_apply($in) {
     if (isset($in['open'])) {
         update_option('echo_room_open', $in['open'] ? '1' : '0', false);
     }
+    echo_room_sync();
     return $bad;
 }
 
@@ -183,7 +206,8 @@ function echo_room_quiet_headers() {
 }
 
 function echo_room_serve_api() {
-    $ip = (string) apply_filters('echo_room_ip', isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '');
+    $h = (string) apply_filters('echo_room_ip_header', '');
+    $ip = (string) ($h !== '' && !empty($_SERVER[$h]) ? $_SERVER[$h] : (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : ''));
     list($status, $body) = echo_room_request(
         echo_room_state_file(),
         echo_room_cfg(),
@@ -202,9 +226,13 @@ function echo_room_serve_api() {
 
 function echo_room_serve_page($api) {
     $nonce = base64_encode(random_bytes(18));
-    $html = (string) file_get_contents(__DIR__ . '/index.html');
-    // The page on disk is the one that goes on the pocket device, untouched. Here it only gains a
-    // nonce for the strict policy below and, where this site needs it, a different API address.
+    // The page on disk is the one that goes on the pocket device. Here it loses its guard line and gains a
+    // nonce for the strict policy below, the quick door's address and, where this site needs it, a different API address.
+    $html = (string) preg_replace('/^<\?php[^\n]*\n/', '', (string) file_get_contents(__DIR__ . '/room.php'));
+    $fast = (string) parse_url(plugins_url('api.php', __FILE__), PHP_URL_PATH);
+    if ($fast !== '' && is_file(dirname(echo_room_state_file()) . '/config.php')) {
+        $html = str_replace('FAST=""', 'FAST=' . wp_json_encode($fast, JSON_UNESCAPED_SLASHES), $html);
+    }
     $html = str_replace(array('<style>', '<script>'), array('<style nonce="' . $nonce . '">', '<script nonce="' . $nonce . '">'), $html);
     if ($api !== '/api/echo') {
         $html = str_replace('"/api/echo"', wp_json_encode($api, JSON_UNESCAPED_SLASHES), $html);

@@ -104,8 +104,10 @@ function room(method, query, raw, ctype, ip) {
 }
 
 // The page is the plugin's own file: beside this script on the device, or in the repo's echo-room/.
-const pagePath = [path.join(__dirname, 'index.html'), path.join(__dirname, '..', 'echo-room', 'index.html')].find((p) => fs.existsSync(p));
-if (!pagePath) { console.error('index.html not found beside server.js'); process.exit(1); }
+const pagePath = [path.join(__dirname, 'room.php'), path.join(__dirname, '..', 'echo-room', 'room.php')].find((p) => fs.existsSync(p));
+if (!pagePath) { console.error('room.php not found beside server.js'); process.exit(1); }
+// Its first line is only there to hide the file on a PHP site; the page starts after it.
+const page = () => fs.readFileSync(pagePath, 'utf8').replace(/^<\?php[^\n]*\n/, '');
 
 const quiet = { 'Cache-Control': 'no-store, max-age=0', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 
@@ -124,7 +126,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   const nonce = crypto.randomBytes(18).toString('base64');
-  const html = fs.readFileSync(pagePath, 'utf8').replace('<style>', `<style nonce="${nonce}">`).replace('<script>', `<script nonce="${nonce}">`);
+  const html = page().replace('<style>', `<style nonce="${nonce}">`).replace('<script>', `<script nonce="${nonce}">`);
   res.writeHead(200, {
     ...quiet, 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY',
     'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,

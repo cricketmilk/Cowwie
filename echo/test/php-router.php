@@ -6,7 +6,7 @@ require __DIR__ . '/../echo-room/echo-core.php';
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if ($path !== '/api/echo') {
     header('Content-Type: text/html; charset=utf-8');
-    readfile(__DIR__ . '/../echo-room/index.html');
+    echo preg_replace('/^<\?php[^\n]*\n/', '', file_get_contents(__DIR__ . '/../echo-room/room.php'));
     return;
 }
 $cfg = array();

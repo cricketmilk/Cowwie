@@ -11,7 +11,8 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
   const phone = async () => {
     const ctx = await browser.newContext({ ...devices['Pixel 7'] });
     const page = await ctx.newPage();
-    page.on('console', (m) => { if (m.type() === 'error' && !/status of 429/.test(m.text())) errors.push(m.text()); });
+    page.on('console', (m) => { // Expected: the slow-down reply, and the quick door saying "not found" on a site where it cannot be used.
+    if (m.type() === 'error' && !/status of 429/.test(m.text()) && !/api\.php/.test(m.location().url)) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('request', (r) => { if (new URL(r.url()).origin !== new URL(URL_).origin) outside.push(r.url()); });
     await page.goto(URL_);

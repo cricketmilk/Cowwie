@@ -9,8 +9,9 @@ ESP32-S3) unchanged.
 
 ```
 echo-room/          the WordPress plugin (this is what goes on the site)
-  index.html        the whole room: one file, 7 KB, no fonts, no CDN, no images
+  room.php          the whole room: one page, 7 KB, no fonts, no CDN, no images
   echo-core.php     the rules of the room; no WordPress in it
+  api.php           the quick door: the same API without starting WordPress
   echo-room.php     launch and vanish, /04 and /api/echo, the phone's control address, the settings screen
 android/            the phone app: launch, edit, vanish, hotspot name, share card
 pocket/server.js    the same room for a Pi, in memory, Node built-ins only
@@ -34,6 +35,7 @@ Everything the app does can also be done from Settings > Echo Room.
 
 - **Not launched**: `/04`, `/api/echo` and the control address answer with your
   site's ordinary "not found" page, exactly as if the plugin were not installed.
+  The plugin's own files say "not found" too when asked for directly.
   The room is never in a menu, a sitemap, the site's search or a search engine
   (every answer says `noindex`), launched or not.
 - **Launch** makes the page and the API exist. Choose a time (1, 3 or 8 hours)
@@ -71,12 +73,30 @@ also builds it on GitHub (Actions > the run > Artifacts).
   32-character limit), copies it and opens the phone's hotspot screen. Android
   does not let an ordinary app rename the hotspot, so the last step is yours:
   tap the hotspot's name and paste.
+- **Vanish tile**: add *Vanish room* to the phone's quick-settings panel. It is
+  lit while the room is live, and one tap takes the room down without opening
+  the app.
 - **Share card**: draws the card with the room's QR code and hands it to the
   share sheet, for Quick Share.
 
 The app talks only to your site, at `POST /api/echo/control`, with the key from
 the pairing line. Whoever has that key can launch, change and remove the room
 and nothing else; *Make a new key* on the settings screen cuts a lost phone off.
+
+## What it costs the site
+
+The page asks for news every few seconds, and answering through WordPress means
+starting all of WordPress each time. So at launch the plugin writes a small
+config beside the state file, and the page polls `echo-room/api.php` instead,
+which loads nothing but the room's own rules. On the test site that took a poll
+from about 17 ms to about 1 ms; on a real site with a theme and other plugins
+the gap is far wider. If that file cannot be used on your host the page notices
+on its first poll and uses `/api/echo` through WordPress, with no setting to
+change.
+
+The page also slows down by itself: every 2.5 seconds while people are talking,
+every 5 after 45 quiet seconds, every 8 after five quiet minutes, and not at
+all while the tab is in the background.
 
 ## The API
 
@@ -100,7 +120,9 @@ open. Two verbs on one address:
 - Addresses and sessions are stored only as keyed hashes, for at most 30
   seconds after the last request.
 - If the site sits behind a proxy or CDN, every visitor may appear to come from
-  the proxy's address. Return the real one from the `echo_room_ip` filter.
+  the proxy's address. Name the header that carries the visitor's own with the
+  `echo_room_ip_header` filter (for Cloudflare, `HTTP_CF_CONNECTING_IP`), then
+  save or launch once so the quick door learns it.
 
 ## The lures
 
@@ -133,7 +155,7 @@ Try it on your computer first: `node pocket/server.js`, then
 
 **Raspberry Pi Zero 2 W**
 
-1. Copy `pocket/server.js` and `echo-room/index.html` into one folder on the Pi.
+1. Copy `pocket/server.js` and `echo-room/room.php` into one folder on the Pi.
 2. `sudo PORT=80 node server.js` (as a systemd service once it works).
 3. `hostapd` makes the Pi an open Wi-Fi network; `dnsmasq` hands out addresses
    and answers every DNS name with the Pi's own (`address=/#/192.168.4.1`).
@@ -142,7 +164,7 @@ Try it on your computer first: `node pocket/server.js`, then
 
 Messages live in memory there, so pulling the power empties the room.
 
-**ESP32-S3**: serve `index.html` from flash and port the one function
+**ESP32-S3**: serve `room.php` from flash, without its first line, and port the one function
 `room()` in `pocket/server.js` (about 60 lines; `echo-core.php` is the same
 logic) to the device's web server. The page does not change.
 

@@ -180,6 +180,8 @@ private fun Paired(s: ScreenState, site: String, a: Actions) {
         Hollow("OPEN ROOM", Modifier.weight(1f), enabled = live) { a.openRoom("https://$liveAddress") }
     }
 
+    Text("To take the room down without opening this app: edit the phone's quick-settings panel and add the \"Vanish room\" tile. It lights while the room is live; one tap removes it.", color = Ink.Faint, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+
     Spacer(Modifier.height(6.dp))
     TextButton({ confirmUnpair = true }) { Text("Unpair this phone", color = Ink.Faint, fontSize = 12.sp, fontFamily = FontFamily.Monospace) }
 
