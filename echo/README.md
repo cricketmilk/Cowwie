@@ -1,0 +1,194 @@
+# Echo Room
+
+An anonymous terminal chat at one short address. Strangers nearby are pulled in
+by a Wi-Fi name, a shared image or a sticker; nobody installs anything; what is
+said expires. The room does not exist until you launch it from your phone, and
+it is gone the moment you say so. It runs on your website today and is built so
+the same page moves onto a pocket device (Raspberry Pi Zero 2 W, later an
+ESP32-S3) unchanged.
+
+```
+echo-room/          the WordPress plugin (this is what goes on the site)
+  room.php          the whole room: one page, 7 KB, no fonts, no CDN, no images
+  echo-core.php     the rules of the room; no WordPress in it
+  api.php           the quick door: the same API without starting WordPress
+  echo-room.php     launch and vanish, /04 and /api/echo, the phone's control address, the settings screen
+android/            the phone app: launch, edit, vanish, hotspot name, share card
+pocket/server.js    the same room for a Pi, in memory, Node built-ins only
+lure/card.html      makes the share card, the sticker and the Wi-Fi name
+test/               one test that every implementation must pass, and a two-phone browser test
+```
+
+## Put it on the site
+
+1. `./build-zip.sh ~/echo-room.zip`, then in WordPress: Plugins > Add New >
+   Upload Plugin, and activate. Nothing appears on the site: the room is not
+   there yet.
+2. Install the app (`android/`, below) and pair it: open Settings > Echo Room
+   on the phone and tap *pair this phone*, or point the phone's camera at the
+   code on that screen, or paste the `echoroom://` line into the app.
+3. In the app, set the details and press **Launch**.
+
+Everything the app does can also be done from Settings > Echo Room.
+
+## There, or not there
+
+- **Not launched**: `/04`, `/api/echo` and the control address answer with your
+  site's ordinary "not found" page, exactly as if the plugin were not installed.
+  The plugin's own files say "not found" too when asked for directly.
+  The room is never in a menu, a sitemap, the site's search or a search engine
+  (every answer says `noindex`), launched or not.
+- **Launch** makes the page and the API exist. Choose a time (1, 3 or 8 hours)
+  and the room takes itself down when it is up, in case you forget or the phone
+  dies; or choose *never*.
+- **Vanish** removes the page, the API, every message and every name at once.
+  Phones that still have the page open go blank on their next poll, within a
+  few seconds, and forget their session.
+- **Wipe** empties the room and leaves it running.
+
+A short address like `/04` can be guessed by someone trying addresses while the
+room is live. That is the price of an address short enough to type from a Wi-Fi
+name; when it is not live there is nothing to find.
+
+If `/04` shows "not found" while live, the site is not using pretty permalinks;
+`yourdomain.com/?echo-room=04` works everywhere.
+
+The database holds the settings and the phone's key. The room's state is one
+small file in `wp-content/uploads/echo-room/`, rewritten on every request and
+deleted on vanish.
+
+## The app
+
+`android/` is a small Android app (Kotlin, Compose). `cd android && ./gradlew
+assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk`; every push
+also builds it on GitHub (Actions > the run > Artifacts).
+
+- **Details**: the address, the name at the top of the page, an opening line
+  everyone sees on arrival, how long messages last, whether new messages are
+  accepted, and when the room takes itself down. Changes to a live room reach
+  the open pages within a few seconds.
+- **Launch / Save changes / Wipe messages / Vanish**, and a line showing how
+  many are here and how much has been said.
+- **Hotspot**: shows the name to use (the room's address, checked against the
+  32-character limit), copies it and opens the phone's hotspot screen. Android
+  does not let an ordinary app rename the hotspot, so the last step is yours:
+  tap the hotspot's name and paste.
+- **Vanish tile**: add *Vanish room* to the phone's quick-settings panel. It is
+  lit while the room is live, and one tap takes the room down without opening
+  the app.
+- **Share card**: draws the card with the room's QR code and hands it to the
+  share sheet, for Quick Share.
+
+The app talks only to your site, at `POST /api/echo/control`, with the key from
+the pairing line. Whoever has that key can launch, change and remove the room
+and nothing else; *Make a new key* on the settings screen cuts a lost phone off.
+
+## What it costs the site
+
+The page asks for news every few seconds, and answering through WordPress means
+starting all of WordPress each time. So at launch the plugin writes a small
+config beside the state file, and the page polls `echo-room/api.php` instead,
+which loads nothing but the room's own rules. On the test site that took a poll
+from about 17 ms to about 1 ms; on a real site with a theme and other plugins
+the gap is far wider. If that file cannot be used on your host the page notices
+on its first poll and uses `/api/echo` through WordPress, with no setting to
+change.
+
+The page also slows down by itself: every 2.5 seconds while people are talking,
+every 5 after 45 quiet seconds, every 8 after five quiet minutes, and not at
+all while the tab is in the background.
+
+## The API
+
+Plain HTTP polling, so it survives the cut-down browsers that captive portals
+open. Two verbs on one address:
+
+| | |
+|---|---|
+| `GET /api/echo?s=<session>&since=<id>` | `{now, ttl, open, here, you, tag, note, messages:[{id, t, h, m}]}`. `tag` is the room's name and `note` its opening line. `here` is the number of sessions that polled in the last 30 seconds; `you` is the caller's handle; `since` limits the answer to newer messages. |
+| `POST /api/echo` with JSON `{"s":"<session>","m":"<text>"}` | `{ok, id}`, or `429 {error:"slow", wait:<ms>}`, `400` for nothing to say, `403` when closed, `415` if not JSON. |
+
+- `<session>` is 32 hex characters the page makes up and keeps in the browser.
+  The handle (`WITNESS_09`) is derived from it, so it survives a reload and
+  nobody else can speak under it.
+- Kept: the last 40 messages, each for the time set. Text only: tags and
+  control characters are removed, 200 characters, one line. The page writes
+  messages as text, never as markup.
+- Limits: one message every 3 seconds per session, and 8 messages per 20
+  seconds per IP address whatever sessions it invents. (A plain 1-per-3-seconds
+  per address would make a whole cafe on one Wi-Fi share a single turn.)
+- Addresses and sessions are stored only as keyed hashes, for at most 30
+  seconds after the last request.
+- If the site sits behind a proxy or CDN, every visitor may appear to come from
+  the proxy's address. Name the header that carries the visitor's own with the
+  `echo_room_ip_header` filter (for Cloudflare, `HTTP_CF_CONNECTING_IP`), then
+  save or launch once so the quick door learns it.
+
+## The lures
+
+The app makes the Wi-Fi name and the share card. For stickers, open
+`lure/card.html` in a browser on your own computer (it is a file, not part of
+the site) and type the room's address.
+
+| Lure | What the tool gives you | Use |
+|---|---|---|
+| Wi-Fi name | The address, checked against the 32-byte limit | Rename the phone's hotspot to it and keep the password on. The name is the sign; nobody joins. |
+| Share card | A 1080 × 1350 PNG with the code and the address | Quick Share / AirDrop to nearby devices that are accepting. One send per place; people can decline. |
+| Sticker | A one-inch PNG at 600 dpi, and a printable sheet of 48 | Laptop lid, phone case. |
+| NFC tag | The full URL | Write it to a blank NTAG213 as a URL record with any NFC writer app. |
+
+The shorter the address, the coarser and easier the QR code. `yourdomain.com/04`
+is good; a short domain is better.
+
+## You are the host
+
+This is an open room on your domain. Whatever strangers type is, for 45
+minutes, served from your site. The controls for that are Vanish, Wipe and the
+switch for new messages, and they are the whole of the moderation: there is no
+word filter and no banning. Look in on it while a lure is out, and let the
+timer take it down when you are not around.
+
+## Onto the pocket device
+
+Try it on your computer first: `node pocket/server.js`, then
+<http://localhost:8040>.
+
+**Raspberry Pi Zero 2 W**
+
+1. Copy `pocket/server.js` and `echo-room/room.php` into one folder on the Pi.
+2. `sudo PORT=80 node server.js` (as a systemd service once it works).
+3. `hostapd` makes the Pi an open Wi-Fi network; `dnsmasq` hands out addresses
+   and answers every DNS name with the Pi's own (`address=/#/192.168.4.1`).
+   The server already answers every path with the page, so the phone's
+   "sign in to network" check opens the room by itself.
+
+Messages live in memory there, so pulling the power empties the room.
+
+**ESP32-S3**: serve `room.php` from flash, without its first line, and port the one function
+`room()` in `pocket/server.js` (about 60 lines; `echo-core.php` is the same
+logic) to the device's web server. The page does not change.
+
+## Tests
+
+```bash
+# the rules, against any implementation (start it with ECHO_GAP_MS=600; takes about 3 minutes)
+ECHO_GAP_MS=600 node pocket/server.js &
+node test/api-test.js http://127.0.0.1:8040
+
+# the PHP core without WordPress
+ECHO_GAP_MS=600 ECHO_STATE=/tmp/echo-state.php php -S 127.0.0.1:8041 test/php-router.php &
+node test/api-test.js http://127.0.0.1:8041
+
+# the plugin on a local WordPress (launch the room first), and two phones in a real browser
+node test/api-test.js http://127.0.0.1:8088
+node test/browser-test.js http://127.0.0.1:8088/04 <dir for the screenshot>
+
+# not there, launched, changed, vanished (the room must not be live when it starts)
+node test/control-test.js http://127.0.0.1:8088 '<pairing line>'
+
+# the app: its logic, its screens drawn to android/app/build/outputs/roborazzi/,
+# and, with ECHO_PAIR set, its own client against that same local site
+cd android && ECHO_PAIR='<pairing line>' ./gradlew testDebugUnitTest
+```
+
+`echo-room/qrcode.js` is Kazuhiko Arase's QR Code Generator (MIT), unmodified.

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Echo Room: lure maker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0c0b;color:#d5ddd0;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 20px 60px}
+h1{font-size:16px;letter-spacing:.12em;margin:0 0 4px}
+h2{font-size:13px;letter-spacing:.12em;color:#8a9386;margin:0 0 10px;font-weight:400}
+p{color:#8a9386;margin:0 0 18px;max-width:70ch}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:26px}
+label{display:block;color:#8a9386;font-size:12px;letter-spacing:.08em}
+input{width:100%;margin-top:4px;padding:8px 10px;background:#050605;border:1px solid #2a2f29;color:#fff;font:inherit}
+input:focus{outline:0;border-color:#d5ddd0}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;align-items:start}
+canvas{display:block;max-width:100%;height:auto;border:1px solid #2a2f29}
+#card{width:324px}#stk{width:192px}
+button{margin:10px 8px 0 0;padding:8px 12px;background:none;border:1px solid #d5ddd0;color:#fff;font:inherit;cursor:pointer}
+button:hover{background:#d5ddd0;color:#050605}
+dl{margin:0}dt{color:#8a9386;font-size:12px;letter-spacing:.08em;margin-top:12px}dd{margin:2px 0 0;color:#fff;word-break:break-all}
+.warn{color:#e8c66a}
+#sheet{display:none}
+@media print{
+  @page{margin:.4in}
+  body{background:#fff}.wrap{display:none}
+  #sheet{display:grid;grid-template-columns:repeat(6,1in);gap:.15in}
+  #sheet img{width:1in;height:1in;display:block}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>LURE MAKER</h1>
+<p>Makes the share card, the one-inch sticker and the Wi-Fi name for your room. Runs here in this file; nothing is sent anywhere.</p>
+<div class="fields">
+  <label>Address (no https://)<input id="addr" value="yourdomain.com/04" spellcheck="false"></label>
+  <label>Tag<input id="tag" value="SIGNAL_04" spellcheck="false"></label>
+  <label>Headline<input id="head" value="SIGNAL INTERCEPTED"></label>
+  <label>Line under the code<input id="sub" value="JOIN LOCAL FREQUENCY"></label>
+</div>
+<div class="out">
+  <section><h2>SHARE CARD // 1080 × 1350</h2><canvas id="card" width="1080" height="1350"></canvas>
+    <button data-save="card">Save PNG</button></section>
+  <section><h2>STICKER // 1 INCH AT 600 DPI</h2><canvas id="stk" width="600" height="600"></canvas>
+    <button data-save="stk">Save PNG</button><button id="print">Print a sheet of 48</button></section>
+  <section><h2>THE OTHER TWO</h2><dl>
+    <dt>WI-FI NAME (HOTSPOT SSID, KEEP THE PASSWORD ON)</dt><dd id="ssid"></dd>
+    <dt>NFC TAG (WRITE AS A URL RECORD)</dt><dd id="nfc"></dd>
+    <dt>QR CODE</dt><dd id="ver"></dd>
+  </dl></section>
+</div>
+</div>
+<div id="sheet"></div>
+<script src="../echo-room/qrcode.js"></script>
+<script>
+(function(){
+function $(i){return document.getElementById(i)}
+var MONO='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace';
+function url(){return "https://"+$("addr").value.trim().replace(/^https?:\/\//i,"")}
+function code(){var q=qrcode(0,"M");q.addData(url());q.make();return q}
+// Dark squares on a white field with a four-square margin: the form every scanner reads.
+function drawQr(x,q,left,top,size){
+  var n=q.getModuleCount(),cell=Math.floor(size/(n+8)),side=cell*(n+8),ox=left+Math.floor((size-side)/2),oy=top+Math.floor((size-side)/2);
+  x.fillStyle="#fff";x.fillRect(ox,oy,side,side);x.fillStyle="#000";
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(ox+(c+4)*cell,oy+(r+4)*cell,cell,cell);
+}
+function text(x,s,px,cx,y,color,weight,maxw){
+  x.fillStyle=color;x.textAlign="center";x.textBaseline="alphabetic";
+  do{x.font=(weight||400)+" "+px+"px "+MONO;px-=2}while(maxw&&x.measureText(s).width>maxw&&px>12);
+  x.fillText(s,cx,y);
+}
+function scan(x,w,h){x.fillStyle="rgba(0,0,0,.28)";for(var y=0;y<h;y+=6)x.fillRect(0,y,w,2)}
+function draw(){
+  var q=code(),tag="["+$("tag").value.trim().toUpperCase()+"]",addr=$("addr").value.trim().replace(/^https?:\/\//i,"");
+  var c=$("card"),x=c.getContext("2d");
+  x.fillStyle="#050605";x.fillRect(0,0,1080,1350);
+  x.textAlign="left";x.fillStyle="#8a9386";x.font="400 34px "+MONO;x.fillText(tag,70,110);
+  x.textAlign="right";x.fillText("// LOCAL",1010,110);
+  text(x,$("head").value.trim().toUpperCase(),96,540,270,"#fff",700,940);
+  x.fillStyle="#2a2f29";x.fillRect(70,320,940,2);
+  scan(x,1080,1350);
+  drawQr(x,q,220,380,640);
+  text(x,$("sub").value.trim().toUpperCase(),44,540,1120,"#d5ddd0",400,940);
+  text(x,addr,72,540,1215,"#fff",700,940);
+  text(x,"NO APP. NO ACCOUNT. MESSAGES DECAY.",28,540,1290,"#8a9386",400,940);
+
+  var s=$("stk"),y=s.getContext("2d");
+  y.fillStyle="#000";y.fillRect(0,0,600,600);
+  drawQr(y,q,60,24,480);
+  text(y,tag,58,300,570,"#fff",700,520);
+
+  $("ssid").textContent=addr;
+  // A Wi-Fi name holds 32 bytes at most.
+  var bytes=unescape(encodeURIComponent(addr)).length;
+  $("ssid").className=bytes>32?"warn":"";
+  if(bytes>32)$("ssid").textContent=addr+"  (too long: "+bytes+" of 32 bytes)";
+  $("nfc").textContent=url();
+  $("ver").textContent=q.getModuleCount()+" × "+q.getModuleCount()+" squares. Shorter address, bigger squares, easier scan.";
+}
+var ins=document.querySelectorAll("input");for(var i=0;i<ins.length;i++)ins[i].oninput=draw;
+var saves=document.querySelectorAll("[data-save]");
+for(i=0;i<saves.length;i++)saves[i].onclick=function(){
+  var a=document.createElement("a"),id=this.getAttribute("data-save");
+  a.download=(id==="card"?"signal-card":"signal-sticker")+".png";a.href=$(id).toDataURL("image/png");a.click();
+};
+$("print").onclick=function(){
+  var sh=$("sheet"),src=$("stk").toDataURL("image/png");sh.textContent="";
+  for(var i=0;i<48;i++){var im=new Image();im.src=src;im.alt="";sh.appendChild(im)}
+  setTimeout(function(){window.print()},50);
+};
+draw();
+})();
+</script>
+</body>
+</html>

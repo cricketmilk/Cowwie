@@ -14,6 +14,10 @@ A phone and a desk that work the same day job: healthcare HR.
   compliance), and **Onboarding** (new-hire pipeline). Every working morning
   the desk files a brief of what changed overnight. See `desktop/README.md`.
 
+`echo/` is a separate project that only shares this repository: an anonymous,
+expiring terminal chat for strangers nearby, served from the website today and
+from a pocket device later. See `echo/README.md`.
+
 The two are paired over the LAN with one QR code. The desk's briefs land on the
 phone's dashboard; a spoken note on the phone lands as a card on the desk; the
 phone's messages and calls show as cards on the desk and the desk's replies are

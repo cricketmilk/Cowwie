@@ -1,0 +1,42 @@
+package com.echoroom.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import com.echoroom.Details
+import com.echoroom.RoomStatus
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.ZoneId
+
+/** Renders the real screen to app/build/outputs/roborazzi so it can be looked at without a phone. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h1500dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun shot(name: String, s: ScreenState) {
+        rule.setContent { EchoTheme { RoomScreen(s, Actions()) } }
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    private val details = Details("04", "SIGNAL_04", "the last train has gone", 45, true)
+
+    @Test fun unpaired() = shot("unpaired", ScreenState())
+
+    @Test fun notThere() = shot("not-there", ScreenState(
+        site = "https://example.com/", details = details,
+        status = RoomStatus(false, details, 0, 0, 0, "https://example.com/04", ""),
+    ))
+
+    @Test fun live() = shot("live", ScreenState(
+        site = "https://example.com/", details = details, zone = ZoneId.of("UTC"),
+        status = RoomStatus(true, details, 1_800_000_000, 3, 12, "https://example.com/04", ""),
+    ))
+}
