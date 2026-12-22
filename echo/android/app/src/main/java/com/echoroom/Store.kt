@@ -20,7 +20,7 @@ class Store(context: Context) {
 
     fun details() = Details(
         slug = p.getString("slug", "04")!!,
-        tag = p.getString("tag", "SIGNAL_04")!!,
+        tag = p.getString("tag", "MIDNIGHT LINK")!!,
         note = p.getString("note", "")!!,
         ttlMinutes = p.getInt("ttl", 45),
         open = p.getBoolean("open", true),

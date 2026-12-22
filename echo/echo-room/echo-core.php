@@ -26,7 +26,7 @@ function echo_room_defaults() {
         'burst'        => 8,      // messages from one IP address...
         'burst_window' => 20000,  // ...within this many ms (a whole cafe can share an address)
         'presence'     => 30000,  // ms since last poll that still counts as here
-        'tag'          => 'SIGNAL_04', // the name at the top of the page
+        'tag'          => 'MIDNIGHT LINK', // the name at the top of the page
         'note'         => '',     // one line of your own in the opening lines
     );
 }
@@ -36,11 +36,11 @@ function echo_room_now() {
 }
 
 function echo_room_words() {
-    return array('WITNESS', 'ECHO', 'STATIC', 'DRIFTER', 'LANTERN', 'RELAY', 'MOTH', 'CIPHER',
-                 'HOLLOW', 'VESPER', 'CINDER', 'WRAITH', 'EMBER', 'NOMAD', 'ORACLE', 'PILGRIM');
+    // The creatures on the page's avatar sheet, in its order.
+    return array('CAT', 'GHOST', 'RAVEN', 'GOAT', 'FROG', 'BUNNY', 'SKULL', 'MOTH', 'SNAKE', 'DRAGON', 'OWL', 'SPIDER');
 }
 
-/** WITNESS_09: the same for a session for as long as the room's secret lasts. */
+/** MOTH_07: the same for a session for as long as the room's secret lasts. */
 function echo_room_handle($secret, $who) {
     $h = hash_hmac('sha256', 'handle:' . $who, $secret, true);
     $words = echo_room_words();

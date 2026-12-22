@@ -8,14 +8,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 
-/** The room's own look: near-black, phosphor white, one typeface. */
+/** The room's own look, taken from its artwork: black, cream and one red. */
 object Ink {
-    val Ground = Color(0xFF050605)
-    val Text = Color(0xFFD5DDD0)
-    val Dim = Color(0xFF8A9386)
-    val Faint = Color(0xFF6D756A)
-    val Line = Color(0xFF2A2F29)
-    val Bright = Color(0xFFFFFFFF)
+    val Ground = Color(0xFF000000)
+    val Text = Color(0xFFEAD9B8)
+    val Dim = Color(0xFF9C8F78)
+    val Faint = Color(0xFF7A705F)
+    val Line = Color(0xFF2B2620)
+    val Bright = Color(0xFFF5E9CF)
+    val Red = Color(0xFFE5283A)
     val Warn = Color(0xFFE8C66A)
 }
 

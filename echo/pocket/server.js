@@ -23,11 +23,11 @@ const cfg = {
   burst: 8,
   burstWindow: 20000,
   presence: 30000,
-  tag: process.env.ECHO_TAG || 'SIGNAL_04',
+  tag: process.env.ECHO_TAG || 'MIDNIGHT LINK',
   note: process.env.ECHO_NOTE || '',
 };
-const WORDS = ['WITNESS', 'ECHO', 'STATIC', 'DRIFTER', 'LANTERN', 'RELAY', 'MOTH', 'CIPHER',
-  'HOLLOW', 'VESPER', 'CINDER', 'WRAITH', 'EMBER', 'NOMAD', 'ORACLE', 'PILGRIM'];
+// The creatures on the page's avatar sheet, in its order.
+const WORDS = ['CAT', 'GHOST', 'RAVEN', 'GOAT', 'FROG', 'BUNNY', 'SKULL', 'MOTH', 'SNAKE', 'DRAGON', 'OWL', 'SPIDER'];
 
 const st = { k: crypto.randomBytes(16).toString('hex'), last: 0, m: [], p: new Map(), q: new Map(), r: new Map() };
 const mac = (s) => crypto.createHmac('sha256', st.k).update(s).digest();
@@ -129,7 +129,7 @@ const server = http.createServer((req, res) => {
   const html = page().replace('<style>', `<style nonce="${nonce}">`).replace('<script>', `<script nonce="${nonce}">`);
   res.writeHead(200, {
     ...quiet, 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   });
   res.end(req.method === 'HEAD' ? undefined : html);
 });

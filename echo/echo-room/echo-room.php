@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Echo Room
  * Description: A small anonymous terminal chat at one short address on this site. It does not exist until you launch it, and it is gone the moment you say so. Messages expire.
- * Version: 0.3.0
+ * Version: 0.4.0
  * Requires PHP: 7.2
  * License: MIT
  */
@@ -23,7 +23,7 @@ function echo_room_cfg() {
     return array(
         'open' => get_option('echo_room_open', '1') === '1',
         'ttl'  => max(5, min(1440, $min)) * 60,
-        'tag'  => (string) get_option('echo_room_tag', 'SIGNAL_04'),
+        'tag'  => (string) get_option('echo_room_tag', 'MIDNIGHT LINK'),
         'note' => (string) get_option('echo_room_note', ''),
     );
 }
@@ -115,7 +115,7 @@ function echo_room_apply($in) {
     }
     if (isset($in['tag'])) {
         $tag = strtoupper(echo_room_clean((string) $in['tag'], 24));
-        update_option('echo_room_tag', $tag !== '' ? $tag : 'SIGNAL_04', false);
+        update_option('echo_room_tag', $tag !== '' ? $tag : 'MIDNIGHT LINK', false);
     }
     if (isset($in['note'])) {
         update_option('echo_room_note', echo_room_clean((string) $in['note'], 120), false);
@@ -240,7 +240,7 @@ function echo_room_serve_page($api) {
     echo_room_quiet_headers();
     header('Content-Type: text/html; charset=utf-8');
     header('X-Frame-Options: DENY');
-    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     echo $html;
     exit;
 }

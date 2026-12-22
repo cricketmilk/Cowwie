@@ -23,8 +23,9 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
 
   const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 400, height: 800 } });
   await page.goto(SITE + '/night');
-  await page.waitForFunction(() => /YOU ARE/.test(document.body.textContent));
-  ok('the page carries the name and the opening line', (await page.textContent('#tag')) === 'PLATFORM 9' && (await page.title()) === 'PLATFORM 9' && /> the last train has gone/.test(await page.textContent('#feed')) && /AFTER 20 MIN/.test(await page.textContent('#feed')));
+  await page.waitForFunction(() => /slipped in/.test(document.body.textContent));
+  await page.click('#go');
+  ok('the page carries the name and the opening line', (await page.textContent('#tag')) === 'PLATFORM 9' && (await page.title()) === 'PLATFORM 9' && /the last train has gone/.test(await page.textContent('#feed')) && /after 20 min/.test(await page.textContent('#feed')));
   await page.fill('#m', 'hello'); await page.press('#m', 'Enter');
   await page.waitForSelector('.m');
   [s, j] = await control({ do: 'status' });
@@ -43,7 +44,7 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
   ok('and stays blank', (await page.evaluate(() => document.body.children.length)) === 0);
   await browser.close();
 
-  [s, j] = await control({ do: 'launch', slug: '04', tag: 'SIGNAL_04', note: '', ttl: 45, open: true, hours: 0.0006 });
+  [s, j] = await control({ do: 'launch', slug: '04', tag: 'MIDNIGHT LINK', note: '', ttl: 45, open: true, hours: 0.0006 });
   ok('launch with a timer', j.live && j.until > j.now, j);
   const said = await fetch(SITE + '/api/echo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: 'a'.repeat(32), m: 'still here' }) }); await said.arrayBuffer();
   await sleep(3200);

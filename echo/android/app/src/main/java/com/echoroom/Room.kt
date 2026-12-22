@@ -10,7 +10,7 @@ data class Pairing(val site: String, val key: String)
 /** What you can change about the room. */
 data class Details(
     val slug: String = "04",
-    val tag: String = "SIGNAL_04",
+    val tag: String = "MIDNIGHT LINK",
     val note: String = "",
     val ttlMinutes: Int = 45,
     val open: Boolean = true,
@@ -61,7 +61,7 @@ object Room {
             live = o.optBoolean("live"),
             details = Details(
                 slug = o.optString("slug", "04"),
-                tag = o.optString("tag", "SIGNAL_04"),
+                tag = o.optString("tag", "MIDNIGHT LINK"),
                 note = o.optString("note", ""),
                 ttlMinutes = o.optInt("ttl", 45),
                 open = o.optBoolean("open", true),

@@ -26,7 +26,7 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
-    private val details = Details("04", "SIGNAL_04", "the last train has gone", 45, true)
+    private val details = Details("04", "MIDNIGHT LINK", "the last train has gone", 45, true)
 
     @Test fun unpaired() = shot("unpaired", ScreenState())
 

@@ -1,6 +1,8 @@
-# Echo Room
+# Midnight Link
 
-An anonymous terminal chat at one short address. Strangers nearby are pulled in
+*A secret chat for strangers. Get close. Say hi.*
+
+An anonymous chat at one short address. Strangers nearby are pulled in
 by a Wi-Fi name, a shared image or a sticker; nobody installs anything; what is
 said expires. The room does not exist until you launch it from your phone, and
 it is gone the moment you say so. It runs on your website today and is built so
@@ -9,15 +11,35 @@ ESP32-S3) unchanged.
 
 ```
 echo-room/          the WordPress plugin (this is what goes on the site)
-  room.php          the whole room: one page, 7 KB, no fonts, no CDN, no images
+  room.php          the whole room: one page, 56 KB with its two pictures inside, nothing loaded from anywhere
   echo-core.php     the rules of the room; no WordPress in it
   api.php           the quick door: the same API without starting WordPress
   echo-room.php     launch and vanish, /04 and /api/echo, the phone's control address, the settings screen
+art/                the artwork, the page's source, and build.py which puts them together into room.php
 android/            the phone app: launch, edit, vanish, hotspot name, share card
 pocket/server.js    the same room for a Pi, in memory, Node built-ins only
 lure/card.html      makes the share card, the sticker and the Wi-Fi name
 test/               one test that every implementation must pass, and a two-phone browser test
 ```
+
+## The look
+
+Black, cream and one red, from the artwork in `art/`. Everyone who arrives is
+one of twelve creatures (cat, ghost, raven, goat, frog, bunny, skull, moth,
+snake, dragon, owl, spider) with a number: *Moth 07*. The creature is drawn
+from the browser's session, so it survives a reload, and it is the face beside
+each message. The door shows the title art and one button.
+
+To change the page, edit `art/page.src.html` and run `python3 art/build.py`.
+To change the pictures, replace `art/source-avatars.gif` or
+`art/source-title.gif`, adjust the boxes at the top of `build.py` if the
+creatures have moved, and run `python3 art/build.py --cut`. The creature names
+are listed in the same order in the page, `echo-core.php` and
+`pocket/server.js`. The title art carries the words "Midnight Link"; the name
+at the top of the room is the one set in the app.
+
+The folders and the plugin are still called `echo-room`; only what people see
+is Midnight Link.
 
 ## Put it on the site
 
@@ -109,7 +131,7 @@ open. Two verbs on one address:
 | `POST /api/echo` with JSON `{"s":"<session>","m":"<text>"}` | `{ok, id}`, or `429 {error:"slow", wait:<ms>}`, `400` for nothing to say, `403` when closed, `415` if not JSON. |
 
 - `<session>` is 32 hex characters the page makes up and keeps in the browser.
-  The handle (`WITNESS_09`) is derived from it, so it survives a reload and
+  The handle (`MOTH_07`, shown as *Moth 07*) is derived from it, so it survives a reload and
   nobody else can speak under it.
 - Kept: the last 40 messages, each for the time set. Text only: tags and
   control characters are removed, 200 characters, one line. The page writes
@@ -133,7 +155,7 @@ the site) and type the room's address.
 | Lure | What the tool gives you | Use |
 |---|---|---|
 | Wi-Fi name | The address, checked against the 32-byte limit | Rename the phone's hotspot to it and keep the password on. The name is the sign; nobody joins. |
-| Share card | A 1080 × 1350 PNG with the code and the address | Quick Share / AirDrop to nearby devices that are accepting. One send per place; people can decline. |
+| Share card | A 1080 × 1350 PNG with the title art, the code and the address | Quick Share / AirDrop to nearby devices that are accepting. One send per place; people can decline. |
 | Sticker | A one-inch PNG at 600 dpi, and a printable sheet of 48 | Laptop lid, phone case. |
 | NFC tag | The full URL | Write it to a blank NTAG213 as a URL record with any NFC writer app. |
 

@@ -89,7 +89,7 @@ fun RoomScreen(s: ScreenState, a: Actions) {
 @Composable
 private fun Unpaired(s: ScreenState, a: Actions) {
     var pasted by remember { mutableStateOf("") }
-    Text("ECHO ROOM", color = Ink.Bright, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, fontFamily = FontFamily.Monospace)
+    Text("MIDNIGHT LINK", color = Ink.Bright, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, fontFamily = FontFamily.Monospace)
     Text(
         "This phone is not paired with a site yet.\n\n" +
             "On your site: Settings > Echo Room. Open that screen on this phone and tap \"pair this phone\", " +
@@ -112,10 +112,10 @@ private fun Paired(s: ScreenState, site: String, a: Actions) {
     var confirmUnpair by remember { mutableStateOf(false) }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text("ECHO ROOM", color = Ink.Bright, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, fontFamily = FontFamily.Monospace)
+        Text("MIDNIGHT LINK", color = Ink.Bright, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, fontFamily = FontFamily.Monospace)
         Text(
             when { st == null -> "…"; live -> "● LIVE"; else -> "○ NOT THERE" },
-            color = if (live) Ink.Bright else Ink.Dim, letterSpacing = 1.sp, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+            color = if (live) Ink.Red else Ink.Dim, letterSpacing = 1.sp, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
         )
     }
     Text(liveAddress, color = Ink.Bright, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
@@ -143,7 +143,7 @@ private fun Paired(s: ScreenState, site: String, a: Actions) {
         Text("Accept new messages", color = Ink.Text, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
         Switch(
             d.open, { a.edit(d.copy(open = it)) },
-            colors = SwitchDefaults.colors(checkedThumbColor = Ink.Ground, checkedTrackColor = Ink.Bright, uncheckedThumbColor = Ink.Dim, uncheckedTrackColor = Ink.Ground, uncheckedBorderColor = Ink.Line),
+            colors = SwitchDefaults.colors(checkedThumbColor = Ink.Ground, checkedTrackColor = Ink.Red, uncheckedThumbColor = Ink.Dim, uncheckedTrackColor = Ink.Ground, uncheckedBorderColor = Ink.Line),
         )
     }
     Text("Vanish by itself after", color = Ink.Dim, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
@@ -233,7 +233,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, numb
 private fun Solid(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Button(
         onClick, Modifier.fillMaxWidth().height(52.dp), enabled = enabled, shape = Square,
-        colors = ButtonDefaults.buttonColors(containerColor = Ink.Bright, contentColor = Ink.Ground, disabledContainerColor = Ink.Line, disabledContentColor = Ink.Faint),
+        colors = ButtonDefaults.buttonColors(containerColor = Ink.Red, contentColor = Ink.Ground, disabledContainerColor = Ink.Line, disabledContentColor = Ink.Faint),
     ) { Text(label, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, fontFamily = FontFamily.Monospace) }
 }
 

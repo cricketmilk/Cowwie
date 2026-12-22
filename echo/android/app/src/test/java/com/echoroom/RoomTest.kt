@@ -50,7 +50,7 @@ class RoomTest {
     }
 
     @Test fun `the share card is a picture of the right size`() {
-        val bmp = Card.draw("example.com/04", "SIGNAL_04")
+        val bmp = Card.draw(org.robolectric.RuntimeEnvironment.getApplication(), "example.com/04", "MIDNIGHT LINK")
         assertEquals(1080, bmp.width)
         assertEquals(1350, bmp.height)
         val out = File("build/outputs/card").apply { mkdirs() }

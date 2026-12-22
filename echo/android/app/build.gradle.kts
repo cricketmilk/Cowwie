@@ -12,8 +12,8 @@ android {
         applicationId = "com.echoroom"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.3.0"
+        versionCode = 3
+        versionName = "0.4.0"
     }
 
     // One fixed key for every debug build, wherever it is built, so each build
