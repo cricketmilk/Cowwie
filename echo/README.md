@@ -11,7 +11,7 @@ ESP32-S3) unchanged.
 
 ```
 echo-room/          the WordPress plugin (this is what goes on the site)
-  room.php          the whole room: one page, 56 KB with its two pictures inside, nothing loaded from anywhere
+  room.php          the whole room: one page, 240 KB with its pictures and lettering inside, nothing loaded from anywhere
   echo-core.php     the rules of the room; no WordPress in it
   api.php           the quick door: the same API without starting WordPress
   echo-room.php     launch and vanish, /04 and /api/echo, the phone's control address, the settings screen
@@ -24,19 +24,31 @@ test/               one test that every implementation must pass, and a two-phon
 
 ## The look
 
-Black, cream and one red, from the artwork in `art/`. Everyone who arrives is
-one of twelve creatures (cat, ghost, raven, goat, frog, bunny, skull, moth,
-snake, dragon, owl, spider) with a number: *Moth 07*. The creature is drawn
-from the browser's session, so it survives a reload, and it is the face beside
-each message. The door shows the title art and one button.
+The page is built to the chat mock-up in `art/source-chat.gif`: a cream frame,
+the *Midnight Chat* title strip with the cat looking over the edge, a rail of
+faces down the left, bubbles in cream and red, the pill to type in, and three
+tabs.
+
+- **Squigglevision.** The source images are four-frame animations whose lines
+  wobble. Every picture cut from them keeps its four frames, and everything
+  the page draws itself (the frame, the panel, the bubbles, the buttons, the
+  words) is redrawn through four matching wobbles about five times a second.
+  It stops for anyone whose phone asks for reduced motion.
+- **Creatures.** Everyone who arrives is one of twelve (cat, ghost, raven,
+  goat, frog, bunny, skull, moth, snake, dragon, owl, spider) with a number:
+  *Moth 07*. It is drawn from the browser's session, so it survives a reload.
+- **The rail** shows who is here now, you first on red. The **+** hands the
+  room's address to the phone's share sheet.
+- **Chat / Friends / Profile.** Friends lists who is here by name. Profile
+  shows your creature and lets you be someone else.
+- **Lettering** is Patrick Hand (Open Font License), inside the page.
 
 To change the page, edit `art/page.src.html` and run `python3 art/build.py`.
-To change the pictures, replace `art/source-avatars.gif` or
-`art/source-title.gif`, adjust the boxes at the top of `build.py` if the
-creatures have moved, and run `python3 art/build.py --cut`. The creature names
-are listed in the same order in the page, `echo-core.php` and
-`pocket/server.js`. The title art carries the words "Midnight Link"; the name
-at the top of the room is the one set in the app.
+To change the pictures, replace the source images, adjust the boxes at the top
+of `build.py` if things have moved, and run `python3 art/build.py --cut`. The
+creature names are listed in the same order in the page, `echo-core.php` and
+`pocket/server.js`. The title art carries the words "Midnight Link" and
+"Midnight Chat"; the name beside the star is the one set in the app.
 
 The folders and the plugin are still called `echo-room`; only what people see
 is Midnight Link.
@@ -127,7 +139,7 @@ open. Two verbs on one address:
 
 | | |
 |---|---|
-| `GET /api/echo?s=<session>&since=<id>` | `{now, ttl, open, here, you, tag, note, messages:[{id, t, h, m}]}`. `tag` is the room's name and `note` its opening line. `here` is the number of sessions that polled in the last 30 seconds; `you` is the caller's handle; `since` limits the answer to newer messages. |
+| `GET /api/echo?s=<session>&since=<id>` | `{now, ttl, open, here, you, tag, note, who, messages:[{id, t, h, m}]}`. `tag` is the room's name, `note` its opening line, and `who` the handles of up to 24 of those present. `here` is the number of sessions that polled in the last 30 seconds; `you` is the caller's handle; `since` limits the answer to newer messages. |
 | `POST /api/echo` with JSON `{"s":"<session>","m":"<text>"}` | `{ok, id}`, or `429 {error:"slow", wait:<ms>}`, `400` for nothing to say, `403` when closed, `415` if not JSON. |
 
 - `<session>` is 32 hex characters the page makes up and keeps in the browser.

@@ -100,7 +100,8 @@ function room(method, query, raw, ctype, ip) {
     st.r.set(iph, stamps);
     return [200, { ok: true, id }];
   }
-  return [200, { now, ttl: cfg.ttl * 1000, open: cfg.open, here: st.p.size, you, tag: cfg.tag, note: cfg.note, messages: st.m.filter((m) => m.id > since) }];
+  return [200, { now, ttl: cfg.ttl * 1000, open: cfg.open, here: st.p.size, you, tag: cfg.tag, note: cfg.note,
+    who: [...st.p.keys()].slice(0, 24).map(handle), messages: st.m.filter((m) => m.id > since) }];
 }
 
 // The page is the plugin's own file: beside this script on the device, or in the repo's echo-room/.
@@ -129,7 +130,7 @@ const server = http.createServer((req, res) => {
   const html = page().replace('<style>', `<style nonce="${nonce}">`).replace('<script>', `<script nonce="${nonce}">`);
   res.writeHead(200, {
     ...quiet, 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   });
   res.end(req.method === 'HEAD' ? undefined : html);
 });

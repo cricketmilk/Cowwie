@@ -1,37 +1,79 @@
 #!/usr/bin/env python3
-"""Builds echo-room/room.php from art/page.src.html, with the two pictures written into it
-so the room stays one file that needs nothing else. Run after changing the page or the art:
+"""Builds echo-room/room.php from art/page.src.html, with the pictures and the lettering written
+into it so the room stays one file that needs nothing else. Run after changing the page or the art:
 
     python3 art/build.py            # rebuild the page
-    python3 art/build.py --cut      # first re-cut avatars.webp and hero.webp from the source images (needs Pillow)
+    python3 art/build.py --cut      # first re-cut the pictures from the source images (needs Pillow)
+
+The source images are four-frame animations (the lines wobble). Every picture cut from them
+keeps its four frames, so the wobble is in the page too.
 """
 import base64, pathlib, sys
 
 here = pathlib.Path(__file__).resolve().parent
 
-# name, centre x, centre y, size: where each creature sits on source-avatars.gif.
-# The order is the order of WHO in the page and of the word lists in echo-core.php and pocket/server.js.
-BOXES = [('CAT', 112, 100, 188), ('GHOST', 294, 98, 152), ('RAVEN', 466, 108, 176), ('GOAT', 662, 108, 178),
-         ('FROG', 99, 266, 156), ('BUNNY', 280, 262, 152), ('SKULL', 457, 266, 142), ('MOTH', 655, 270, 176),
-         ('SNAKE', 103, 420, 160), ('DRAGON', 295, 426, 170), ('OWL', 470, 422, 156), ('SPIDER', 655, 430, 166)]
+# centre x, centre y, size: where each creature sits on source-avatars.gif. The order is the
+# order of WHO in the page and of the word lists in echo-core.php and pocket/server.js:
+# cat ghost raven goat / frog bunny skull moth / snake dragon owl spider
+BOXES = [(112, 100, 188), (294, 98, 152), (466, 108, 176), (662, 108, 178),
+         (99, 266, 156), (280, 262, 152), (457, 266, 142), (655, 270, 176),
+         (103, 420, 160), (295, 426, 170), (470, 422, 156), (655, 430, 166)]
+# On source-chat.gif: the title strip, things in it that belong to the mock-up's phone and not to
+# the room (the clock, the signal bars), and the tab pictures: chat, friends, profile, plus.
+HEADER = (60, 18, 612, 141)
+BLANK = [(95, 10, 160, 46), (485, 10, 612, 44)]
+ICONS = [(176, 498, 252, 534), (348, 498, 394, 536), (503, 498, 547, 534), (86, 470, 136, 522)]
 
 if '--cut' in sys.argv:
-    from PIL import Image
-    sheet = Image.open(here / 'source-avatars.gif').convert('RGB')
-    cell = 88
-    out = Image.new('RGB', (cell * 4, cell * 3))
-    for i, (_, cx, cy, s) in enumerate(BOXES):
-        c = sheet.crop((int(cx - s / 2), int(cy - s / 2), int(cx + s / 2), int(cy + s / 2))).resize((cell, cell), Image.LANCZOS)
-        out.paste(c, ((i % 4) * cell, (i // 4) * cell))
-    out.save(here / 'avatars.webp', quality=62, method=6)
-    hero = Image.open(here / 'source-title.gif').convert('RGB').crop((0, 0, 764, 408))
-    hero.resize((600, 320), Image.LANCZOS).save(here / 'hero.webp', quality=58, method=6)
+    from PIL import Image, ImageDraw
 
-def data(name):
-    return 'data:image/webp;base64,' + base64.b64encode((here / name).read_bytes()).decode()
+    def frames(name):
+        im = Image.open(here / name)
+        out = []
+        for f in range(im.n_frames):
+            im.seek(f)
+            out.append(im.convert('RGB'))
+        return out
+
+    def save(name, fr, ms, quality):
+        fr[0].save(here / name, save_all=True, append_images=fr[1:], duration=ms, loop=0, quality=quality, method=6, minimize_size=True)
+
+    def square(im, size):
+        s = max(im.size)
+        sq = Image.new('RGB', (s, s))
+        sq.paste(im, ((s - im.width) // 2, (s - im.height) // 2))
+        return sq.resize((size, size), Image.LANCZOS)
+
+    sheets = []
+    for sheet in frames('source-avatars.gif'):
+        sp = Image.new('RGB', (80 * 4, 80 * 3))
+        for i, (cx, cy, s) in enumerate(BOXES):
+            sp.paste(square(sheet.crop((int(cx - s / 2), int(cy - s / 2), int(cx + s / 2), int(cy + s / 2))), 80), ((i % 4) * 80, (i // 4) * 80))
+        sheets.append(sp)
+    save('avatars.webp', sheets, 180, 55)
+    save('hero.webp', [f.crop((0, 0, 764, 408)).resize((560, 299), Image.LANCZOS) for f in frames('source-title.gif')], 350, 50)
+
+    heads, strips = [], []
+    for f in frames('source-chat.gif'):
+        d = ImageDraw.Draw(f)
+        for b in BLANK:
+            d.rectangle(b, fill=(0, 0, 0))
+        heads.append(f.crop(HEADER))
+        st = Image.new('RGB', (48 * 4, 48))
+        for i, b in enumerate(ICONS):
+            st.paste(square(f.crop(b), 48), (i * 48, 0))
+        strips.append(st)
+    save('header.webp', heads, 180, 60)
+    save('icons.webp', strips, 180, 60)
+
+def data(name, mime):
+    return 'data:' + mime + ';base64,' + base64.b64encode((here / name).read_bytes()).decode()
 
 page = (here / 'page.src.html').read_text()
-page = page.replace('{{AVATARS}}', data('avatars.webp')).replace('{{HERO}}', data('hero.webp'))
+for mark, name, mime in [('AVATARS', 'avatars.webp', 'image/webp'), ('HERO', 'hero.webp', 'image/webp'),
+                         ('HEADER', 'header.webp', 'image/webp'), ('ICONS', 'icons.webp', 'image/webp'),
+                         ('FONT', 'patrick-hand-latin.woff2', 'font/woff2')]:
+    page = page.replace('{{' + mark + '}}', data(name, mime))
 guard = "<?php http_response_code(404); exit; /* asked for directly, this file is not here; the plugin and pocket/server.js send everything after this line */ ?>\n"
 (here.parent / 'echo-room' / 'room.php').write_text(guard + page)
 print('room.php', len(guard + page), 'bytes')

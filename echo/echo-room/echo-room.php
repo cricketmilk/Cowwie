@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Echo Room
  * Description: A small anonymous terminal chat at one short address on this site. It does not exist until you launch it, and it is gone the moment you say so. Messages expire.
- * Version: 0.4.0
+ * Version: 0.5.0
  * Requires PHP: 7.2
  * License: MIT
  */
@@ -240,7 +240,7 @@ function echo_room_serve_page($api) {
     echo_room_quiet_headers();
     header('Content-Type: text/html; charset=utf-8');
     header('X-Frame-Options: DENY');
-    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; img-src data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     echo $html;
     exit;
 }

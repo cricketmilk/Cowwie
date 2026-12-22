@@ -188,7 +188,12 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
             $st['q'][$who] = $now;
             $stamps[] = $now;
             $st['r'][$iph] = $stamps;
-            $out = array(200, array('ok' => true, 'id' => $id));
+            // The creatures present, for the faces down the side of the page. Names only, and no more than two dozen.
+        $who = array();
+        foreach (array_slice(array_keys($st['p']), 0, 24) as $k) {
+            $who[] = echo_room_handle($st['k'], (string) $k);
+        }
+        $out = array(200, array('ok' => true, 'id' => $id));
         }
     } else {
         $new = array();
@@ -197,10 +202,15 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
                 $new[] = $m;
             }
         }
+        // The creatures present, for the faces down the side of the page. Names only, and no more than two dozen.
+        $who = array();
+        foreach (array_slice(array_keys($st['p']), 0, 24) as $k) {
+            $who[] = echo_room_handle($st['k'], (string) $k);
+        }
         $out = array(200, array(
             'now' => $now, 'ttl' => $cfg['ttl'] * 1000, 'open' => (bool) $cfg['open'],
             'here' => count($st['p']), 'you' => $you, 'tag' => (string) $cfg['tag'], 'note' => (string) $cfg['note'],
-            'messages' => $new,
+            'who' => $who, 'messages' => $new,
         ));
     }
 
