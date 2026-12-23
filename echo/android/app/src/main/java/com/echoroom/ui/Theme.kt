@@ -6,7 +6,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import com.echoroom.R
 
 /** The room's own look, taken from its artwork: black, cream and one red. */
 object Ink {
@@ -20,6 +22,9 @@ object Ink {
     val Warn = Color(0xFFE8C66A)
 }
 
+/** Patrick Hand (Open Font License): the nearest thing to the artwork's own lettering. */
+val Hand = FontFamily(Font(R.font.patrick_hand))
+
 @Composable
 fun EchoTheme(content: @Composable () -> Unit) {
     val scheme = darkColorScheme(
@@ -31,7 +36,7 @@ fun EchoTheme(content: @Composable () -> Unit) {
         outline = Ink.Line, error = Ink.Warn,
     )
     val base = Typography()
-    fun TextStyle.mono() = copy(fontFamily = FontFamily.Monospace)
+    fun TextStyle.mono() = copy(fontFamily = Hand)
     val type = Typography(
         titleLarge = base.titleLarge.mono(), titleMedium = base.titleMedium.mono(),
         bodyLarge = base.bodyLarge.mono(), bodyMedium = base.bodyMedium.mono(), bodySmall = base.bodySmall.mono(),

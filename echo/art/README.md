@@ -4,3 +4,7 @@ owner's own artwork (four-frame animations: `source-title.gif`, `source-avatars.
 
 `patrick-hand-latin.woff2` is Patrick Hand by Patrick Wagesreiter, the Latin subset as served by
 Google Fonts, under the SIL Open Font License 1.1 (https://openfontlicense.org).
+
+`build.py --cut` also writes the app's copies: the title strip and title art as four separate
+frames each, and the launcher's cat, into `android/app/src/main/res/drawable-nodpi/`. The app's
+`res/font/patrick_hand.ttf` is the same Patrick Hand, same licence.

@@ -28,15 +28,15 @@ class ScreenshotTest {
 
     private val details = Details("04", "MIDNIGHT LINK", "the last train has gone", 45, true)
 
-    @Test fun unpaired() = shot("unpaired", ScreenState())
+    @Test fun unpaired() = shot("unpaired", ScreenState(still = true))
 
     @Test fun notThere() = shot("not-there", ScreenState(
-        site = "https://example.com/", details = details,
+        site = "https://example.com/", details = details, still = true,
         status = RoomStatus(false, details, 0, 0, 0, "https://example.com/04", ""),
     ))
 
     @Test fun live() = shot("live", ScreenState(
-        site = "https://example.com/", details = details, zone = ZoneId.of("UTC"),
+        site = "https://example.com/", details = details, zone = ZoneId.of("UTC"), still = true,
         status = RoomStatus(true, details, 1_800_000_000, 3, 12, "https://example.com/04", ""),
     ))
 }

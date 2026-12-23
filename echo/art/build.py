@@ -66,6 +66,19 @@ if '--cut' in sys.argv:
     save('header.webp', heads, 180, 60)
     save('icons.webp', strips, 180, 60)
 
+    # The phone app shows the same pictures. Android wants each frame as its own file.
+    res = here.parent / 'android' / 'app' / 'src' / 'main' / 'res' / 'drawable-nodpi'
+    hero_frames = [f.crop((0, 0, 764, 408)) for f in frames('source-title.gif')]
+    for i in range(4):
+        heads[i].save(res / f'header_{i}.webp', quality=80, method=6)
+        hero_frames[i].save(res / f'hero_{i}.webp', quality=78, method=6)
+    # The launcher icon: the cat, inside the safe middle of the 108 dp square.
+    cx, cy, size = BOXES[0]
+    cat = frames('source-avatars.gif')[0].crop((int(cx - size / 2), int(cy - size / 2), int(cx + size / 2), int(cy + size / 2)))
+    icon = Image.new('RGB', (432, 432))
+    icon.paste(cat.resize((250, 250), Image.LANCZOS), (91, 91))
+    icon.save(res / 'ic_cat.webp', quality=90, method=6)
+
 def data(name, mime):
     return 'data:' + mime + ';base64,' + base64.b64encode((here / name).read_bytes()).decode()
 
