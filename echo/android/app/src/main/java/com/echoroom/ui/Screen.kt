@@ -56,7 +56,7 @@ data class ScreenState(
     val busy: Boolean = false,
     val problem: String = "",
     val zone: ZoneId = ZoneId.systemDefault(),
-    val still: Boolean = false,        // hold the wobble on one frame (for pictures of the screen)
+    val hold: Int? = null,             // hold the wobble on this drawing (for pictures of the screen)
 )
 
 class Actions(
@@ -81,7 +81,7 @@ private val Green = Color(0xFF58C16A)
  */
 @Composable
 fun RoomScreen(s: ScreenState, a: Actions) {
-    CompositionLocalProvider(LocalFrame provides rememberFrame(s.still)) {
+    CompositionLocalProvider(LocalFrame provides rememberFrame(s.hold)) {
         Column(
             Modifier.fillMaxSize().background(Ink.Ground).systemBarsPadding().imePadding().padding(5.dp)
                 .squiggle(stroke = Ink.Text, radius = 28.dp, width = 3.dp).padding(horizontal = 9.dp, vertical = 10.dp),

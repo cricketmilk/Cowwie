@@ -32,7 +32,8 @@ tabs.
 - **Squigglevision.** The source images are four-frame animations whose lines
   wobble. Every picture cut from them keeps its four frames, and everything
   the page draws itself (the frame, the panel, the bubbles, the buttons, the
-  words) is redrawn through four matching wobbles about five times a second.
+  words) is redrawn through four matching wobbles, three a second: lines sway the
+  most, words only slightly, so they stay easy to read.
   It stops for anyone whose phone asks for reduced motion.
 - **Creatures.** Everyone who arrives is one of twelve (cat, ghost, raven,
   goat, frog, bunny, skull, moth, snake, dragon, owl, spider) with a number:

@@ -1,6 +1,9 @@
 package com.echoroom.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import com.echoroom.Details
@@ -28,15 +31,28 @@ class ScreenshotTest {
 
     private val details = Details("04", "MIDNIGHT LINK", "the last train has gone", 45, true)
 
-    @Test fun unpaired() = shot("unpaired", ScreenState(still = true))
+    @Test fun unpaired() = shot("unpaired", ScreenState(hold = 0))
 
     @Test fun notThere() = shot("not-there", ScreenState(
-        site = "https://example.com/", details = details, still = true,
+        site = "https://example.com/", details = details, hold = 0,
         status = RoomStatus(false, details, 0, 0, 0, "https://example.com/04", ""),
     ))
 
-    @Test fun live() = shot("live", ScreenState(
-        site = "https://example.com/", details = details, zone = ZoneId.of("UTC"), still = true,
+    private fun liveAt(drawing: Int) = ScreenState(
+        site = "https://example.com/", details = details, zone = ZoneId.of("UTC"), hold = drawing,
         status = RoomStatus(true, details, 1_800_000_000, 3, 12, "https://example.com/04", ""),
-    ))
+    )
+
+    @Test fun live() = shot("live", liveAt(0))
+
+    /** The eight drawings of the wobble, one picture each, to be flicked through. */
+    @Test fun wobble() {
+        var drawing by mutableIntStateOf(0)
+        rule.setContent { EchoTheme { RoomScreen(liveAt(drawing), Actions()) } }
+        for (i in 0 until 8) {
+            drawing = i
+            rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/outputs/roborazzi/wobble-$i.png")
+        }
+    }
 }

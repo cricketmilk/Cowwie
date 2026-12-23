@@ -12,18 +12,23 @@
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
 body{display:flex;flex-direction:column;height:100dvh;padding:14px 13px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:#000;color:var(--c);font:bold 19px/1.25 H,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
-/* Squigglevision: the same shapes redrawn through four slightly different wobbles, about five times a second,
-   in step with the four frames of the artwork. */
+/* Squigglevision: every line is drawn four slightly different ways and the four are shown in turn, three a second,
+   in step with the four frames of the artwork. Lines sway the most; words only a little, so they stay easy to read.
+   The pictures are left alone: they bring their own four frames. */
 .fx{position:absolute;width:0;height:0}
 @keyframes sq{0%{filter:url(#q0)}25%{filter:url(#q1)}50%{filter:url(#q2)}75%{filter:url(#q3)}}
-.sq{animation:sq .72s steps(1) infinite}
-@media(prefers-reduced-motion:reduce){.sq{animation:none}}
+@keyframes st{0%{filter:url(#t0)}25%{filter:url(#t1)}50%{filter:url(#t2)}75%{filter:url(#t3)}}
+#frame,#panel:before,#rail:after,form:before,#send,.pill,.m p,.me{filter:url(#q0);animation:sq 1.28s steps(1) infinite}
+#bar,.s,.m b,#low,#tabs,h2,.row span,#you p,#door p{filter:url(#t0);animation:st 1.28s steps(1) infinite}
+@media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important}}
 #frame{position:fixed;inset:5px;z-index:1;border:3px solid var(--c);border-radius:30px;pointer-events:none}
 #top{flex:none;width:100%;aspect-ratio:552/123;background:url({{HEADER}}) center/100% 100% no-repeat}
-#panel{flex:1;min-height:0;display:flex;margin:-1.6% 1.3% 0;border:3px solid var(--c);border-top:0;border-radius:0 0 22px 22px}
+#panel{position:relative;flex:1;min-height:0;display:flex;margin:-1.6% 1.3% 0;padding:0 3px 3px}
+#panel:before,form:before{content:"";position:absolute;inset:0;pointer-events:none;border:3px solid var(--c);border-top:0;border-radius:0 0 22px 22px}
 .av{flex:none;display:block;width:42px;height:42px;border-radius:50%;background:#000 var(--av) 0 0/400% 300%}
 .ring{border:2px solid var(--c)}
-#rail{flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;width:62px;padding:12px 0;margin:8px 0;border-right:2px solid var(--c);overflow:hidden}
+#rail{flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative;width:64px;padding:12px 6px 12px 0;margin:8px 0;overflow:hidden}
+#rail:after{content:"";position:absolute;right:4px;top:0;bottom:0;width:2px;background:var(--c)}
 #rail .av{width:44px;height:44px;border-radius:12px}
 #rail .me{border:4px solid var(--r);background-color:var(--r)}
 #plus{flex:none;width:40px;height:40px;margin-top:auto;padding:0;border:0;background:#000 var(--ic) 100% 0/400% 100%;cursor:pointer}
@@ -45,7 +50,8 @@ main,.tab{flex:1;min-height:0;overflow-y:auto;overflow-wrap:anywhere;padding:4px
 .mine b{margin:0 12px 2px 0}
 .mine p{border-radius:18px 16px 5px 17px;background:var(--r);text-align:left}
 #low{flex:none;display:flex;justify-content:space-between;min-height:20px;padding:0 6px;font-size:14px;color:var(--d)}
-form{flex:none;display:flex;align-items:center;gap:7px;padding:5px;border:2px solid var(--c);border-radius:30px}
+form{position:relative;flex:none;display:flex;align-items:center;gap:7px;padding:7px}
+form:before{border:2px solid var(--c);border-radius:30px}
 form .av{width:38px;height:38px}
 input{flex:1;min-width:0;height:40px;padding:0 12px;font-weight:bold;background:var(--c);border:0;border-radius:16px;outline:0;color:#000;font:inherit;caret-color:var(--r)}
 input::placeholder{color:#000;opacity:.75}
@@ -71,19 +77,23 @@ h2{margin:6px 4px 12px;font-size:20px;font-weight:400}
 </head>
 <body>
 <svg class="fx" aria-hidden="true"><defs>
-<filter id="q0"><feTurbulence baseFrequency=".02" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
-<filter id="q1"><feTurbulence baseFrequency=".02" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
-<filter id="q2"><feTurbulence baseFrequency=".02" numOctaves="2" seed="13"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
-<filter id="q3"><feTurbulence baseFrequency=".02" numOctaves="2" seed="21"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+<filter id="q0" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="q1" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="q2" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="2" seed="19"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="q3" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="2" seed="27"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="t0" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="t1" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="t2" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="2" seed="19"/><feDisplacementMap in="SourceGraphic" scale="2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="t3" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="2" seed="27"/><feDisplacementMap in="SourceGraphic" scale="2" xChannelSelector="R" yChannelSelector="G"/></filter>
 </defs></svg>
 <section id="door">
 <div id="hero" role="img" aria-label="Midnight Link. A secret chat for strangers. Get close. Say hi."></div>
 <p id="terms">Whoever is nearby can read what you write here. Nothing is kept.</p>
-<button id="go" class="pill sq" type="button">COME IN</button>
+<button id="go" class="pill" type="button">COME IN</button>
 </section>
-<div id="frame" class="sq"></div>
+<div id="frame"></div>
 <div id="top" role="img" aria-label="Midnight Chat"></div>
-<div id="panel" class="sq">
+<div id="panel">
 <nav id="rail" aria-label="Who is here"></nav>
 <div id="pane">
 <div id="bar"><span id="tag">&middot;</span><span id="here">&middot;</span></div>
@@ -94,7 +104,7 @@ h2{margin:6px 4px 12px;font-size:20px;font-weight:400}
 <form id="f" autocomplete="off"><i class="av" id="me"></i><input id="m" maxlength="200" enterkeyhint="send" autocapitalize="sentences" placeholder="Type a message..." aria-label="Message"><button id="send" aria-label="Send">&gt;</button></form>
 </div>
 </div>
-<nav id="tabs" class="sq"><button class="on" type="button"><i></i>CHAT</button><button type="button"><i></i>FRIENDS</button><button type="button"><i></i>PROFILE</button></nav>
+<nav id="tabs"><button class="on" type="button"><i></i>CHAT</button><button type="button"><i></i>FRIENDS</button><button type="button"><i></i>PROFILE</button></nav>
 <script>
 (function(){
 // FAST, where the site has one, is the same API without the cost of starting WordPress for every poll.

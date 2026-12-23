@@ -6,7 +6,7 @@ into it so the room stays one file that needs nothing else. Run after changing t
     python3 art/build.py --cut      # first re-cut the pictures from the source images (needs Pillow)
 
 The source images are four-frame animations (the lines wobble). Every picture cut from them
-keeps its four frames, so the wobble is in the page too.
+keeps its four frames, so the wobble is in the page too, slowed to the page's pace.
 """
 import base64, pathlib, sys
 
@@ -22,6 +22,9 @@ BOXES = [(112, 100, 188), (294, 98, 152), (466, 108, 176), (662, 108, 178),
 # the room (the clock, the signal bars), and the tab pictures: chat, friends, profile, plus.
 HEADER = (60, 18, 612, 141)
 BLANK = [(95, 10, 160, 46), (485, 10, 612, 44)]
+# How long each of the four frames is shown, in milliseconds. The page (the 1.28s in its style
+# sheet is four of these) and the app (Squiggle.kt) keep the same pace.
+PACE = 320
 ICONS = [(176, 498, 252, 534), (348, 498, 394, 536), (503, 498, 547, 534), (86, 470, 136, 522)]
 
 if '--cut' in sys.argv:
@@ -50,8 +53,8 @@ if '--cut' in sys.argv:
         for i, (cx, cy, s) in enumerate(BOXES):
             sp.paste(square(sheet.crop((int(cx - s / 2), int(cy - s / 2), int(cx + s / 2), int(cy + s / 2))), 80), ((i % 4) * 80, (i // 4) * 80))
         sheets.append(sp)
-    save('avatars.webp', sheets, 180, 55)
-    save('hero.webp', [f.crop((0, 0, 764, 408)).resize((560, 299), Image.LANCZOS) for f in frames('source-title.gif')], 350, 50)
+    save('avatars.webp', sheets, PACE, 55)
+    save('hero.webp', [f.crop((0, 0, 764, 408)).resize((560, 299), Image.LANCZOS) for f in frames('source-title.gif')], PACE, 50)
 
     heads, strips = [], []
     for f in frames('source-chat.gif'):
@@ -63,8 +66,8 @@ if '--cut' in sys.argv:
         for i, b in enumerate(ICONS):
             st.paste(square(f.crop(b), 48), (i * 48, 0))
         strips.append(st)
-    save('header.webp', heads, 180, 60)
-    save('icons.webp', strips, 180, 60)
+    save('header.webp', heads, PACE, 60)
+    save('icons.webp', strips, PACE, 60)
 
     # The phone app shows the same pictures. Android wants each frame as its own file.
     res = here.parent / 'android' / 'app' / 'src' / 'main' / 'res' / 'drawable-nodpi'
