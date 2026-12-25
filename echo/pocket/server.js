@@ -2,12 +2,17 @@
 // The same room as echo-room/echo-core.php, held in memory, for a Raspberry Pi
 // (or for trying the page on your own computer). Node built-ins only.
 //
-//   node pocket/server.js            http://localhost:8040
+//   node pocket/server.js            http://localhost:8040, and this computer's address on the network
 //   PORT=80 node pocket/server.js    on the device
 //
 // Every address that is not the API answers with the page, so once the device
 // is its own Wi-Fi network and its DNS points every name here, whatever a phone
-// asks for first is the room.
+// asks for first is the room. A request that arrives under some other site's
+// name (a phone checking whether it is online) is sent to the room's own
+// address first, so the phone's "sign in to network" sheet opens on it.
+//
+// Started in a terminal, it prints the addresses to hand out, a code to scan,
+// and takes a few words typed at it: wipe, close, open, name ..., note ..., who, quit.
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -112,8 +117,18 @@ const page = () => fs.readFileSync(pagePath, 'utf8').replace(/^<\?php[^\n]*\n/, 
 
 const quiet = { 'Cache-Control': 'no-store, max-age=0', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 
+const port = Number(process.env.PORT) || 8040;
+// Names this computer may rightly be asked for by. Anything else is a phone looking for another site.
+const ours = (host) => /^(localhost|\[[0-9a-f:.]+\]|[0-9.]+|[a-z0-9-]+\.local)$/i.test(host) || host === (process.env.ECHO_HOST || '').toLowerCase();
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  const host = String(req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
+  const here = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
+  if (host && !ours(host) && /^[0-9.]+$/.test(here)) {
+    res.writeHead(302, { ...quiet, Location: `http://${here}${port === 80 ? '' : ':' + port}/` });
+    return res.end();
+  }
   if (url.pathname === '/api/echo') {
     let raw = '', over = false;
     req.setEncoding('utf8');
@@ -135,5 +150,53 @@ const server = http.createServer((req, res) => {
   res.end(req.method === 'HEAD' ? undefined : html);
 });
 
-const port = Number(process.env.PORT) || 8040;
-server.listen(port, () => console.log(`echo room on http://localhost:${port}  (messages last ${cfg.ttl / 60} min)`));
+// This computer's addresses on the networks it is joined to: what a phone beside it can reach.
+function addresses() {
+  const out = [];
+  for (const list of Object.values(require('os').networkInterfaces())) {
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(`http://${a.address}${port === 80 ? '' : ':' + port}`);
+  }
+  return out;
+}
+
+// The address as a code to scan, drawn with blocks: light on dark, as a terminal usually is.
+function code(text) {
+  const lib = [path.join(__dirname, 'qrcode.js'), path.join(__dirname, '..', 'echo-room', 'qrcode.js')].find((p) => fs.existsSync(p));
+  if (!lib) return '';
+  const qr = require(lib)(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), dark = (r, c) => r >= 0 && c >= 0 && r < n && c < n && qr.isDark(r, c);
+  let out = '';
+  for (let r = -2; r < n + 2; r += 2) {
+    out += '  ';
+    for (let c = -2; c < n + 2; c++) out += dark(r, c) ? (dark(r + 1, c) ? ' ' : '\u2584') : (dark(r + 1, c) ? '\u2580' : '\u2588');
+    out += '\n';
+  }
+  return out;
+}
+
+server.listen(port, () => {
+  const near = addresses();
+  console.log(`${cfg.tag} is up. Messages last ${cfg.ttl / 60} min. On this computer: http://localhost:${port}`);
+  if (!near.length) console.log('This computer is on no network, so only it can reach the room.');
+  else console.log('For phones on the same network:\n  ' + near.join('\n  '));
+  if (near.length && (process.stdout.isTTY || process.env.ECHO_CODE === '1')) console.log('\n' + code(near[0]));
+});
+
+// The host's hand on the room, from the terminal it was started in.
+if (process.stdin.isTTY || process.env.ECHO_CONSOLE === '1') {
+  const rl = require('readline').createInterface({ input: process.stdin });
+  console.log('Type: wipe | close | open | name NEW NAME | note OPENING LINE | who | quit');
+  rl.on('line', (line) => {
+    const [word, ...rest] = line.trim().split(/\s+/);
+    const text = rest.join(' ');
+    if (word === 'wipe') { st.m = []; console.log('every message is gone'); }
+    else if (word === 'close' || word === 'open') { cfg.open = word === 'open'; console.log(cfg.open ? 'taking messages' : 'closed to new messages'); }
+    else if (word === 'name' && text) { cfg.tag = text.toUpperCase().slice(0, 24); console.log('now called ' + cfg.tag); }
+    else if (word === 'note') { cfg.note = text.slice(0, 120); console.log(cfg.note ? 'opening line set' : 'opening line removed'); }
+    else if (word === 'who') console.log(`${st.p.size} here, ${st.m.length} messages`);
+    else if (word === 'quit') { console.log('gone'); process.exit(0); }
+    else if (word) console.log('wipe | close | open | name NEW NAME | note OPENING LINE | who | quit');
+  });
+}

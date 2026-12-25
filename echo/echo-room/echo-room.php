@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Echo Room
  * Description: A small anonymous terminal chat at one short address on this site. It does not exist until you launch it, and it is gone the moment you say so. Messages expire.
- * Version: 0.5.1
+ * Version: 0.5.2
  * Requires PHP: 7.2
  * License: MIT
  */

@@ -34,13 +34,13 @@ import kotlin.math.sin
 
 /**
  * Squigglevision, as in the artwork: every line is drawn a few slightly different ways and the
- * drawings are shown in turn, three a second, so the screen looks hand-drawn and alive.
+ * drawings are shown in turn, two a second, so the screen looks hand-drawn and alive.
  * The pictures bring their own four frames; the shapes drawn here have eight, so their sway
  * takes twice as long to repeat.
  */
 val LocalFrame = compositionLocalOf { 0 }
 
-const val PACE_MS = 320L
+const val PACE_MS = 480L
 private const val DRAWINGS = 8
 
 /** Counts the drawings round and round. Held at [hold] when that is given (pictures of the screen). */
@@ -105,7 +105,7 @@ fun Modifier.squiggle(fill: Color? = null, stroke: Color? = null, radius: Dp = 1
     val frame = LocalFrame.current
     return drawBehind {
         val w = width.toPx()
-        val path = wobbly(size, radius.toPx(), frame, amp = 1.7.dp.toPx(), inset = w + 1.dp.toPx(), dp = 1.dp.toPx())
+        val path = wobbly(size, radius.toPx(), frame, amp = 2.6.dp.toPx(), inset = w + 2.dp.toPx(), dp = 1.dp.toPx())
         if (fill != null) drawPath(path, fill)
         if (stroke != null) drawPath(path, stroke, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }

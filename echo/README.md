@@ -32,7 +32,7 @@ tabs.
 - **Squigglevision.** The source images are four-frame animations whose lines
   wobble. Every picture cut from them keeps its four frames, and everything
   the page draws itself (the frame, the panel, the bubbles, the buttons, the
-  words) is redrawn through four matching wobbles, three a second: lines sway the
+  words) is redrawn through four matching wobbles, two a second: lines sway the
   most, words only slightly, so they stay easy to read.
   It stops for anyone whose phone asks for reduced motion.
 - **Creatures.** Everyone who arrives is one of twelve (cat, ghost, raven,
@@ -198,6 +198,32 @@ Try it on your computer first: `node pocket/server.js`, then
    "sign in to network" check opens the room by itself.
 
 Messages live in memory there, so pulling the power empties the room.
+
+**A laptop**
+
+The same server makes any laptop the room, with no website involved. It needs
+[Node](https://nodejs.org) and this folder: `node pocket/server.js`. It prints
+the addresses phones nearby can use and a code to scan, and takes a few words
+typed at it: `wipe`, `close`, `open`, `name ...`, `note ...`, `who`, `quit`.
+Closing the lid or quitting ends the room and everything in it.
+
+How people reach it depends on whose Wi-Fi it is:
+
+- **The laptop's own network, Linux.** `sudo pocket/laptop-hotspot.sh "MIDNIGHT LINK"`
+  makes an open network with no internet behind it and answers every name with
+  the laptop, so joining the network opens the room by itself. Nobody can use
+  your data because there is none to use. (Written from NetworkManager's
+  documented behaviour; not yet run on a real laptop.)
+- **The laptop's own network, Windows.** Settings > Network > Mobile hotspot,
+  then `set PORT=80` and `node pocket\server.js` in a terminal opened as
+  administrator. The room is at `http://192.168.137.1`. Windows keeps the name
+  service to itself, so the room does not open unasked: people scan the code or
+  type the address. Windows wants an internet connection to share before it
+  will turn the hotspot on, and guests can use it.
+- **Someone else's network** (your phone's hotspot, a cafe): join it with the
+  laptop and hand out the printed address. Everyone has to be on that same
+  network, and on your phone's hotspot that means giving out its password and
+  your data.
 
 **ESP32-S3**: serve `room.php` from flash, without its first line, and port the one function
 `room()` in `pocket/server.js` (about 60 lines; `echo-core.php` is the same
