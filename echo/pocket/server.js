@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+// The same room as echo-room/echo-core.php, held in memory, for a Raspberry Pi
+// (or for trying the page on your own computer). Node built-ins only.
+//
+//   node pocket/server.js            http://localhost:8040, and this computer's address on the network
+//   PORT=80 node pocket/server.js    on the device
+//
+// Every address that is not the API answers with the page, so once the device
+// is its own Wi-Fi network and its DNS points every name here, whatever a phone
+// asks for first is the room. A request that arrives under some other site's
+// name (a phone checking whether it is online) is sent to the room's own
+// address first, so the phone's "sign in to network" sheet opens on it.
+//
+// Started in a terminal, it prints the addresses to hand out, a code to scan,
+// and takes a few words typed at it: wipe, close, open, name ..., note ..., who, quit.
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const cfg = {
+  open: process.env.ECHO_OPEN !== '0',
+  max: 40,
+  ttl: Math.max(1, Number(process.env.ECHO_TTL_MIN) || 45) * 60,
+  len: 200,
+  gap: Number(process.env.ECHO_GAP_MS) || 3000,
+  burst: 8,
+  burstWindow: 20000,
+  presence: 30000,
+  tag: process.env.ECHO_TAG || 'MIDNIGHT LINK',
+  note: process.env.ECHO_NOTE || '',
+};
+// The creatures on the page's avatar sheet, in its order.
+const WORDS = ['CAT', 'GHOST', 'RAVEN', 'GOAT', 'FROG', 'BUNNY', 'SKULL', 'MOTH', 'SNAKE', 'DRAGON', 'OWL', 'SPIDER'];
+
+const st = { k: crypto.randomBytes(16).toString('hex'), last: 0, m: [], p: new Map(), q: new Map(), r: new Map() };
+const mac = (s) => crypto.createHmac('sha256', st.k).update(s).digest();
+
+function handle(who) {
+  const h = mac('handle:' + who);
+  return WORDS[h[0] % WORDS.length] + '_' + String(h[1] % 100).padStart(2, '0');
+}
+
+function clean(s) {
+  if (typeof s !== 'string' || s.length > 4096) return '';
+  s = s.replace(/<\/?[a-z!][^>]*>?/giu, '')
+    .replace(/[\p{Cc}‪-‮⁦-⁩]+/gu, ' ')
+    .replace(/(\p{M}{3})\p{M}+/gu, '$1')
+    .replace(/\s+/gu, ' ').trim();
+  return Array.from(s).slice(0, cfg.len).join('').trim();
+}
+
+// Returns [status, body]. Line for line the same decisions as echo_room_request() in PHP.
+function room(method, query, raw, ctype, ip) {
+  const post = method === 'POST';
+  if (!post && method !== 'GET') return [405, { error: 'method' }];
+  let tok = '', text = '';
+  if (post) {
+    if (!/^application\/json/i.test(ctype || '')) return [415, { error: 'type' }];
+    if (raw.length > 4096) return [413, { error: 'size' }];
+    let body;
+    try { body = JSON.parse(raw); } catch { body = null; }
+    if (!body || typeof body !== 'object') return [400, { error: 'json' }];
+    tok = body.s;
+    text = clean(body.m);
+    if (text === '') return [400, { error: 'empty' }];
+    if (!cfg.open) return [403, { error: 'closed' }];
+  } else {
+    tok = query.get('s');
+  }
+  if (typeof tok !== 'string' || !/^[a-f0-9]{32}$/.test(tok)) tok = '';
+  const sinceRaw = query.get('since') || '';
+  const since = !post && /^[0-9]{1,15}$/.test(sinceRaw) ? Number(sinceRaw) : 0;
+
+  const now = Date.now();
+  const iph = 'i' + mac('ip:' + ip).toString('hex').slice(0, 16);
+  const who = tok ? 's' + mac('tok:' + tok).toString('hex').slice(0, 16) : iph;
+  const you = handle(who);
+
+  st.m = st.m.filter((m) => m.t > now - cfg.ttl * 1000);
+  let fromIp = 0;
+  for (const [k, p] of st.p) {
+    if (p[0] < now - cfg.presence) st.p.delete(k);
+    else if (p[1] === iph) fromIp++;
+  }
+  for (const [k, t] of st.q) if (t < now - cfg.gap) st.q.delete(k);
+  for (const [k, stamps] of st.r) {
+    const live = stamps.filter((t) => t > now - cfg.burstWindow);
+    if (live.length) st.r.set(k, live); else st.r.delete(k);
+  }
+  if (st.p.has(who) || (st.p.size < 500 && fromIp < 60)) st.p.set(who, [now, iph]);
+
+  if (post) {
+    let wait = st.q.has(who) ? st.q.get(who) + cfg.gap - now : 0;
+    const stamps = st.r.get(iph) || [];
+    if (stamps.length >= cfg.burst) wait = Math.max(wait, stamps[0] + cfg.burstWindow - now);
+    if (wait > 0) return [429, { error: 'slow', wait }];
+    const id = Math.max(now, st.last + 1);
+    st.last = id;
+    st.m.push({ id, t: now, h: you, m: text });
+    st.m = st.m.slice(-cfg.max);
+    st.q.set(who, now);
+    stamps.push(now);
+    st.r.set(iph, stamps);
+    return [200, { ok: true, id }];
+  }
+  return [200, { now, ttl: cfg.ttl * 1000, open: cfg.open, here: st.p.size, you, tag: cfg.tag, note: cfg.note,
+    who: [...st.p.keys()].slice(0, 24).map(handle), messages: st.m.filter((m) => m.id > since) }];
+}
+
+// The page is the plugin's own file: beside this script on the device, or in the repo's echo-room/.
+const pagePath = [path.join(__dirname, 'room.php'), path.join(__dirname, '..', 'echo-room', 'room.php')].find((p) => fs.existsSync(p));
+if (!pagePath) { console.error('room.php not found beside server.js'); process.exit(1); }
+// Its first line is only there to hide the file on a PHP site; the page starts after it.
+const page = () => fs.readFileSync(pagePath, 'utf8').replace(/^<\?php[^\n]*\n/, '');
+
+const quiet = { 'Cache-Control': 'no-store, max-age=0', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
+
+const port = Number(process.env.PORT) || 8040;
+// Names this computer may rightly be asked for by. Anything else is a phone looking for another site.
+const ours = (host) => /^(localhost|\[[0-9a-f:.]+\]|[0-9.]+|[a-z0-9-]+\.local)$/i.test(host) || host === (process.env.ECHO_HOST || '').toLowerCase();
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const host = String(req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
+  const here = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
+  if (host && !ours(host) && /^[0-9.]+$/.test(here)) {
+    res.writeHead(302, { ...quiet, Location: `http://${here}${port === 80 ? '' : ':' + port}/` });
+    return res.end();
+  }
+  if (url.pathname === '/api/echo') {
+    let raw = '', over = false;
+    req.setEncoding('utf8');
+    req.on('data', (c) => { if (raw.length + c.length > 8192) over = true; else raw += c; });
+    req.on('end', () => {
+      const [status, body] = over ? [413, { error: 'size' }]
+        : room(req.method, url.searchParams, raw, req.headers['content-type'], req.socket.remoteAddress || '');
+      res.writeHead(status, { ...quiet, 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(body));
+    });
+    return;
+  }
+  const nonce = crypto.randomBytes(18).toString('base64');
+  const html = page().replace('<style>', `<style nonce="${nonce}">`).replace('<script>', `<script nonce="${nonce}">`);
+  res.writeHead(200, {
+    ...quiet, 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+  });
+  res.end(req.method === 'HEAD' ? undefined : html);
+});
+
+// This computer's addresses on the networks it is joined to: what a phone beside it can reach.
+function addresses() {
+  const out = [];
+  for (const list of Object.values(require('os').networkInterfaces())) {
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(`http://${a.address}${port === 80 ? '' : ':' + port}`);
+  }
+  return out;
+}
+
+// The address as a code to scan, drawn with blocks: light on dark, as a terminal usually is.
+function code(text) {
+  const lib = [path.join(__dirname, 'qrcode.js'), path.join(__dirname, '..', 'echo-room', 'qrcode.js')].find((p) => fs.existsSync(p));
+  if (!lib) return '';
+  const qr = require(lib)(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), dark = (r, c) => r >= 0 && c >= 0 && r < n && c < n && qr.isDark(r, c);
+  let out = '';
+  for (let r = -2; r < n + 2; r += 2) {
+    out += '  ';
+    for (let c = -2; c < n + 2; c++) out += dark(r, c) ? (dark(r + 1, c) ? ' ' : '\u2584') : (dark(r + 1, c) ? '\u2580' : '\u2588');
+    out += '\n';
+  }
+  return out;
+}
+
+server.listen(port, () => {
+  const near = addresses();
+  console.log(`${cfg.tag} is up. Messages last ${cfg.ttl / 60} min. On this computer: http://localhost:${port}`);
+  if (!near.length) console.log('This computer is on no network, so only it can reach the room.');
+  else console.log('For phones on the same network:\n  ' + near.join('\n  '));
+  const show = process.stdout.isTTY || process.env.ECHO_CODE === '1';
+  // Where the Wi-Fi is this computer's own and has a password, the code to hand out is the one
+  // that joins it: a phone's camera reads it, joins, and the sign-in sheet opens the room.
+  const wifi = process.env.ECHO_WIFI_NAME, esc = (s) => String(s).replace(/([\\;,:"])/g, '\\$1');
+  if (wifi && show) {
+    console.log(`\nScan to join the Wi-Fi "${wifi}" (password: ${process.env.ECHO_WIFI_PASS || 'none'}). The room should then open by itself:\n`);
+    console.log(code(`WIFI:T:${process.env.ECHO_WIFI_PASS ? 'WPA' : 'nopass'};S:${esc(wifi)};P:${esc(process.env.ECHO_WIFI_PASS || '')};;`));
+    console.log('Already on the Wi-Fi? Scan this, or type the address above:\n');
+  }
+  if (near.length && show) console.log('\n' + code(near.find((a) => a.includes('//192.168.137.')) || near[0]));
+});
+server.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? `Something else on this computer is already using port ${port}. Close it, or start with another PORT.`
+    : e.code === 'EACCES' ? `Port ${port} needs administrator rights.` : String(e));
+  process.exit(1);
+});
+
+// The host's hand on the room, from the terminal it was started in.
+if (process.stdin.isTTY || process.env.ECHO_CONSOLE === '1') {
+  const rl = require('readline').createInterface({ input: process.stdin });
+  console.log('Type: wipe | close | open | name NEW NAME | note OPENING LINE | who | quit');
+  rl.on('line', (line) => {
+    const [word, ...rest] = line.trim().split(/\s+/);
+    const text = rest.join(' ');
+    if (word === 'wipe') { st.m = []; console.log('every message is gone'); }
+    else if (word === 'close' || word === 'open') { cfg.open = word === 'open'; console.log(cfg.open ? 'taking messages' : 'closed to new messages'); }
+    else if (word === 'name' && text) { cfg.tag = text.toUpperCase().slice(0, 24); console.log('now called ' + cfg.tag); }
+    else if (word === 'note') { cfg.note = text.slice(0, 120); console.log(cfg.note ? 'opening line set' : 'opening line removed'); }
+    else if (word === 'who') console.log(`${st.p.size} here, ${st.m.length} messages`);
+    else if (word === 'quit') { console.log('gone'); process.exit(0); }
+    else if (word) console.log('wipe | close | open | name NEW NAME | note OPENING LINE | who | quit');
+  });
+}
