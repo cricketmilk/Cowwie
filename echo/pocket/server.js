@@ -181,7 +181,21 @@ server.listen(port, () => {
   console.log(`${cfg.tag} is up. Messages last ${cfg.ttl / 60} min. On this computer: http://localhost:${port}`);
   if (!near.length) console.log('This computer is on no network, so only it can reach the room.');
   else console.log('For phones on the same network:\n  ' + near.join('\n  '));
-  if (near.length && (process.stdout.isTTY || process.env.ECHO_CODE === '1')) console.log('\n' + code(near[0]));
+  const show = process.stdout.isTTY || process.env.ECHO_CODE === '1';
+  // Where the Wi-Fi is this computer's own and has a password, the code to hand out is the one
+  // that joins it: a phone's camera reads it, joins, and the sign-in sheet opens the room.
+  const wifi = process.env.ECHO_WIFI_NAME, esc = (s) => String(s).replace(/([\\;,:"])/g, '\\$1');
+  if (wifi && show) {
+    console.log(`\nScan to join the Wi-Fi "${wifi}" (password: ${process.env.ECHO_WIFI_PASS || 'none'}). The room should then open by itself:\n`);
+    console.log(code(`WIFI:T:${process.env.ECHO_WIFI_PASS ? 'WPA' : 'nopass'};S:${esc(wifi)};P:${esc(process.env.ECHO_WIFI_PASS || '')};;`));
+    console.log('Already on the Wi-Fi? Scan this, or type the address above:\n');
+  }
+  if (near.length && show) console.log('\n' + code(near.find((a) => a.includes('//192.168.137.')) || near[0]));
+});
+server.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? `Something else on this computer is already using port ${port}. Close it, or start with another PORT.`
+    : e.code === 'EACCES' ? `Port ${port} needs administrator rights.` : String(e));
+  process.exit(1);
 });
 
 // The host's hand on the room, from the terminal it was started in.

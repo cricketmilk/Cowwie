@@ -214,12 +214,19 @@ How people reach it depends on whose Wi-Fi it is:
   the laptop, so joining the network opens the room by itself. Nobody can use
   your data because there is none to use. (Written from NetworkManager's
   documented behaviour; not yet run on a real laptop.)
-- **The laptop's own network, Windows.** Settings > Network > Mobile hotspot,
-  then `set PORT=80` and `node pocket\server.js` in a terminal opened as
-  administrator. The room is at `http://192.168.137.1`. Windows keeps the name
-  service to itself, so the room does not open unasked: people scan the code or
-  type the address. Windows wants an internet connection to share before it
-  will turn the hotspot on, and guests can use it.
+- **The laptop's own network, Windows.** Double-click `pocket\laptop-windows.cmd`
+  (or run it with a name and a password: `laptop-windows.cmd "MIDNIGHT LINK" "saymidnight"`).
+  It turns on Windows' Mobile hotspot under that name, points the addresses
+  phones test their connection with at the laptop, opens the firewall for the
+  room, starts it, and prints a code that joins the Wi-Fi. A phone that scans
+  it joins and should be shown the room by itself. Closing it puts the laptop
+  back. Three things Windows does not allow: its hotspot always has a password
+  (so the password is public here: in the code, or in the name), it shares the
+  laptop's internet with guests, and it only turns on while the laptop is
+  connected to something. (Not yet run on a real laptop. By hand: Settings >
+  Network & internet > Mobile hotspot, then `set PORT=80` and
+  `node pocket\server.js` in a terminal opened as administrator; the room is
+  at `http://192.168.137.1`.)
 - **Someone else's network** (your phone's hotspot, a cafe): join it with the
   laptop and hand out the printed address. Everyone has to be on that same
   network, and on your phone's hotspot that means giving out its password and
