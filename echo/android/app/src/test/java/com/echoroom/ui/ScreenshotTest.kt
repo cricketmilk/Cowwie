@@ -50,6 +50,11 @@ class ScreenshotTest {
         host = com.echoroom.HostStatus(running = true, hotspot = "192.168.167.1", wifi = "192.168.43.12", rooted = true, here = 4, said = 9),
     ))
 
+    @Test fun hostWithoutRoot() = shot("host-no-root", ScreenState(
+        details = details, hold = 0,
+        host = com.echoroom.HostStatus(running = true, hotspot = "192.168.167.1", rooted = false, here = 1, said = 0),
+    ))
+
     /** The eight drawings of the wobble, one picture each, to be flicked through. */
     @Test fun wobble() {
         var drawing by mutableIntStateOf(0)

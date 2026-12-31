@@ -189,6 +189,13 @@ private fun Host(s: ScreenState, h: HostStatus, a: Actions) {
     }
     Say("Changes here take hold at once.", Ink.Faint, 15)
 
+    if (h.running && h.hotspot != null) {
+        Section("for people nearby")
+        Say(if (h.rooted == true) "Joining the hotspot is enough. This is for anyone whose phone does not show the room by itself: they join, then scan."
+            else "Show them this once they have joined the hotspot. It opens the room without typing the address.", Ink.Dim, 17)
+        Code("http://${h.hotspot}:8040/")
+    }
+
     if (h.running) {
         Section("your other phone")
         if (s.pairLink.isEmpty()) {
