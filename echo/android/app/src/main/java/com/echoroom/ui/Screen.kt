@@ -66,6 +66,7 @@ data class ScreenState(
     val zone: ZoneId = ZoneId.systemDefault(),
     val host: HostStatus? = null,      // not null: this phone is, or is about to be, the room itself
     val pairLink: String = "",         // what the other phone scans to become this room's remote
+    val sign: String = "",            // the text for the Bluetooth name; empty means the room's name
     val hold: Int? = null,             // hold the wobble on this drawing (for pictures of the screen)
 )
 
@@ -87,6 +88,7 @@ class Actions(
     val hostWipe: () -> Unit = {},
     val hotspotSettings: () -> Unit = {},
     val bluetoothSign: () -> Unit = {},
+    val editSign: (String) -> Unit = {},
 )
 
 private val Green = Color(0xFF58C16A)
@@ -174,8 +176,6 @@ private fun Host(s: ScreenState, h: HostStatus, a: Actions) {
     if (!h.running) Pill("START THE ROOM") { a.hostStart() }
     Ghost("OPEN HOTSPOT SETTINGS", Modifier.fillMaxWidth()) { a.hotspotSettings() }
     if (h.running) {
-        Ghost("SHOW NAME ON BLUETOOTH", Modifier.fillMaxWidth()) { a.bluetoothSign() }
-        Say("A second sign: the room's name appears in nearby Bluetooth lists for up to an hour. The phone's own name returns when the room ends.", Ink.Faint, 15)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Ghost("WIPE MESSAGES", Modifier.weight(1f)) { a.hostWipe() }
             Ghost("END THE ROOM", Modifier.weight(1f)) { confirmStop = true }
@@ -195,6 +195,14 @@ private fun Host(s: ScreenState, h: HostStatus, a: Actions) {
         }
     }
     Say("Changes apply immediately.", Ink.Faint, 15)
+
+    if (h.running) {
+        Section("bluetooth sign")
+        Say("A second sign. This text appears as a device name in nearby Bluetooth lists for up to an hour. It can be anything: a hint, a greeting, a dare.", Ink.Dim, 17)
+        Field("Sign text (leave empty to use the room name)", s.sign, { a.editSign(it.take(40)) })
+        Ghost("SHOW ON BLUETOOTH", Modifier.fillMaxWidth()) { a.bluetoothSign() }
+        Say("The phone's own Bluetooth name returns when the room ends. Some phones shorten long names in their lists, so the first 20 characters matter most.", Ink.Faint, 15)
+    }
 
     if (h.running && h.hotspot != null) {
         Section("guest code")

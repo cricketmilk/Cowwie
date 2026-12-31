@@ -37,6 +37,10 @@ class Store(context: Context) {
     fun pocketKey(): String? = p.getString("pocket_key", null)
     fun savePocketKey(k: String) = p.edit().putString("pocket_key", k).apply()
 
+    /** The text to show as the Bluetooth name; empty means the room's name. */
+    fun signText(): String = p.getString("bt_text", "") ?: ""
+    fun saveSignText(v: String) = p.edit().putString("bt_text", v).apply()
+
     /** The phone's own Bluetooth name while the room's is shown in its place; null when untouched. */
     fun bluetoothName(): String? = p.getString("bt_name", null)
     fun saveBluetoothName(v: String?) = p.edit().apply { if (v == null) remove("bt_name") else putString("bt_name", v) }.apply()

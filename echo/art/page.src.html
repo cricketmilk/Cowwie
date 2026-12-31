@@ -18,8 +18,8 @@ body{display:flex;flex-direction:column;height:100dvh;padding:17px 16px 12px;pad
 .fx{position:absolute;width:0;height:0}
 @keyframes sq{0%{filter:url(#q0)}25%{filter:url(#q1)}50%{filter:url(#q2)}75%{filter:url(#q3)}}
 @keyframes st{0%{filter:url(#t0)}25%{filter:url(#t1)}50%{filter:url(#t2)}75%{filter:url(#t3)}}
-#frame,#panel:before,#rail:after,form:before,#send,.pill,.m p,.me{filter:url(#q0);animation:sq 1.92s steps(1) infinite}
-#bar,.s,.m b,#low,#tabs,h2,.row span,#you p,#door p{filter:url(#t0);animation:st 1.92s steps(1) infinite}
+#frame,#panel:before,#rail:after,form:before,#send,.pill,.m p,.me,#pick .on{filter:url(#q0);animation:sq 1.92s steps(1) infinite}
+#bar,.s,.m b,#low,#tabs,h2,.row span,#you p,#door p,#door h2{filter:url(#t0);animation:st 1.92s steps(1) infinite}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important}}
 #frame{position:fixed;inset:8px;z-index:1;border:3px solid var(--c);border-radius:30px;pointer-events:none}
 #top{flex:none;width:100%;aspect-ratio:552/123;background:url({{HEADER}}) center/100% 100% no-repeat}
@@ -68,10 +68,15 @@ h2{margin:6px 4px 12px;font-size:20px;font-weight:400}
 #you .av{width:112px;height:112px;margin:8px auto 10px}
 #you p{margin:0 8px 10px;font-size:17px;color:var(--d)}
 .pill{padding:9px 22px;border:2px solid #000;outline:2px solid var(--r);border-radius:26px;background:var(--r);color:#000;font-size:19px;letter-spacing:.06em}
-#door{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:26px;background:#000;text-align:center}
-#hero{width:100%;max-width:520px;aspect-ratio:560/299;background:url({{HERO}}) center/contain no-repeat}
+#door{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:20px 22px;background:#000;text-align:center;overflow-y:auto}
+#pick{display:grid;grid-template-columns:repeat(4,58px);gap:9px}
+#pick button{width:58px;height:58px;padding:0;border:3px solid #000;border-radius:15px;background:#000 var(--av) 0 0/400% 300%}
+#pick .on{border-color:var(--r)}
+#read{max-width:19em;min-height:3.9em;font-size:18px}
+#go:disabled{opacity:.45}
+#hero{flex:none;width:100%;max-width:400px;aspect-ratio:560/299;background:url({{HERO}}) center/contain no-repeat}
 #door p{max-width:26em;font-size:17px;color:var(--d)}
-#go{padding:11px 36px;font-size:23px}
+#go{flex:none;padding:10px 30px;font-size:22px}
 .in #door,.x>*{display:none}
 </style>
 </head>
@@ -88,8 +93,11 @@ h2{margin:6px 4px 12px;font-size:20px;font-weight:400}
 </defs></svg>
 <section id="door">
 <div id="hero" role="img" aria-label="Speqi Freqi. Curio comms for the curious. Get close. Say hi."></div>
+<h2 id="ask">who are you tonight?</h2>
+<div id="pick" role="group" aria-label="Choose a creature"></div>
+<p id="read" aria-live="polite">Twelve creatures. Choose the one that feels like you.</p>
+<button id="go" class="pill" type="button" disabled>CHOOSE A CREATURE</button>
 <p id="terms">Whoever is nearby can read what you write here. Nothing is kept.</p>
-<button id="go" class="pill" type="button">COME IN</button>
 </section>
 <div id="frame"></div>
 <div id="top" role="img" aria-label="Speqi Freqi"></div>
@@ -99,7 +107,7 @@ h2{margin:6px 4px 12px;font-size:20px;font-weight:400}
 <div id="bar"><span id="tag">&middot;</span><span id="here">&middot;</span></div>
 <main id="feed" aria-live="polite"></main>
 <section id="who" class="tab"></section>
-<section id="you" class="tab"><i class="av ring" id="big"></i><h2 id="iam"></h2><p id="rules"></p><p>Your creature is picked for you and stays until the room is swept. Want another?</p><button id="anew" class="pill" type="button">BE SOMEONE ELSE</button></section>
+<section id="you" class="tab"><i class="av ring" id="big"></i><h2 id="iam"></h2><p id="mine"></p><p id="rules"></p><button id="anew" class="pill" type="button">CHOOSE ANOTHER</button></section>
 <div id="low"><span id="st" role="status">finding the room...</span><span id="n">200</span></div>
 <form id="f" autocomplete="off"><i class="av" id="me"></i><input id="m" maxlength="200" enterkeyhint="send" autocapitalize="sentences" placeholder="Type a message..." aria-label="Message"><button id="send" aria-label="Send">&gt;</button></form>
 </div>
@@ -111,9 +119,37 @@ h2{margin:6px 4px 12px;font-size:20px;font-weight:400}
 var API="/api/echo",FAST="",cur=FAST||API;
 // The creatures, in the order they sit on the avatar sheet (four across, three down).
 var WHO=["CAT","GHOST","RAVEN","GOAT","FROG","BUNNY","SKULL","MOTH","SNAKE","DRAGON","OWL","SPIDER"];
+// What the door says to someone about the creature they chose, in the same order.
+var READ=[
+"The cat. You watch first and decide later, and you would rather be found than go looking.",
+"The ghost. You can be in a room without taking it over, which is why people tell you things.",
+"The raven. You collect small true things and remember exactly who said them.",
+"The goat. You go where the path isn't, and you don't stop to ask whether it's allowed.",
+"The frog. You are at home in two worlds and quiet in both, right up until you aren't.",
+"The bunny. Soft is not the same as slow: you hear everything, and you are gone before trouble lands.",
+"The skull. You have stopped pretending, and it turns out that is a relief to everyone near you.",
+"The moth. You move toward whatever glows, even when you know better. Especially then.",
+"The snake. You say less than you know, and you shed what no longer fits without looking back.",
+"The dragon. You are guarding something, and very few people get to learn what.",
+"The owl. You ask the question that comes after the question, and you are awake when it matters.",
+"The spider. You build patiently, alone, and you feel every thread move."];
+// What the room says when that creature comes in, after its name.
+var CAME=[
+"came in and sat where it could see the door.",
+"drifted in. The room got quieter, in a good way.",
+"landed, and has already noticed something.",
+"wandered in from somewhere it wasn't supposed to be.",
+"hopped in. Expect an opinion.",
+"appeared, ears up.",
+"rolled in, grinning. Honest company.",
+"fluttered in, drawn to the light.",
+"slid in without a sound.",
+"settled in. The room feels warmer.",
+"arrived, and is listening.",
+"came down on a single thread."];
 function $(i){return document.getElementById(i)}
 function el(t,c){var e=document.createElement(t);if(c)e.className=c;return e}
-var B=document.body,feed=$("feed"),inp=$("m"),st=$("st"),sid="",since=0,ttl=27e5,skew=0,fails=0,timer=0,you="",busy=0,hold=0,open=1,booted=0,dead=0,was=0,stir=Date.now(),inside=0,tab=0,crowd="";
+var B=document.body,feed=$("feed"),inp=$("m"),st=$("st"),sid="",since=0,ttl=27e5,skew=0,fails=0,timer=0,you="",busy=0,hold=0,open=1,booted=0,dead=0,was=0,stir=Date.now(),inside=0,tab=0,crowd="",av=-1,seen=null;
 function look(){B.className=(inside?"in ":"")+"t"+tab}
 function fresh(){
   sid="";var a=new Uint8Array(16),i;
@@ -121,10 +157,23 @@ function fresh(){
   for(i=0;i<16;i++)sid+=(a[i]<16?"0":"")+a[i].toString(16);
   try{localStorage.setItem("echo",sid)}catch(e){}
 }
-try{sid=localStorage.getItem("echo")||"";inside=sessionStorage.getItem("in")?1:0}catch(e){}
+try{sid=localStorage.getItem("echo")||"";inside=sessionStorage.getItem("in")?1:0;av=parseInt(localStorage.getItem("echo-a"),10)}catch(e){}
 if(!/^[a-f0-9]{32}$/.test(sid))fresh();
+if(!(av>=0&&av<12)){av=-1;inside=0}
 look();
-$("go").onclick=function(){inside=1;look();try{sessionStorage.setItem("in","1")}catch(e){}feed.scrollTop=feed.scrollHeight};
+// The door: twelve creatures to choose from. Nobody is counted as here until they have chosen and come in.
+var picks=$("pick"),go=$("go");
+function choose(i){
+  av=i;try{localStorage.setItem("echo-a",i)}catch(e){}
+  for(var j=0;j<12;j++)picks.children[j].className=j==i?"on":"";
+  $("read").textContent=READ[i];go.disabled=false;go.textContent="COME IN AS THE "+WHO[i]
+}
+for(var c=0;c<12;c++)(function(c){
+  var b=el("button");b.type="button";b.setAttribute("aria-label",WHO[c].toLowerCase());
+  b.style.backgroundPosition=(c%4)*100/3+"% "+(c>>2)*50+"%";b.onclick=function(){choose(c)};picks.appendChild(b)
+})(c);
+if(av>=0)choose(av);
+go.onclick=function(){if(av<0)return;inside=1;look();try{sessionStorage.setItem("in","1")}catch(e){}feed.scrollTop=feed.scrollHeight;poll()};
 // The three tabs: the chat, who is here, and you. Their pictures sit side by side on one strip.
 var tabs=$("tabs").children;
 for(var k=0;k<3;k++)(function(k){
@@ -133,6 +182,7 @@ for(var k=0;k<3;k++)(function(k){
 })(k);
 function two(n){return(n<10?"0":"")+n}
 // "MOTH_07" is shown as "Moth 07", with the moth's face.
+function kind(h){var i=WHO.indexOf(h.split("_")[0]);return i<0?0:i}
 function name(h){var p=h.split("_");return p[0].charAt(0)+p[0].slice(1).toLowerCase()+(p[1]?" "+p[1]:"")}
 function face(e,h){var i=WHO.indexOf(h.split("_")[0]);if(i<0)i=0;e.style.backgroundPosition=(i%4)*100/3+"% "+(i>>2)*50+"%";return e}
 function near(){return feed.scrollHeight-feed.scrollTop-feed.clientHeight<80}
@@ -176,7 +226,7 @@ function people(list){
 function boot(d){
   booted=1;var min=Math.round(d.ttl/6e4),t="Whoever is nearby can read what you write here. Messages fade after "+min+" minutes and nothing is kept.";
   $("terms").textContent=t;$("rules").textContent=t;
-  sys("you slipped in as "+name(d.you));if(d.note)sys(d.note);
+  sys("you slipped in as "+name(d.you));sys(name(d.you)+" "+CAME[kind(d.you)]);if(d.note)sys(d.note);
   sys("messages fade after "+min+" min. nothing is kept.");
   sys("strangers are reading. say nothing you wouldn't say out loud.")
 }
@@ -189,13 +239,16 @@ function gone(){
 function poll(){
   if(dead)return;clearTimeout(timer);
   var u=cur,first=!booted;
-  fetch(u+(u.indexOf("?")<0?"?":"&")+"s="+sid+"&since="+since+"&_="+Date.now(),{cache:"no-store"}).then(function(r){if(r.status==404&&!(first&&u===FAST))gone();return r.json()}).then(function(d){
+  fetch(u+(u.indexOf("?")<0?"?":"&")+"s="+sid+"&a="+av+"&since="+since+"&_="+Date.now(),{cache:"no-store"}).then(function(r){if(r.status==404&&!(first&&u===FAST))gone();return r.json()}).then(function(d){
     fails=0;if(d.tag){$("tag").textContent=d.tag;document.title=d.tag}
     skew=d.now-Date.now();ttl=d.ttl;
-    if(!booted)boot(d);else if(d.you!==you)sys("you are now "+name(d.you));
-    if(d.you!==you){you=d.you;face($("me"),you);face($("big"),you);$("iam").textContent="you are "+name(you);crowd=""}
-    if(was&&d.here>was)sys("someone crept in");else if(d.here<was)sys("someone drifted off");
-    was=d.here;if(d.messages.length)stir=Date.now();
+    if(!booted)boot(d);else if(d.you!==you){sys("you are now "+name(d.you));sys(name(d.you)+" "+CAME[kind(d.you)])}
+    if(d.you!==you){you=d.you;face($("me"),you);face($("big"),you);$("iam").textContent="you are "+name(you);$("mine").textContent=READ[kind(you)];crowd=""}
+    // Arrivals and departures, each creature in its own way. A crowd past the list's length is only counted.
+    var now=d.who||[],i,told=0;
+    if(seen)for(i=0;i<now.length&&told<3;i++)if(now[i]!==you&&seen.indexOf(now[i])<0){sys(name(now[i])+" "+CAME[kind(now[i])]);told++}
+    if(seen&&d.here<25)for(i=0;i<seen.length&&told<4;i++)if(seen[i]!==you&&now.indexOf(seen[i])<0){sys(name(seen[i])+" slipped away.");told++}
+    seen=now;was=d.here;if(d.messages.length)stir=Date.now();
     $("here").textContent=d.here+" here";people(d.who||[]);
     for(var i=0;i<d.messages.length;i++)add(d.messages[i]);
     open=d.open;inp.disabled=!open;
@@ -212,23 +265,23 @@ function poll(){
     if(!document.hidden)timer=setTimeout(poll,cur!==u?0:Math.min(base*(1+fails),2e4))
   })
 }
-// A new session is a new creature. The old one fades from the room in half a minute.
-$("anew").onclick=function(){fresh();was=0;poll()};
+// Back to the door to choose again. The room is told on the way back in.
+$("anew").onclick=function(){inside=0;clearTimeout(timer);try{sessionStorage.removeItem("in")}catch(e){}tab=0;for(var j=0;j<3;j++)tabs[j].className=j?"":"on";look()};
 function count(){$("n").textContent=200-inp.value.length}
 inp.oninput=function(){count();stir=Date.now()};
 $("f").onsubmit=function(e){
   e.preventDefault();var v=inp.value.replace(/\s+/g," ").replace(/^ | $/g,"");
   if(!v||busy||!open)return;busy=1;
-  stir=Date.now();fetch(cur,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({s:sid,m:v})}).then(function(r){if(r.status==404)gone();return r.json().then(function(d){
+  stir=Date.now();fetch(cur,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({s:sid,m:v,a:av})}).then(function(r){if(r.status==404)gone();return r.json().then(function(d){
     if(r.status==200){inp.value="";count();feed.scrollTop=feed.scrollHeight;poll()}
     else if(r.status==429)say("slow down... "+Math.ceil(d.wait/1e3)+"s",2500);
     else if(r.status==403)say("closed for now",2500);
     else say("that didn't go through",2500)
   })}).catch(function(){if(!dead)say("not sent. lost the thread.",2500)}).then(function(){busy=0})
 };
-document.addEventListener("visibilitychange",function(){if(!document.hidden)poll()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&inside)poll()});
 if(window.visualViewport)visualViewport.addEventListener("resize",function(){B.style.height=visualViewport.height+"px";feed.scrollTop=feed.scrollHeight});
-poll()
+if(inside)poll()
 })();
 </script>
 </body>

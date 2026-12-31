@@ -34,7 +34,7 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
     private var secret = fresh()
     private var last = 0L
     private var said = ArrayList<Line>()
-    private val here = LinkedHashMap<String, Pair<Long, String>>()   // who -> last seen, from which address
+    private val here = LinkedHashMap<String, Triple<Long, String, Int>>()   // who -> last seen, from which address, as which creature
     private val quiet = HashMap<String, Long>()                      // who -> when they last spoke
     private val rush = HashMap<String, ArrayList<Long>>()            // address -> when it spoke lately
 
@@ -45,7 +45,10 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
     private fun fresh() = ByteArray(16).also { SecureRandom().nextBytes(it) }
     private fun mac(s: String): ByteArray = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(secret, "HmacSHA256")); doFinal(s.toByteArray()) }
     private fun hex(b: ByteArray, n: Int) = b.joinToString("") { "%02x".format(it) }.take(n)
-    private fun handle(who: String): String = mac("handle:$who").let { words[(it[0].toInt() and 0xff) % words.size] + "_" + "%02d".format((it[1].toInt() and 0xff) % 100) }
+    /** The creature is the visitor's own choice where they made one; the number is always drawn for them. */
+    private fun handle(who: String, pick: Int = -1): String = mac("handle:$who").let {
+        (if (pick in words.indices) words[pick] else words[(it[0].toInt() and 0xff) % words.size]) + "_" + "%02d".format((it[1].toInt() and 0xff) % 100)
+    }
 
     private fun clean(s: Any?, limit: Int): String {
         if (s !is String || s.length > 4096) return ""
@@ -113,15 +116,17 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
         if (!post && method != "GET") return err(405, "method")
         var tok: String? = null
         var text = ""
+        var chosen: Any? = null
         if (post) {
             if (ctype == null || !ctype.startsWith("application/json", ignoreCase = true)) return err(415, "type")
             if (raw.length > 4096) return err(413, "size")
             val body = runCatching { JSONObject(raw) }.getOrNull() ?: return err(400, "json")
             tok = body.opt("s") as? String
+            chosen = body.opt("a")
             text = clean(body.opt("m"), len)
             if (text.isEmpty()) return err(400, "empty")
             if (!details.open) return err(403, "closed")
-        } else tok = query["s"]
+        } else { tok = query["s"]; chosen = query["a"] }
         if (tok == null || !Regex("^[a-f0-9]{32}$").matches(tok)) tok = ""
         val since = query["since"]?.takeIf { !post && Regex("^[0-9]{1,15}$").matches(it) }?.toLong() ?: 0L
 
@@ -129,14 +134,17 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
         val ttl = details.ttlMinutes * 60_000L
         val iph = "i" + hex(mac("ip:$ip"), 16)
         val who = if (tok.isNotEmpty()) "s" + hex(mac("tok:$tok"), 16) else iph
-        val you = handle(who)
+        // Which of the twelve creatures they chose, counted from 0; failing that, who they chose to be before.
+        var pick = when (chosen) { is Int -> chosen; is String -> if (Regex("^[0-9]{1,2}$").matches(chosen)) chosen.toInt() else -1; else -> -1 }
+        if (pick !in words.indices) pick = here[who]?.third ?: -1
+        val you = handle(who, pick)
 
         said = ArrayList(said.filter { it.t > t - ttl })
         here.entries.removeAll { it.value.first < t - presence }
         val fromIp = here.values.count { it.second == iph }
         quiet.entries.removeAll { it.value < t - gap }
         rush.entries.removeAll { e -> e.value.removeAll { it <= t - burstWindow }; e.value.isEmpty() }
-        if (here.containsKey(who) || (here.size < 500 && fromIp < 60)) here[who] = t to iph
+        if (here.containsKey(who) || (here.size < 500 && fromIp < 60)) here[who] = Triple(t, iph, pick)
 
         if (post) {
             var wait = quiet[who]?.let { it + gap - t } ?: 0L
@@ -155,7 +163,7 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
         val lines = JSONArray()
         for (m in said) if (m.id > since) lines.put(JSONObject().put("id", m.id).put("t", m.t).put("h", m.h).put("m", m.m))
         return 200 to JSONObject().put("now", t).put("ttl", ttl).put("open", details.open).put("here", here.size).put("you", you)
-            .put("tag", details.tag).put("note", details.note).put("who", JSONArray(here.keys.take(24).map(::handle))).put("messages", lines).toString()
+            .put("tag", details.tag).put("note", details.note).put("who", JSONArray(here.entries.take(24).map { handle(it.key, it.value.third) })).put("messages", lines).toString()
     }
 
     /** Called by the server before every request, so a room past its time is gone before it is asked for. */

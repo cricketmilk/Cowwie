@@ -41,10 +41,12 @@ function echo_room_words() {
 }
 
 /** MOTH_07: the same for a session for as long as the room's secret lasts. */
-function echo_room_handle($secret, $who) {
+function echo_room_handle($secret, $who, $pick = -1) {
     $h = hash_hmac('sha256', 'handle:' . $who, $secret, true);
     $words = echo_room_words();
-    return sprintf('%s_%02d', $words[ord($h[0]) % count($words)], ord($h[1]) % 100);
+    // The creature is the visitor's own choice where they made one; the number is always drawn for them.
+    $word = $pick >= 0 && $pick < count($words) ? $words[$pick] : $words[ord($h[0]) % count($words)];
+    return sprintf('%s_%02d', $word, ord($h[1]) % 100);
 }
 
 /** Plain text only: no tags, no control or direction-flipping characters, one line, capped. */
@@ -111,6 +113,9 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
     if (!is_string($tok) || !preg_match('/^[a-f0-9]{32}$/', $tok)) {
         $tok = '';
     }
+    // Which of the twelve creatures the visitor chose, counted from 0. Anything else means no choice.
+    $pick = $post ? (isset($in['a']) ? $in['a'] : -1) : (isset($query['a']) ? $query['a'] : -1);
+    $pick = (is_int($pick) || (is_string($pick) && preg_match('/^[0-9]{1,2}$/', $pick))) && (int) $pick >= 0 && (int) $pick < 12 ? (int) $pick : -1;
     $since = 0;
     if (!$post && isset($query['since']) && is_string($query['since']) && preg_match('/^[0-9]{1,15}$/', $query['since'])) {
         $since = (int) $query['since'];
@@ -130,7 +135,10 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
     // Addresses and sessions are only ever stored as keyed hashes.
     $iph = 'i' . substr(hash_hmac('sha256', 'ip:' . $ip, $st['k']), 0, 16);
     $who = $tok !== '' ? 's' . substr(hash_hmac('sha256', 'tok:' . $tok, $st['k']), 0, 16) : $iph;
-    $you = echo_room_handle($st['k'], $who);
+    if ($pick < 0 && isset($st['p'][$who][2])) {
+        $pick = (int) $st['p'][$who][2];   // said nothing this time: who they chose to be before
+    }
+    $you = echo_room_handle($st['k'], $who, $pick);
 
     // Everything old falls away on every request; there is no other clean-up.
     $keep = array();
@@ -169,7 +177,7 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
 
     // Here = sessions heard from lately. Capped so nobody can inflate the count much or grow the file.
     if (isset($st['p'][$who]) || (count($st['p']) < 500 && $from_ip < 60)) {
-        $st['p'][$who] = array($now, $iph);
+        $st['p'][$who] = array($now, $iph, $pick);
     }
 
     if ($post) {
@@ -190,8 +198,8 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
             $st['r'][$iph] = $stamps;
             // The creatures present, for the faces down the side of the page. Names only, and no more than two dozen.
         $who = array();
-        foreach (array_slice(array_keys($st['p']), 0, 24) as $k) {
-            $who[] = echo_room_handle($st['k'], (string) $k);
+        foreach (array_slice($st['p'], 0, 24, true) as $k => $p) {
+            $who[] = echo_room_handle($st['k'], (string) $k, isset($p[2]) ? (int) $p[2] : -1);
         }
         $out = array(200, array('ok' => true, 'id' => $id));
         }
@@ -204,8 +212,8 @@ function echo_room_request($file, $cfg, $method, $query, $raw, $ctype, $ip) {
         }
         // The creatures present, for the faces down the side of the page. Names only, and no more than two dozen.
         $who = array();
-        foreach (array_slice(array_keys($st['p']), 0, 24) as $k) {
-            $who[] = echo_room_handle($st['k'], (string) $k);
+        foreach (array_slice($st['p'], 0, 24, true) as $k => $p) {
+            $who[] = echo_room_handle($st['k'], (string) $k, isset($p[2]) ? (int) $p[2] : -1);
         }
         $out = array(200, array(
             'now' => $now, 'ttl' => $cfg['ttl'] * 1000, 'open' => (bool) $cfg['open'],

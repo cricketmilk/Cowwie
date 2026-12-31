@@ -10,7 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 /**
- * The room's name as this phone's Bluetooth name: a second sign, seen in the Bluetooth lists of
+ * A line of the host's choosing as this phone's Bluetooth name: a second sign, seen in the Bluetooth lists of
  * phones nearby the way the hotspot's name is seen in their Wi-Fi lists. The phone's own name is
  * kept and put back when the room ends.
  */
@@ -26,6 +26,7 @@ object Sign {
     /** Sets the name and asks the phone to be visible for an hour. Returns what to tell the person. */
     @SuppressLint("MissingPermission")
     fun show(context: Context, store: Store, name: String): String {
+        if (name.isBlank()) return "Enter some text for the sign first."
         val a = adapter(context) ?: return "This phone has no Bluetooth."
         return try {
             if (!a.isEnabled) {
@@ -37,7 +38,7 @@ object Sign {
             // An hour is the longest a phone agrees to stay visible to others.
             context.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
                 .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 3600).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Bluetooth name set to \"$name\"."
+            "Bluetooth now shows \"$name\"."
         } catch (e: Exception) {
             "The Bluetooth name could not be changed on this phone."
         }

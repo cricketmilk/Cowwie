@@ -62,8 +62,9 @@ private fun App(incoming: MutableState<String?>) {
     }
     val hostAddress = hostStatus.wifi ?: hostStatus.hotspot
     var notice by remember { mutableStateOf("") }
+    var signText by remember { mutableStateOf(store.signText()) }
     val askBluetooth = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { got ->
-        notice = if (got.values.all { it }) Sign.show(context, store, state.details.tag) else "Bluetooth permission is needed to change the name."
+        notice = if (got.values.all { it }) Sign.show(context, store, signText.trim().ifEmpty { state.details.tag }) else "Bluetooth permission is needed to change the name."
     }
 
     fun pair(text: String) {
@@ -114,7 +115,7 @@ private fun App(incoming: MutableState<String?>) {
         }
     }
 
-    val shown = if (!host) state else state.copy(problem = notice, host = hostStatus, pairLink = hostAddress?.let { Pocket.pairLink(store, it) } ?: "")
+    val shown = if (!host) state else state.copy(problem = notice, sign = signText, host = hostStatus, pairLink = hostAddress?.let { Pocket.pairLink(store, it) } ?: "")
     RoomScreen(shown, Actions(
         hostMode = { store.saveHost(it); host = it },
         hostStart = {
@@ -122,7 +123,8 @@ private fun App(incoming: MutableState<String?>) {
             PocketService.start(context)
         },
         hostStop = { PocketService.stop(context); Sign.restore(context, store); notice = ""; hostStatus = HostStatus() },
-        bluetoothSign = { if (Sign.allowed(context)) notice = Sign.show(context, store, state.details.tag) else askBluetooth.launch(Sign.permissions) },
+        editSign = { signText = it; store.saveSignText(it) },
+        bluetoothSign = { if (Sign.allowed(context)) notice = Sign.show(context, store, signText.trim().ifEmpty { state.details.tag }) else askBluetooth.launch(Sign.permissions) },
         hostWipe = { Pocket.room?.wipe() },
         hotspotSettings = { Hotspot.open(context) },
         pair = ::pair,

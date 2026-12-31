@@ -54,6 +54,16 @@ creature names are listed in the same order in the page, `echo-core.php` and
 The folders and the plugin are still called `echo-room`; only what people see
 is Speqi Freqi.
 
+## Choosing a creature
+
+The door shows the twelve creatures and asks "who are you tonight?". Tapping one shows a line
+written for that creature alone, and the button becomes "Come in as the Moth". Nobody is counted
+as present until they have chosen and come in. Inside, the room announces each arrival in that
+creature's own way ("Owl 57 arrived, and is listening."), the profile tab repeats the line for
+the creature chosen, and "Choose another" leads back to the door. The number after the name is
+still drawn by the room. The choice travels as `a` (0 to 11) beside the session in each request;
+the lines themselves live in the page (`READ` and `CAME` in `art/page.src.html`).
+
 ## Put it on the site
 
 1. `./build-zip.sh ~/echo-room.zip`, then in WordPress: Plugins > Add New >

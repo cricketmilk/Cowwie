@@ -16,9 +16,13 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('request', (r) => { if (new URL(r.url()).origin !== new URL(URL_).origin) outside.push(r.url()); });
     await page.goto(URL_);
-    await page.waitForFunction(() => /slipped in as [A-Z][a-z]+ \d\d/.test(document.getElementById('feed').textContent));
+    // The door: choose a creature (the moth, then the owl), read what it says, come in.
+    const pick = first ? 7 : 10;
+    await page.click(`#pick button:nth-child(${pick + 1})`);
+    if (!/^The (moth|owl)\. /.test(await page.textContent('#read')) || !/COME IN AS THE (MOTH|OWL)/.test(await page.textContent('#go'))) errors.push('the door did not answer the choice');
     if (first) { first = false; await page.screenshot({ path: OUT + '/door.png' }); }
     await page.click('#go');
+    await page.waitForFunction(() => /slipped in as [A-Z][a-z]+ \d\d/.test(document.getElementById('feed').textContent));
     return page;
   };
   const a = await phone();
@@ -26,6 +30,9 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
   const b = await phone();
   const nameA = (await a.textContent('#feed')).match(/slipped in as ([A-Z][a-z]+ \d\d)/)[1];
   const nameB = (await b.textContent('#feed')).match(/slipped in as ([A-Z][a-z]+ \d\d)/)[1];
+  ok('each is the creature they chose, and the room says so in that creature\'s way', /^Moth \d\d$/.test(nameA) && /^Owl \d\d$/.test(nameB) && (await a.textContent('#feed')).includes(nameA + ' fluttered in, drawn to the light.'), [nameA, nameB]);
+  await a.waitForFunction((n) => document.getElementById('feed').textContent.includes(n + ' arrived, and is listening.'), nameB, { timeout: 8000 });
+  ok('the one already inside is told who arrived, in that creature\'s way', true);
 
   await a.fill('#m', 'is anyone else <b>seeing</b> this');
   ok('the counter counts down', (await a.textContent('#n')) === String(200 - 'is anyone else <b>seeing</b> this'.length));

@@ -23,8 +23,9 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
 
   const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 400, height: 800 } });
   await page.goto(SITE + '/night');
-  await page.waitForFunction(() => /slipped in/.test(document.body.textContent));
+  await page.click('#pick button:nth-child(3)');
   await page.click('#go');
+  await page.waitForFunction(() => /slipped in as Raven/.test(document.body.textContent));
   ok('the page carries the name and the opening line', (await page.textContent('#tag')) === 'PLATFORM 9' && (await page.title()) === 'PLATFORM 9' && /the last train has gone/.test(await page.textContent('#feed')) && /after 20 min/.test(await page.textContent('#feed')));
   await page.fill('#m', 'hello'); await page.press('#m', 'Enter');
   await page.waitForSelector('.m');

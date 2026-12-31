@@ -37,9 +37,10 @@ const WORDS = ['CAT', 'GHOST', 'RAVEN', 'GOAT', 'FROG', 'BUNNY', 'SKULL', 'MOTH'
 const st = { k: crypto.randomBytes(16).toString('hex'), last: 0, m: [], p: new Map(), q: new Map(), r: new Map() };
 const mac = (s) => crypto.createHmac('sha256', st.k).update(s).digest();
 
-function handle(who) {
+function handle(who, pick = -1) {
   const h = mac('handle:' + who);
-  return WORDS[h[0] % WORDS.length] + '_' + String(h[1] % 100).padStart(2, '0');
+  // The creature is the visitor's own choice where they made one; the number is always drawn for them.
+  return (pick >= 0 && pick < WORDS.length ? WORDS[pick] : WORDS[h[0] % WORDS.length]) + '_' + String(h[1] % 100).padStart(2, '0');
 }
 
 function clean(s) {
@@ -55,7 +56,7 @@ function clean(s) {
 function room(method, query, raw, ctype, ip) {
   const post = method === 'POST';
   if (!post && method !== 'GET') return [405, { error: 'method' }];
-  let tok = '', text = '';
+  let tok = '', text = '', pick = -1;
   if (post) {
     if (!/^application\/json/i.test(ctype || '')) return [415, { error: 'type' }];
     if (raw.length > 4096) return [413, { error: 'size' }];
@@ -63,11 +64,13 @@ function room(method, query, raw, ctype, ip) {
     try { body = JSON.parse(raw); } catch { body = null; }
     if (!body || typeof body !== 'object') return [400, { error: 'json' }];
     tok = body.s;
+    pick = body.a;
     text = clean(body.m);
     if (text === '') return [400, { error: 'empty' }];
     if (!cfg.open) return [403, { error: 'closed' }];
   } else {
     tok = query.get('s');
+    pick = query.get('a');
   }
   if (typeof tok !== 'string' || !/^[a-f0-9]{32}$/.test(tok)) tok = '';
   const sinceRaw = query.get('since') || '';
@@ -76,7 +79,10 @@ function room(method, query, raw, ctype, ip) {
   const now = Date.now();
   const iph = 'i' + mac('ip:' + ip).toString('hex').slice(0, 16);
   const who = tok ? 's' + mac('tok:' + tok).toString('hex').slice(0, 16) : iph;
-  const you = handle(who);
+  // Which of the twelve creatures they chose, counted from 0; failing that, who they chose to be before.
+  pick = (Number.isInteger(pick) || (typeof pick === 'string' && /^[0-9]{1,2}$/.test(pick))) && Number(pick) >= 0 && Number(pick) < 12 ? Number(pick) : -1;
+  if (pick < 0 && st.p.has(who) && st.p.get(who)[2] >= 0) pick = st.p.get(who)[2];
+  const you = handle(who, pick);
 
   st.m = st.m.filter((m) => m.t > now - cfg.ttl * 1000);
   let fromIp = 0;
@@ -89,7 +95,7 @@ function room(method, query, raw, ctype, ip) {
     const live = stamps.filter((t) => t > now - cfg.burstWindow);
     if (live.length) st.r.set(k, live); else st.r.delete(k);
   }
-  if (st.p.has(who) || (st.p.size < 500 && fromIp < 60)) st.p.set(who, [now, iph]);
+  if (st.p.has(who) || (st.p.size < 500 && fromIp < 60)) st.p.set(who, [now, iph, pick]);
 
   if (post) {
     let wait = st.q.has(who) ? st.q.get(who) + cfg.gap - now : 0;
@@ -106,7 +112,7 @@ function room(method, query, raw, ctype, ip) {
     return [200, { ok: true, id }];
   }
   return [200, { now, ttl: cfg.ttl * 1000, open: cfg.open, here: st.p.size, you, tag: cfg.tag, note: cfg.note,
-    who: [...st.p.keys()].slice(0, 24).map(handle), messages: st.m.filter((m) => m.id > since) }];
+    who: [...st.p].slice(0, 24).map(([k, p]) => handle(k, p[2])), messages: st.m.filter((m) => m.id > since) }];
 }
 
 // The page is the plugin's own file: beside this script on the device, or in the repo's echo-room/.
