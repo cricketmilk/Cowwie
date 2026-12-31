@@ -1,5 +1,5 @@
 // The room's life: not there, launched from the phone's side, changed, and gone.
-//   node test/control-test.js http://127.0.0.1:8088 <pairing line from Settings > Echo Room>
+//   node test/control-test.js http://127.0.0.1:8088 <pairing line from Settings > Speqi Freqi>
 // Needs the plugin on a local WordPress with the room not live.
 const { chromium } = require('playwright');
 const SITE = process.argv[2], KEY = new URL(process.argv[3]).searchParams.get('k');
@@ -44,7 +44,7 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
   ok('and stays blank', (await page.evaluate(() => document.body.children.length)) === 0);
   await browser.close();
 
-  [s, j] = await control({ do: 'launch', slug: '04', tag: 'MIDNIGHT LINK', note: '', ttl: 45, open: true, hours: 0.0006 });
+  [s, j] = await control({ do: 'launch', slug: '04', tag: 'SPEQI FREQI', note: '', ttl: 45, open: true, hours: 0.0006 });
   ok('launch with a timer', j.live && j.until > j.now, j);
   const said = await fetch(SITE + '/api/echo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: 'a'.repeat(32), m: 'still here' }) }); await said.arrayBuffer();
   await sleep(3200);

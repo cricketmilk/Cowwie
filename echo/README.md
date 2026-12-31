@@ -1,6 +1,6 @@
-# Midnight Link
+# Speqi Freqi
 
-*A secret chat for strangers. Get close. Say hi.*
+*Curio comms for the curious. Get close. Say hi.*
 
 An anonymous chat at one short address. Strangers nearby are pulled in
 by a Wi-Fi name, a shared image or a sticker; nobody installs anything; what is
@@ -25,7 +25,7 @@ test/               one test that every implementation must pass, and a two-phon
 ## The look
 
 The page is built to the chat mock-up in `art/source-chat.gif`: a cream frame,
-the *Midnight Chat* title strip with the cat looking over the edge, a rail of
+the *Speqi Freqi* title strip with the cat looking over the edge, a rail of
 faces down the left, bubbles in cream and red, the pill to type in, and three
 tabs.
 
@@ -48,23 +48,23 @@ To change the page, edit `art/page.src.html` and run `python3 art/build.py`.
 To change the pictures, replace the source images, adjust the boxes at the top
 of `build.py` if things have moved, and run `python3 art/build.py --cut`. The
 creature names are listed in the same order in the page, `echo-core.php` and
-`pocket/server.js`. The title art carries the words "Midnight Link" and
-"Midnight Chat"; the name beside the star is the one set in the app.
+`pocket/server.js`. The title art carries the words "Speqi Freqi" and
+"Speqi Freqi"; the name beside the star is the one set in the app.
 
 The folders and the plugin are still called `echo-room`; only what people see
-is Midnight Link.
+is Speqi Freqi.
 
 ## Put it on the site
 
 1. `./build-zip.sh ~/echo-room.zip`, then in WordPress: Plugins > Add New >
    Upload Plugin, and activate. Nothing appears on the site: the room is not
    there yet.
-2. Install the app (`android/`, below) and pair it: open Settings > Echo Room
+2. Install the app (`android/`, below) and pair it: open Settings > Speqi Freqi
    on the phone and tap *pair this phone*, or point the phone's camera at the
    code on that screen, or paste the `echoroom://` line into the app.
 3. In the app, set the details and press **Launch**.
 
-Everything the app does can also be done from Settings > Echo Room.
+Everything the app does can also be done from Settings > Speqi Freqi.
 
 ## There, or not there
 
@@ -242,13 +242,13 @@ Closing the lid or quitting ends the room and everything in it.
 
 How people reach it depends on whose Wi-Fi it is:
 
-- **The laptop's own network, Linux.** `sudo pocket/laptop-hotspot.sh "MIDNIGHT LINK"`
+- **The laptop's own network, Linux.** `sudo pocket/laptop-hotspot.sh "SPEQI FREQI"`
   makes an open network with no internet behind it and answers every name with
   the laptop, so joining the network opens the room by itself. Nobody can use
   your data because there is none to use. (Written from NetworkManager's
   documented behaviour; not yet run on a real laptop.)
 - **The laptop's own network, Windows.** Double-click `pocket\laptop-windows.cmd`
-  (or run it with a name and a password: `laptop-windows.cmd "MIDNIGHT LINK" "saymidnight"`).
+  (or run it with a name and a password: `laptop-windows.cmd "SPEQI FREQI" "speqifreqi"`).
   It turns on Windows' Mobile hotspot under that name, points the addresses
   phones test their connection with at the laptop, opens the firewall for the
   room, starts it, and prints a code that joins the Wi-Fi. A phone that scans

@@ -12,8 +12,8 @@
 # NOT YET RUN ON A REAL LAPTOP. If a step fails it says which, and the README has the steps by hand.
 param([string]$Name = "", [string]$Password = "")
 $ErrorActionPreference = 'Stop'
-if (-not $Name) { $Name = "MIDNIGHT LINK" }
-if (-not $Password) { $Password = "saymidnight" }
+if (-not $Name) { $Name = "SPEQI FREQI" }
+if (-not $Password) { $Password = "speqifreqi" }
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) {
@@ -26,7 +26,7 @@ if ([Text.Encoding]::UTF8.GetByteCount($Name) -gt 32) { Stop-Here "A Wi-Fi name 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Stop-Here "Node is not installed. Get it from nodejs.org, then run this again." }
 
 $Address = "192.168.137.1"   # what Windows gives its own hotspot
-$Mark = "# midnight-link"
+$Mark = "# speqi-freqi"
 $Hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
 # The addresses Android and Apple phones ask for, on joining a network, to see whether it wants a sign-in.
 $Probes = @("connectivitycheck.gstatic.com", "connectivitycheck.android.com", "clients3.google.com", "captive.apple.com",
@@ -60,8 +60,8 @@ try {
     ipconfig /flushdns | Out-Null
 
     # --- Phones are let in to the room, and nothing else on this laptop.
-    Remove-NetFirewallRule -DisplayName "Midnight Link" -ErrorAction SilentlyContinue
-    New-NetFirewallRule -DisplayName "Midnight Link" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow | Out-Null
+    Remove-NetFirewallRule -DisplayName "Speqi Freqi" -ErrorAction SilentlyContinue
+    New-NetFirewallRule -DisplayName "Speqi Freqi" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow | Out-Null
 
     [Console]::OutputEncoding = [Text.Encoding]::UTF8
     $env:PORT = "80"
@@ -77,7 +77,7 @@ finally {
     $kept = @(Get-Content $Hosts | Where-Object { $_ -notmatch [regex]::Escape($Mark) })
     Set-Content -Path $Hosts -Value $kept -Encoding ASCII
     ipconfig /flushdns | Out-Null
-    Remove-NetFirewallRule -DisplayName "Midnight Link" -ErrorAction SilentlyContinue
+    Remove-NetFirewallRule -DisplayName "Speqi Freqi" -ErrorAction SilentlyContinue
     if ($hotspot -and $hotspot.TetheringOperationalState -eq 'On') {
         try { Wait-Result ($hotspot.StopTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult]) | Out-Null } catch {}
     }

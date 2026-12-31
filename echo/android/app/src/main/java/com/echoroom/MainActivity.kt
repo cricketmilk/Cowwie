@@ -61,11 +61,15 @@ private fun App(incoming: MutableState<String?>) {
         }
     }
     val hostAddress = hostStatus.wifi ?: hostStatus.hotspot
+    var notice by remember { mutableStateOf("") }
+    val askBluetooth = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { got ->
+        notice = if (got.values.all { it }) Sign.show(context, store, state.details.tag) else "Bluetooth permission is needed to change the name."
+    }
 
     fun pair(text: String) {
         val p = Room.parsePairing(text)
         if (p == null) {
-            state = state.copy(problem = "That is not a pairing line. It starts with echoroom://pair")
+            state = state.copy(problem = "That is not a pairing link. Pairing links start with echoroom://pair")
             return
         }
         store.savePairing(p)
@@ -89,7 +93,7 @@ private fun App(incoming: MutableState<String?>) {
                 }
                 state.copy(busy = false, status = s, problem = s.problem, details = if (edited) state.details else s.details)
             } catch (e: Exception) {
-                state.copy(busy = false, problem = e.message ?: "Could not reach the site.")
+                state.copy(busy = false, problem = e.message ?: "Could not reach the room.")
             }
         }
     }
@@ -110,14 +114,15 @@ private fun App(incoming: MutableState<String?>) {
         }
     }
 
-    val shown = if (!host) state else state.copy(host = hostStatus, pairLink = hostAddress?.let { Pocket.pairLink(store, it) } ?: "")
+    val shown = if (!host) state else state.copy(problem = notice, host = hostStatus, pairLink = hostAddress?.let { Pocket.pairLink(store, it) } ?: "")
     RoomScreen(shown, Actions(
         hostMode = { store.saveHost(it); host = it },
         hostStart = {
             if (android.os.Build.VERSION.SDK_INT >= 33) (context as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
             PocketService.start(context)
         },
-        hostStop = { PocketService.stop(context); hostStatus = HostStatus() },
+        hostStop = { PocketService.stop(context); Sign.restore(context, store); notice = ""; hostStatus = HostStatus() },
+        bluetoothSign = { if (Sign.allowed(context)) notice = Sign.show(context, store, state.details.tag) else askBluetooth.launch(Sign.permissions) },
         hostWipe = { Pocket.room?.wipe() },
         hotspotSettings = { Hotspot.open(context) },
         pair = ::pair,

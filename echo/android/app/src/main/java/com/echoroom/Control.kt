@@ -18,11 +18,11 @@ object Control {
         for (url in listOf(p.site + "api/echo/control", p.site + "?echo-room=control")) {
             val (code, text) = post(url, body)
             if (code == 200) return Room.parseStatus(text)
-            if (code in 300..399) throw IOException("The site has moved. Pair again from Settings > Echo Room.")
-            if (code != 404) throw IOException("The site answered $code.")
+            if (code in 300..399) throw IOException("The room's address has changed. Pair again.")
+            if (code != 404) throw IOException("The room answered with an error ($code).")
         }
         // The plugin answers a wrong key exactly as the site answers any unknown address.
-        throw IOException("The site does not know this phone. Is the plugin active? Pair again from Settings > Echo Room.")
+        throw IOException("This phone is no longer paired with that room. Pair again.")
     }
 
     private fun post(url: String, body: String): Pair<Int, String> {

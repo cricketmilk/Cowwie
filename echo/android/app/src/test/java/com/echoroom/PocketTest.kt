@@ -57,7 +57,7 @@ class PocketTest {
             assertEquals("gone again", 404, get(p.site).first)
 
             val wrong = runCatching { Control.call(p.copy(key = "f".repeat(48)), Control.STATUS) }.exceptionOrNull()
-            assertTrue(wrong?.message, wrong?.message?.contains("does not know this phone") == true)
+            assertTrue(wrong?.message, wrong?.message?.contains("no longer paired") == true)
         } finally { server.stop() }
     }
 

@@ -4,13 +4,13 @@ import org.json.JSONObject
 import java.net.URI
 import java.net.URLDecoder
 
-/** The site and the key from the plugin's Settings > Echo Room screen. */
+/** The site and the key from the plugin's Settings > Speqi Freqi screen. */
 data class Pairing(val site: String, val key: String)
 
 /** What you can change about the room. */
 data class Details(
     val slug: String = "04",
-    val tag: String = "MIDNIGHT LINK",
+    val tag: String = "SPEQI FREQI",
     val note: String = "",
     val ttlMinutes: Int = 45,
     val open: Boolean = true,
@@ -62,7 +62,7 @@ object Room {
             live = o.optBoolean("live"),
             details = Details(
                 slug = o.optString("slug", "04"),
-                tag = o.optString("tag", "MIDNIGHT LINK"),
+                tag = o.optString("tag", "SPEQI FREQI"),
                 note = o.optString("note", ""),
                 ttlMinutes = o.optInt("ttl", 45),
                 open = o.optBoolean("open", true),

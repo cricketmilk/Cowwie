@@ -138,14 +138,14 @@ class PocketService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) { stopSelf(); return START_NOT_STICKY }
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("room", "The room", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel("room", "Hosted room", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, PocketService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        val note = Notification.Builder(this, "room").setSmallIcon(R.drawable.ic_tile).setContentTitle("This phone is the room")
-            .setContentText("Tap to open. The room ends when this is stopped.").setContentIntent(open).setOngoing(true)
+        val note = Notification.Builder(this, "room").setSmallIcon(R.drawable.ic_tile).setContentTitle("Hosting a room")
+            .setContentText("Tap to open. Stopping ends the room.").setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, note)
-        awake = awake ?: getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "midnight:room").apply { acquire() }
+        awake = awake ?: getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speqifreqi:room").apply { acquire() }
         Pocket.start(this)
         return START_STICKY
     }

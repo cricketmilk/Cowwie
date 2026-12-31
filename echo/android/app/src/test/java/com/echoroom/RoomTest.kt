@@ -50,7 +50,7 @@ class RoomTest {
     }
 
     @Test fun `the share card is a picture of the right size`() {
-        val bmp = Card.draw(org.robolectric.RuntimeEnvironment.getApplication(), "example.com/04", "MIDNIGHT LINK")
+        val bmp = Card.draw(org.robolectric.RuntimeEnvironment.getApplication(), "example.com/04", "SPEQI FREQI")
         assertEquals(1080, bmp.width)
         assertEquals(1350, bmp.height)
         val out = File("build/outputs/card").apply { mkdirs() }
@@ -82,6 +82,6 @@ class RoomTest {
         assertFalse(Control.call(p, Control.VANISH).live)
 
         val wrong = runCatching { Control.call(p.copy(key = "f".repeat(48)), Control.STATUS) }.exceptionOrNull()
-        assertTrue(wrong?.message, wrong?.message?.contains("does not know this phone") == true)
+        assertTrue(wrong?.message, wrong?.message?.contains("no longer paired") == true)
     }
 }

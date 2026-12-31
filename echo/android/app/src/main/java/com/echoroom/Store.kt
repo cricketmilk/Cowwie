@@ -20,7 +20,7 @@ class Store(context: Context) {
 
     fun details() = Details(
         slug = p.getString("slug", "04")!!,
-        tag = p.getString("tag", "MIDNIGHT LINK")!!,
+        tag = p.getString("tag", "SPEQI FREQI")!!,
         note = p.getString("note", "")!!,
         ttlMinutes = p.getInt("ttl", 45),
         open = p.getBoolean("open", true),
@@ -36,6 +36,10 @@ class Store(context: Context) {
     fun saveHost(v: Boolean) = p.edit().putBoolean("host", v).apply()
     fun pocketKey(): String? = p.getString("pocket_key", null)
     fun savePocketKey(k: String) = p.edit().putString("pocket_key", k).apply()
+
+    /** The phone's own Bluetooth name while the room's is shown in its place; null when untouched. */
+    fun bluetoothName(): String? = p.getString("bt_name", null)
+    fun saveBluetoothName(v: String?) = p.edit().apply { if (v == null) remove("bt_name") else putString("bt_name", v) }.apply()
 
     /** Hours until the room takes itself down; 0 = only when told. */
     fun hours(): Double = p.getFloat("hours", 3f).toDouble()

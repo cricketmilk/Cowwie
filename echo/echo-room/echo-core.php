@@ -26,7 +26,7 @@ function echo_room_defaults() {
         'burst'        => 8,      // messages from one IP address...
         'burst_window' => 20000,  // ...within this many ms (a whole cafe can share an address)
         'presence'     => 30000,  // ms since last poll that still counts as here
-        'tag'          => 'MIDNIGHT LINK', // the name at the top of the page
+        'tag'          => 'SPEQI FREQI', // the name at the top of the page
         'note'         => '',     // one line of your own in the opening lines
     );
 }

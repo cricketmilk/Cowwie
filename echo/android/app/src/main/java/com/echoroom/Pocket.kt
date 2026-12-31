@@ -64,7 +64,7 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
     /** Every message, every name and the secret the names were made from. */
     @Synchronized fun wipe() { secret = fresh(); last = 0; said = ArrayList(); here.clear(); quiet.clear(); rush.clear() }
     @Synchronized fun apply(d: Details) {
-        details = Details(d.slug, clean(d.tag, 24).uppercase().ifEmpty { "MIDNIGHT LINK" }, clean(d.note, 120), d.ttlMinutes.coerceIn(5, 1440), d.open)
+        details = Details(d.slug, clean(d.tag, 24).uppercase().ifEmpty { "SPEQI FREQI" }, clean(d.note, 120), d.ttlMinutes.coerceIn(5, 1440), d.open)
     }
 
     @Synchronized fun counts(): Pair<Int, Int> {

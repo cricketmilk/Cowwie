@@ -28,7 +28,7 @@ const cfg = {
   burst: 8,
   burstWindow: 20000,
   presence: 30000,
-  tag: process.env.ECHO_TAG || 'MIDNIGHT LINK',
+  tag: process.env.ECHO_TAG || 'SPEQI FREQI',
   note: process.env.ECHO_NOTE || '',
 };
 // The creatures on the page's avatar sheet, in its order.

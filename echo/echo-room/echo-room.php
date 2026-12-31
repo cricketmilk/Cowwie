@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: Echo Room
- * Description: A small anonymous terminal chat at one short address on this site. It does not exist until you launch it, and it is gone the moment you say so. Messages expire.
- * Version: 0.5.2
+ * Plugin Name: Speqi Freqi
+ * Description: Curio comms for the curious. An anonymous chat room at one short address on this site, visible only while it is launched. Messages expire and nothing is kept.
+ * Version: 0.6.0
  * Requires PHP: 7.2
  * License: MIT
  */
@@ -23,7 +23,7 @@ function echo_room_cfg() {
     return array(
         'open' => get_option('echo_room_open', '1') === '1',
         'ttl'  => max(5, min(1440, $min)) * 60,
-        'tag'  => (string) get_option('echo_room_tag', 'MIDNIGHT LINK'),
+        'tag'  => (string) get_option('echo_room_tag', 'SPEQI FREQI'),
         'note' => (string) get_option('echo_room_note', ''),
     );
 }
@@ -115,7 +115,7 @@ function echo_room_apply($in) {
     }
     if (isset($in['tag'])) {
         $tag = strtoupper(echo_room_clean((string) $in['tag'], 24));
-        update_option('echo_room_tag', $tag !== '' ? $tag : 'MIDNIGHT LINK', false);
+        update_option('echo_room_tag', $tag !== '' ? $tag : 'SPEQI FREQI', false);
     }
     if (isset($in['note'])) {
         update_option('echo_room_note', echo_room_clean((string) $in['note'], 120), false);
@@ -274,10 +274,10 @@ add_action('init', function () {
     }
 }, 0);
 
-// ------------------------------------------------------------------ Settings > Echo Room
+// ------------------------------------------------------------------ Settings > Speqi Freqi
 
 add_action('admin_menu', function () {
-    add_options_page('Echo Room', 'Echo Room', 'manage_options', 'echo-room', 'echo_room_admin');
+    add_options_page('Speqi Freqi', 'Speqi Freqi', 'manage_options', 'echo-room', 'echo_room_admin');
 });
 
 function echo_room_admin() {
@@ -315,7 +315,7 @@ function echo_room_admin() {
     $pair = echo_room_pair_link();
     ?>
     <div class="wrap">
-        <h1>Echo Room</h1>
+        <h1>Speqi Freqi</h1>
         <?php if ($note !== '') : ?><div class="notice notice-success"><p><?php echo esc_html($note); ?></p></div><?php endif; ?>
         <?php if ($live) : ?>
             <p><strong>Live</strong> at <a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener"><code><?php echo esc_html($url); ?></code></a><?php
