@@ -199,6 +199,23 @@ Try it on your computer first: `node pocket/server.js`, then
 
 Messages live in memory there, so pulling the power empties the room.
 
+**A rooted Android phone**
+
+This is the whole idea in one pocket: no website, no internet, no password.
+The phone's hotspot is open, its name is the sign, joining it opens the room
+by itself, and guests can reach the room and nothing else, so there is no data
+of yours to use. It needs root, because that is what lets the phone answer for
+every site a guest's phone asks after.
+
+1. Root the phone (unlocking its bootloader erases it) and install Termux
+   from F-Droid. In Termux: `pkg install nodejs tsu iproute2`.
+2. Copy `pocket/server.js`, `pocket/phone.sh`, `echo-room/room.php` and
+   `echo-room/qrcode.js` into one folder in Termux.
+3. Settings > Hotspot: name it, set Security to None, turn it on.
+4. `sudo bash phone.sh`. Ctrl-C or `quit` puts the phone back.
+
+(Not yet run on a real phone.)
+
 **A laptop**
 
 The same server makes any laptop the room, with no website involved. It needs

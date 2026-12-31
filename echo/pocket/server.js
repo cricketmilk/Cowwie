@@ -198,6 +198,33 @@ server.on('error', (e) => {
   process.exit(1);
 });
 
+// Where this device is the network (a rooted phone's hotspot), it can also be the network's
+// name service: every name a guest's phone asks for is answered with this device's own address,
+// which is what makes the room open by itself. ECHO_DNS_PORT=5353 ECHO_DNS_ADDR=192.168.43.1
+function answer(q, addr) {
+  if (q.length < 17 || (q[2] & 0x80)) return null;                 // too short, or itself an answer
+  let end = 12;
+  while (end < q.length && q[end] !== 0) end += q[end] + 1;        // walk the name's labels
+  end += 5;                                                        // its closing zero, type and class
+  if (end > q.length || q.readUInt16BE(4) !== 1) return null;
+  const isA = q.readUInt16BE(end - 4) === 1 && q.readUInt16BE(end - 2) === 1;
+  const head = Buffer.from(q.subarray(0, 12));
+  head[2] = 0x84 | (q[2] & 0x01); head[3] = 0;                     // an answer, from the authority, no error
+  head.writeUInt16BE(isA ? 1 : 0, 6); head.writeUInt16BE(0, 8); head.writeUInt16BE(0, 10);
+  const parts = [head, q.subarray(12, end)];
+  // The asked name again (by pointer), an address, kept for no time at all.
+  if (isA) parts.push(Buffer.from([0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 0, 0, 4, ...addr.split('.').map(Number)]));
+  return Buffer.concat(parts);
+}
+if (process.env.ECHO_DNS_PORT) {
+  const addr = process.env.ECHO_DNS_ADDR || '';
+  if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(addr)) { console.error('ECHO_DNS_ADDR must be this device\'s address on its own network'); process.exit(1); }
+  const dns = require('dgram').createSocket('udp4');
+  dns.on('message', (q, from) => { let a = null; try { a = answer(q, addr); } catch {} if (a) dns.send(a, from.port, from.address); });
+  dns.on('error', (e) => { console.error('name service: ' + e.message); process.exit(1); });
+  dns.bind(Number(process.env.ECHO_DNS_PORT), () => console.log(`Answering every name with ${addr}`));
+}
+
 // The host's hand on the room, from the terminal it was started in.
 if (process.stdin.isTTY || process.env.ECHO_CONSOLE === '1') {
   const rl = require('readline').createInterface({ input: process.stdin });
