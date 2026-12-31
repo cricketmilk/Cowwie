@@ -51,6 +51,16 @@ private fun App(incoming: MutableState<String?>) {
     var state by remember { mutableStateOf(ScreenState(site = pairing?.site, details = store.details(), hours = store.hours())) }
     // True while the fields hold something the site has not been sent, so a refresh does not overwrite typing.
     var edited by remember { mutableStateOf(false) }
+    var host by remember { mutableStateOf(store.host()) }
+    var hostStatus by remember { mutableStateOf(Pocket.status) }
+    // While this phone is the room, look at how it is doing every two seconds.
+    LaunchedEffect(host) {
+        while (host) {
+            hostStatus = Pocket.status
+            delay(2000)
+        }
+    }
+    val hostAddress = hostStatus.wifi ?: hostStatus.hotspot
 
     fun pair(text: String) {
         val p = Room.parsePairing(text)
@@ -90,8 +100,8 @@ private fun App(incoming: MutableState<String?>) {
 
     // While the app is on screen, ask the site how the room is every ten seconds.
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(pairing) {
-        if (pairing == null) return@LaunchedEffect
+    LaunchedEffect(pairing, host) {
+        if (pairing == null || host) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 run(Control.STATUS, false)
@@ -100,14 +110,28 @@ private fun App(incoming: MutableState<String?>) {
         }
     }
 
-    RoomScreen(state, Actions(
+    val shown = if (!host) state else state.copy(host = hostStatus, pairLink = hostAddress?.let { Pocket.pairLink(store, it) } ?: "")
+    RoomScreen(shown, Actions(
+        hostMode = { store.saveHost(it); host = it },
+        hostStart = {
+            if (android.os.Build.VERSION.SDK_INT >= 33) (context as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+            PocketService.start(context)
+        },
+        hostStop = { PocketService.stop(context); hostStatus = HostStatus() },
+        hostWipe = { Pocket.room?.wipe() },
+        hotspotSettings = { Hotspot.open(context) },
         pair = ::pair,
         unpair = {
             store.savePairing(null)
             pairing = null
             state = ScreenState(details = store.details(), hours = store.hours())
         },
-        edit = { edited = true; state = state.copy(details = it) },
+        edit = {
+            edited = true
+            state = state.copy(details = it)
+            // On the phone that is the room there is nobody to send it to: it takes hold here and now.
+            if (host) { store.saveDetails(it); Pocket.room?.apply(it) }
+        },
         hours = { store.saveHours(it); state = state.copy(hours = it) },
         launch = { run(Control.LAUNCH, true) },
         save = { run(Control.SAVE, true) },

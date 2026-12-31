@@ -14,6 +14,10 @@ object Hotspot {
     fun copyAndOpen(context: Context, name: String) {
         val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clip.setPrimaryClip(ClipData.newPlainText("Hotspot name", name))
+        open(context)
+    }
+
+    fun open(context: Context) {
         // The hotspot screen has no public name; these are where it lives on Pixel and most
         // others, then Samsung's, then the nearest screens every phone has.
         val tries = listOf(

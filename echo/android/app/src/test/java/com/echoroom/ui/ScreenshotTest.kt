@@ -45,6 +45,11 @@ class ScreenshotTest {
 
     @Test fun live() = shot("live", liveAt(0))
 
+    @Test fun host() = shot("host", ScreenState(
+        details = details, hold = 0, pairLink = "echoroom://pair?u=http%3A%2F%2F192.168.43.12%3A8040%2F&k=" + "0123456789abcdef".repeat(3),
+        host = com.echoroom.HostStatus(running = true, hotspot = "192.168.167.1", wifi = "192.168.43.12", rooted = true, here = 4, said = 9),
+    ))
+
     /** The eight drawings of the wobble, one picture each, to be flicked through. */
     @Test fun wobble() {
         var drawing by mutableIntStateOf(0)

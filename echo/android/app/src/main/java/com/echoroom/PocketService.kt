@@ -1,0 +1,164 @@
+package com.echoroom
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
+
+/** What the host screen shows about this phone being the room. */
+data class HostStatus(
+    val running: Boolean = false,
+    val hotspot: String? = null,      // this phone's address on its own hotspot, when that is on
+    val wifi: String? = null,         // its address on the Wi-Fi it has joined (your main phone's), if any
+    val rooted: Boolean? = null,      // null: not tried yet
+    val here: Int = 0,
+    val said: Int = 0,
+    val problem: String = "",
+)
+
+/**
+ * This phone as the room. One object for the whole app: the service keeps it alive, the screen
+ * reads it. PORT is where the room listens; with root, guests' port 80 is sent there too.
+ */
+object Pocket {
+    const val PORT = 8040
+    private const val DNS_PORT = 5353
+    @Volatile var status = HostStatus(); private set
+    @Volatile var room: PocketRoom? = null; private set
+    private var server: PocketServer? = null
+    private var dns: PocketDns? = null
+    private var rules: Pair<String, String>? = null   // interface and address the firewall rules are set for
+    private var seen: Pair<String, String>? = null    // the hotspot as last looked at, so root is asked once per change
+    private var watcher: Thread? = null
+
+    /** The key the other phone holds. Made once and kept. */
+    fun key(store: Store): String = store.pocketKey() ?: ByteArray(24).also { SecureRandom().nextBytes(it) }
+        .joinToString("") { "%02x".format(it) }.also(store::savePocketKey)
+
+    /** The line the other phone scans or pastes to become this room's remote. */
+    fun pairLink(store: Store, address: String) = "echoroom://pair?u=" + java.net.URLEncoder.encode("http://$address:$PORT/", "UTF-8") + "&k=" + key(store)
+
+    private fun addresses(): Pair<Pair<String, String>?, String?> {
+        var hot: Pair<String, String>? = null
+        var wifi: String? = null
+        for (n in runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())) {
+            if (!runCatching { n.isUp && !n.isLoopback }.getOrDefault(false)) continue
+            val a = n.inetAddresses.toList().firstOrNull { it is Inet4Address }?.hostAddress ?: continue
+            // The hotspot's interface goes by several names; the phone's own Wi-Fi connection is wlan0.
+            if (Regex("^(wlan[1-9]|ap\\d|swlan\\d|softap\\d|wlan0-ap|wifi_br\\d|ap_br_.*)").containsMatchIn(n.name)) hot = hot ?: (n.name to a)
+            else if (n.name == "wlan0") wifi = a
+        }
+        return hot to wifi
+    }
+
+    private fun su(script: String): Boolean = runCatching {
+        val p = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
+        p.inputStream.readBytes()
+        p.waitFor(15, TimeUnit.SECONDS) && p.exitValue() == 0
+    }.getOrDefault(false)
+
+    /** Guests' name lookups and web requests come to the room, and nothing of theirs gets out to the internet. */
+    private fun ruleScript(flag: String, i: String) = listOf(
+        "iptables -t nat $flag PREROUTING -i $i -p udp --dport 53 -j REDIRECT --to-ports $DNS_PORT",
+        "iptables -t nat $flag PREROUTING -i $i -p tcp --dport 80 -j REDIRECT --to-ports $PORT",
+        "iptables $flag INPUT -i $i -p tcp --dport $PORT -j ACCEPT",
+        "iptables $flag INPUT -i $i -p udp --dport $DNS_PORT -j ACCEPT",
+        "iptables $flag FORWARD -i $i -j DROP",
+        "ip6tables $flag FORWARD -i $i -j DROP",
+    )
+
+    private fun unrule() { rules?.let { su(ruleScript("-D", it.first).joinToString("; ") + "; true") }; rules = null }
+
+    private fun look() {
+        val (hot, wifi) = addresses()
+        var rooted = status.rooted
+        if (hot != seen) {
+            seen = hot
+            unrule()
+            if (hot != null) {
+                rooted = su(ruleScript("-I", hot.first).take(5).joinToString(" && ") + "; " + ruleScript("-I", hot.first)[5] + "; true")
+                if (rooted) rules = hot
+                dns?.address = hot.second
+            }
+        }
+        val (h, s) = room?.takeIf { it.live }?.counts() ?: (0 to 0)
+        status = status.copy(running = true, hotspot = hot?.second, wifi = wifi, rooted = rooted, here = h, said = s)
+    }
+
+    @Synchronized fun start(context: Context) {
+        if (server != null) return
+        val store = Store(context)
+        val r = PocketRoom(key(store)).apply { apply(store.details()); launch(0.0) }
+        try {
+            val page = context.assets.open("room.html").use { it.readBytes().toString(Charsets.UTF_8) }
+            server = PocketServer(PORT, r, page)
+            dns = runCatching { PocketDns(DNS_PORT, "0.0.0.0") }.getOrNull()
+        } catch (e: Exception) {
+            status = HostStatus(problem = "Could not start: ${e.message}")
+            return
+        }
+        room = r
+        status = HostStatus(running = true)
+        watcher = Thread({
+            while (!Thread.currentThread().isInterrupted) {
+                look()
+                try { Thread.sleep(4000) } catch (e: InterruptedException) { break }
+            }
+        }, "pocket-watch").apply { isDaemon = true; start() }
+    }
+
+    @Synchronized fun stop() {
+        watcher?.interrupt(); watcher = null
+        server?.stop(); server = null
+        dns?.stop(); dns = null
+        room?.vanish(); room = null
+        seen = null
+        Thread { unrule() }.start()
+        status = HostStatus()
+    }
+}
+
+/** Keeps the room running while the app is off the screen, and says so in the notification shade. */
+class PocketService : Service() {
+    private var awake: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP) { stopSelf(); return START_NOT_STICKY }
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("room", "The room", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 1, Intent(this, PocketService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
+        val note = Notification.Builder(this, "room").setSmallIcon(R.drawable.ic_tile).setContentTitle("This phone is the room")
+            .setContentText("Tap to open. The room ends when this is stopped.").setContentIntent(open).setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, note)
+        awake = awake ?: getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "midnight:room").apply { acquire() }
+        Pocket.start(this)
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        Pocket.stop()
+        awake?.let { if (it.isHeld) it.release() }
+        super.onDestroy()
+    }
+
+    companion object {
+        const val STOP = "com.echoroom.STOP"
+        fun start(context: Context) = context.startForegroundService(Intent(context, PocketService::class.java))
+        fun stop(context: Context) = context.stopService(Intent(context, PocketService::class.java))
+    }
+}

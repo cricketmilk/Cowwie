@@ -40,7 +40,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import com.echoroom.Details
+import com.echoroom.HostStatus
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import com.echoroom.Room
 import com.echoroom.RoomStatus
 import java.time.Instant
@@ -56,6 +64,8 @@ data class ScreenState(
     val busy: Boolean = false,
     val problem: String = "",
     val zone: ZoneId = ZoneId.systemDefault(),
+    val host: HostStatus? = null,      // not null: this phone is, or is about to be, the room itself
+    val pairLink: String = "",         // what the other phone scans to become this room's remote
     val hold: Int? = null,             // hold the wobble on this drawing (for pictures of the screen)
 )
 
@@ -71,6 +81,11 @@ class Actions(
     val hotspot: (String) -> Unit = {},
     val shareCard: (String) -> Unit = {},
     val openRoom: (String) -> Unit = {},
+    val hostMode: (Boolean) -> Unit = {},
+    val hostStart: () -> Unit = {},
+    val hostStop: () -> Unit = {},
+    val hostWipe: () -> Unit = {},
+    val hotspotSettings: () -> Unit = {},
 )
 
 private val Green = Color(0xFF58C16A)
@@ -86,7 +101,15 @@ fun RoomScreen(s: ScreenState, a: Actions) {
             Modifier.fillMaxSize().background(Ink.Ground).systemBarsPadding().imePadding().padding(5.dp)
                 .squiggle(stroke = Ink.Text, radius = 28.dp, width = 3.dp).padding(horizontal = 9.dp, vertical = 10.dp),
         ) {
-            if (s.site == null) {
+            if (s.host != null) {
+                Art(HeaderArt, 552f / 123f, "Midnight Chat")
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)
+                        .squiggle(stroke = Ink.Text, radius = 20.dp, width = 2.5.dp)
+                        .padding(3.dp).verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp),
+                ) { Host(s, s.host, a) }
+            } else if (s.site == null) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -117,6 +140,83 @@ private fun Unpaired(s: ScreenState, a: Actions) {
     Field("Pairing line", pasted, { pasted = it })
     Pill("PAIR", enabled = pasted.isNotBlank()) { a.pair(pasted) }
     Problem(s.problem)
+    Section("or")
+    Say("No site at all: this phone can be the room itself. Its hotspot is the door, and another phone with this app is the remote.", Ink.Dim, 18)
+    Ghost("MAKE THIS PHONE THE ROOM", Modifier.fillMaxWidth()) { a.hostMode(true) }
+}
+
+/** This phone is the room: its hotspot is the door, the room lives in its memory, and nothing leaves it. */
+@Composable
+private fun Host(s: ScreenState, h: HostStatus, a: Actions) {
+    val d = s.details
+    var confirmStop by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Say("\u2726  " + d.tag, Ink.Text, 23, Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(12.dp).squiggle(fill = if (h.running) Green else Ink.Faint, radius = 6.dp, width = 0.dp))
+            Say(if (h.running) "  this phone" else "  not started", Ink.Text, 19)
+        }
+    }
+    if (h.running) Say("${h.here} here  \u2726  " + (if (h.said == 1) "1 message" else "${h.said} messages"), Ink.Bright, 24)
+    Say(
+        when {
+            !h.running -> "Start the room, then turn on this phone's hotspot with Security set to None. The hotspot's name is the sign people see."
+            h.hotspot == null -> "The room is running, but the hotspot is off, so nobody can reach it. Turn the hotspot on, with Security set to None."
+            h.rooted == true -> "The hotspot is the door. Anyone who joins it is shown the room by itself, and can reach nothing else: no internet, none of your data."
+            else -> "The hotspot is on, but this phone is not rooted (or root was refused), so the room cannot open by itself. People must type  http://${h.hotspot}:8040  and, if this phone has internet, they can use it."
+        },
+        if (h.running && (h.hotspot == null || h.rooted == false)) Ink.Warn else Ink.Dim, 17,
+    )
+    Problem(h.problem)
+    if (!h.running) Pill("START THE ROOM") { a.hostStart() }
+    Ghost("OPEN HOTSPOT SETTINGS", Modifier.fillMaxWidth()) { a.hotspotSettings() }
+    if (h.running) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Ghost("WIPE MESSAGES", Modifier.weight(1f)) { a.hostWipe() }
+        Ghost("END THE ROOM", Modifier.weight(1f)) { confirmStop = true }
+    }
+
+    Section("the room")
+    Field("Name beside the star", d.tag, { a.edit(d.copy(tag = it.uppercase().take(24))) }, caps = true)
+    Field("Opening line (optional)", d.note, { a.edit(d.copy(note = it.take(120))) })
+    Field("Messages last, in minutes", if (d.ttlMinutes == 0) "" else d.ttlMinutes.toString(),
+        { a.edit(d.copy(ttlMinutes = (it.filter(Char::isDigit).take(4).toIntOrNull() ?: 0).coerceAtMost(1440))) }, number = true)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Say("Accept new messages", Ink.Text, 19)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Choice("YES", d.open, Modifier) { a.edit(d.copy(open = true)) }
+            Choice("NO", !d.open, Modifier) { a.edit(d.copy(open = false)) }
+        }
+    }
+    Say("Changes here take hold at once.", Ink.Faint, 15)
+
+    if (h.running) {
+        Section("your other phone")
+        if (s.pairLink.isEmpty()) {
+            Say("To run the room from your other phone, put the two on one network: join this phone to your other phone's hotspot, or join the other phone to this one's.", Ink.Dim, 17)
+        } else {
+            Say("Open this app on your other phone and point its camera at this. It becomes the remote: change the room, wipe it, take it down. " +
+                (if (h.wifi != null) "They talk over the Wi-Fi this phone has joined." else "The other phone must be on this phone's hotspot."), Ink.Dim, 17)
+            Code(s.pairLink)
+        }
+    }
+
+    Spacer(Modifier.height(4.dp))
+    if (!h.running) Say("Use this phone as a remote instead", Ink.Faint, 16, Modifier.clickable(role = Role.Button) { a.hostMode(false) }.padding(vertical = 8.dp))
+    if (confirmStop) Confirm(
+        "End the room?", "Every message and every name go now, and phones that have it open go blank. The hotspot stays as it is until you turn it off.",
+        "END IT", { confirmStop = false }) { confirmStop = false; a.hostStop() }
+}
+
+/** A code to scan, dark on the artwork's cream. */
+@Composable
+private fun Code(text: String) {
+    val m = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2)) }
+    Canvas(Modifier.fillMaxWidth().padding(horizontal = 24.dp).aspectRatio(1f).squiggle(fill = Ink.Text, radius = 14.dp, width = 0.dp).padding(10.dp)) {
+        val cell = size.width / m.width
+        for (y in 0 until m.height) for (x in 0 until m.width) {
+            if (m[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+        }
+    }
 }
 
 @Composable
@@ -126,6 +226,7 @@ private fun Paired(s: ScreenState, site: String, a: Actions) {
     val d = s.details
     // The lures point at the room as it is now, not at what is half-typed below.
     val liveAddress = Room.address(site, if (live) st!!.details.slug else d.slug)
+    val pocket = st?.pocket == true
     var confirmVanish by remember { mutableStateOf(false) }
     var confirmUnpair by remember { mutableStateOf(false) }
 
@@ -136,10 +237,11 @@ private fun Paired(s: ScreenState, site: String, a: Actions) {
             Say(when { st == null -> "  ..."; live -> "  live"; else -> "  not there" }, Ink.Text, 19)
         }
     }
-    Say(liveAddress, Ink.Bright, 27)
+    Say(if (pocket) "on your other phone" else liveAddress, Ink.Bright, 27)
     Say(
         when {
             st == null -> "Asking the site..."
+            !live && pocket -> "The other phone is answering nobody. Nothing exists until you launch."
             !live -> "The address shows your site's ordinary \"not found\" page. Nothing exists until you launch."
             else -> listOf(
                 "${st.here} here",
@@ -152,7 +254,7 @@ private fun Paired(s: ScreenState, site: String, a: Actions) {
     Problem(s.problem)
 
     Section("the room")
-    Field("Address  (${site.substringAfter("://")}...)", d.slug, { a.edit(d.copy(slug = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(32))) })
+    if (!pocket) Field("Address  (${site.substringAfter("://")}...)", d.slug, { a.edit(d.copy(slug = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(32))) })
     Field("Name beside the star", d.tag, { a.edit(d.copy(tag = it.uppercase().take(24))) }, caps = true)
     Field("Opening line (optional)", d.note, { a.edit(d.copy(note = it.take(120))) })
     Field("Messages last, in minutes", if (d.ttlMinutes == 0) "" else d.ttlMinutes.toString(),
@@ -182,6 +284,14 @@ private fun Paired(s: ScreenState, site: String, a: Actions) {
         }
     }
 
+    if (pocket) {
+        Say("The door is the other phone's hotspot. Name it and turn it on there.", Ink.Faint, 15)
+        Spacer(Modifier.height(4.dp))
+        Say("Unpair this phone", Ink.Faint, 16, Modifier.clickable(role = Role.Button) { confirmUnpair = true }.padding(vertical = 8.dp))
+        if (confirmVanish) Confirm("Vanish?", "The page, every message and every name go now. Phones that have it open go blank.", "VANISH", { confirmVanish = false }) { confirmVanish = false; a.vanish() }
+        if (confirmUnpair) Confirm("Unpair?", "This phone forgets the other one. The room itself is left as it is.", "UNPAIR", { confirmUnpair = false }) { confirmUnpair = false; a.unpair() }
+        return
+    }
     Section("hotspot")
     val bytes = Room.ssidBytes(liveAddress)
     Say(

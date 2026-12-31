@@ -25,6 +25,7 @@ data class RoomStatus(
     val said: Int,
     val url: String,
     val problem: String,
+    val pocket: Boolean = false,   // the room is another phone, not a website
 )
 
 object Room {
@@ -71,6 +72,7 @@ object Room {
             said = o.optInt("said", 0),
             url = o.optString("url", ""),
             problem = o.optString("problem", ""),
+            pocket = o.optBoolean("pocket", false),
         )
     }
 

@@ -92,4 +92,8 @@ for mark, name, mime in [('AVATARS', 'avatars.webp', 'image/webp'), ('HERO', 'he
     page = page.replace('{{' + mark + '}}', data(name, mime))
 guard = "<?php http_response_code(404); exit; /* asked for directly, this file is not here; the plugin and pocket/server.js send everything after this line */ ?>\n"
 (here.parent / 'echo-room' / 'room.php').write_text(guard + page)
+# The app carries the page too, for the phone that is the room.
+assets = here.parent / 'android' / 'app' / 'src' / 'main' / 'assets'
+assets.mkdir(exist_ok=True)
+(assets / 'room.html').write_text(page)
 print('room.php', len(guard + page), 'bytes')

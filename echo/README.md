@@ -201,20 +201,36 @@ Messages live in memory there, so pulling the power empties the room.
 
 **A rooted Android phone**
 
-This is the whole idea in one pocket: no website, no internet, no password.
-The phone's hotspot is open, its name is the sign, joining it opens the room
-by itself, and guests can reach the room and nothing else, so there is no data
-of yours to use. It needs root, because that is what lets the phone answer for
-every site a guest's phone asks after.
+This is the whole idea in one pocket: no website, no internet, no password,
+and nothing to install but the app. The phone's hotspot is open, its name is
+the sign, joining it opens the room by itself, and guests can reach the room
+and nothing else, so there is no data of yours to use. The phone needs no SIM
+and no service.
 
-1. Root the phone (unlocking its bootloader erases it) and install Termux
-   from F-Droid. In Termux: `pkg install nodejs tsu iproute2`.
-2. Copy `pocket/server.js`, `pocket/phone.sh`, `echo-room/room.php` and
-   `echo-room/qrcode.js` into one folder in Termux.
+1. Root the phone (unlocking its bootloader erases it) and install the app.
+2. In the app: *Make this phone the room*, then *Start the room*. Allow root
+   when asked.
 3. Settings > Hotspot: name it, set Security to None, turn it on.
-4. `sudo bash phone.sh`. Ctrl-C or `quit` puts the phone back.
 
-(Not yet run on a real phone.)
+The room is inside the app (`Pocket.kt`: the same rules as `echo-core.php`,
+a small web server, and the name service that answers every name with the
+phone itself). Root is used for one thing: firewall rules that send guests'
+name lookups and web requests to the room and drop everything else. They are
+removed when the room ends and a restart clears them in any case. Without
+root the room still runs, but people have to type its address.
+
+**Your main phone as the remote.** With the room running, the host screen
+shows a code. Put the two phones on one network (the simplest: the spare
+joins your main phone's hotspot, which costs no data, since guests are cut
+off from it), then scan the code with the main phone, or copy the line across.
+The main phone's app then runs the room exactly as it runs the site's:
+launch, change, wipe, vanish. Pairing is by address, so if the spare is given
+a different address later, scan again.
+
+`pocket/phone.sh` does the same from Termux, for anyone who would sooner not
+install the app. (None of this has been on a real phone yet. The room, its
+servers and the remote are tested as code; root, the hotspot and running in
+the background are not.)
 
 **A laptop**
 

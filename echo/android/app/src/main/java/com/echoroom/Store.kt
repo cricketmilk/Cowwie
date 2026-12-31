@@ -31,6 +31,12 @@ class Store(context: Context) {
             .putInt("ttl", d.ttlMinutes).putBoolean("open", d.open).apply()
     }
 
+    /** Which this phone is: the room itself (true), or the remote for a room somewhere else. */
+    fun host(): Boolean = p.getBoolean("host", false)
+    fun saveHost(v: Boolean) = p.edit().putBoolean("host", v).apply()
+    fun pocketKey(): String? = p.getString("pocket_key", null)
+    fun savePocketKey(k: String) = p.edit().putString("pocket_key", k).apply()
+
     /** Hours until the room takes itself down; 0 = only when told. */
     fun hours(): Double = p.getFloat("hours", 3f).toDouble()
     fun saveHours(h: Double) = p.edit().putFloat("hours", h.toFloat()).apply()
