@@ -67,6 +67,7 @@ data class ScreenState(
     val host: HostStatus? = null,      // not null: this phone is, or is about to be, the room itself
     val pairLink: String = "",         // what the other phone scans to become this room's remote
     val sign: String = "",            // the text for the Bluetooth name; empty means the room's name
+    val crash: String = "",           // why the app closed last time, if it closed unexpectedly
     val hold: Int? = null,             // hold the wobble on this drawing (for pictures of the screen)
 )
 
@@ -89,6 +90,8 @@ class Actions(
     val hotspotSettings: () -> Unit = {},
     val bluetoothSign: () -> Unit = {},
     val editSign: (String) -> Unit = {},
+    val copyCrash: () -> Unit = {},
+    val dismissCrash: () -> Unit = {},
 )
 
 private val Green = Color(0xFF58C16A)
@@ -104,7 +107,20 @@ fun RoomScreen(s: ScreenState, a: Actions) {
             Modifier.fillMaxSize().background(Ink.Ground).systemBarsPadding().imePadding().padding(5.dp)
                 .squiggle(stroke = Ink.Text, radius = 28.dp, width = 3.dp).padding(horizontal = 9.dp, vertical = 10.dp),
         ) {
-            if (s.host != null) {
+            if (s.crash.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Section("the app closed unexpectedly")
+                    Say("This report describes what went wrong. It contains no messages and no personal details. Copy it and send it to whoever maintains the app.", Ink.Dim, 17)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Ghost("COPY REPORT", Modifier.weight(1f)) { a.copyCrash() }
+                        Ghost("DISMISS", Modifier.weight(1f)) { a.dismissCrash() }
+                    }
+                    Text(s.crash, color = Ink.Faint, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+            } else if (s.host != null) {
                 Art(HeaderArt, 552f / 123f, "Speqi Freqi")
                 Column(
                     Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)

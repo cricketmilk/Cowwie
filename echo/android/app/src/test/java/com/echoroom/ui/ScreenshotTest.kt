@@ -50,6 +50,12 @@ class ScreenshotTest {
         host = com.echoroom.HostStatus(running = true, hotspot = "192.168.167.1", wifi = "192.168.43.12", rooted = true, here = 4, said = 9),
     ))
 
+    @Test fun hostNotStarted() = shot("host-not-started", ScreenState(details = details, hold = 0, host = com.echoroom.HostStatus()))
+
+    @Test fun hostNoNetwork() = shot("host-no-network", ScreenState(details = details, hold = 0, host = com.echoroom.HostStatus(running = true)))
+
+    @Test fun crashReport() = shot("crash", ScreenState(hold = 0, crash = "Speqi Freqi 0.8.1, Android 14, LE2125\nthread main\njava.lang.IllegalStateException: example\n\tat com.echoroom.Example.run(Example.kt:12)"))
+
     @Test fun hostWithoutRoot() = shot("host-no-root", ScreenState(
         details = details, hold = 0,
         host = com.echoroom.HostStatus(running = true, hotspot = "192.168.167.1", rooted = false, here = 1, said = 0),

@@ -32,6 +32,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // If the app ever closes unexpectedly, keep the reason, so the next launch can show it.
+        val report = java.io.File(filesDir, "crash.txt")
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        if (before !is CrashKeeper) Thread.setDefaultUncaughtExceptionHandler(CrashKeeper(report, runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "", before))
         incoming.value = intent?.dataString
         setContent { EchoTheme { App(incoming) } }
     }
@@ -39,6 +43,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         incoming.value = intent.dataString
+    }
+}
+
+/** Writes what went wrong to a private file, then lets the app close as it otherwise would. */
+class CrashKeeper(private val file: java.io.File, private val version: String, private val next: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
+    override fun uncaughtException(t: Thread, e: Throwable) {
+        runCatching {
+            file.writeText("Speqi Freqi $version, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}\nthread ${t.name}\n" +
+                android.util.Log.getStackTraceString(e).take(6000))
+        }
+        next?.uncaughtException(t, e)
     }
 }
 
@@ -61,6 +76,8 @@ private fun App(incoming: MutableState<String?>) {
         }
     }
     val hostAddress = hostStatus.wifi ?: hostStatus.hotspot
+    val crashFile = remember { java.io.File(context.filesDir, "crash.txt") }
+    var crash by remember { mutableStateOf(runCatching { crashFile.readText() }.getOrDefault("")) }
     var notice by remember { mutableStateOf("") }
     var signText by remember { mutableStateOf(store.signText()) }
     val askBluetooth = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { got ->
@@ -116,7 +133,12 @@ private fun App(incoming: MutableState<String?>) {
     }
 
     val shown = if (!host) state else state.copy(problem = notice, sign = signText, host = hostStatus, pairLink = hostAddress?.let { Pocket.pairLink(store, it) } ?: "")
-    RoomScreen(shown, Actions(
+    RoomScreen(shown.copy(crash = crash), Actions(
+        copyCrash = {
+            context.getSystemService(android.content.ClipboardManager::class.java)
+                ?.setPrimaryClip(android.content.ClipData.newPlainText("Speqi Freqi report", crash))
+        },
+        dismissCrash = { crashFile.delete(); crash = "" },
         hostMode = { store.saveHost(it); host = it },
         hostStart = {
             if (android.os.Build.VERSION.SDK_INT >= 33) (context as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)

@@ -96,6 +96,18 @@ class PocketTest {
         } finally { dns.stop() }
     }
 
+    /** The whole start path a phone takes: the service comes up, the room opens, and stopping it ends the room. */
+    @Test fun `the service starts the room with no network at all and ends it when stopped`() {
+        val service = org.robolectric.Robolectric.buildService(PocketService::class.java).create()
+        service.startCommand(0, 1)
+        val until = System.currentTimeMillis() + 8000
+        while (!Pocket.status.running && Pocket.status.problem.isEmpty() && System.currentTimeMillis() < until) Thread.sleep(50)
+        assertTrue(Pocket.status.problem, Pocket.status.running)
+        assertEquals(200, (java.net.URL("http://127.0.0.1:${Pocket.PORT}/").openConnection() as java.net.HttpURLConnection).responseCode)
+        service.destroy()
+        assertFalse(Pocket.status.running)
+    }
+
     /**
      * Holds the room open for the outside tests (test/api-test.js, test/browser-test.js):
      *   ECHO_POCKET_SERVE=240 ECHO_GAP_MS=600 ./gradlew testDebugUnitTest --tests '*PocketTest*'

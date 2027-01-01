@@ -54,7 +54,7 @@ object Pocket {
         var wifi: String? = null
         for (n in runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())) {
             if (!runCatching { n.isUp && !n.isLoopback }.getOrDefault(false)) continue
-            val a = n.inetAddresses.toList().firstOrNull { it is Inet4Address }?.hostAddress ?: continue
+            val a = runCatching { n.inetAddresses.toList().firstOrNull { it is Inet4Address }?.hostAddress }.getOrNull() ?: continue
             // The hotspot's interface goes by several names; the phone's own Wi-Fi connection is wlan0.
             if (Regex("^(wlan[1-9]|ap\\d|swlan\\d|softap\\d|wlan0-ap|wifi_br\\d|ap_br_.*)").containsMatchIn(n.name)) hot = hot ?: (n.name to a)
             else if (n.name == "wlan0") wifi = a
@@ -63,9 +63,10 @@ object Pocket {
     }
 
     private fun su(script: String): Boolean = runCatching {
-        val p = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
-        p.inputStream.readBytes()
-        p.waitFor(15, TimeUnit.SECONDS) && p.exitValue() == 0
+        // Output is thrown away rather than read, so a root prompt that never answers cannot hold this up.
+        val p = ProcessBuilder("su", "-c", script).redirectErrorStream(true).redirectOutput(java.io.File("/dev/null")).start()
+        runCatching { p.outputStream.close() }
+        if (p.waitFor(15, TimeUnit.SECONDS)) p.exitValue() == 0 else { p.destroyForcibly(); false }
     }.getOrDefault(false)
 
     /** Guests' name lookups and web requests come to the room, and nothing of theirs gets out to the internet. */
@@ -96,27 +97,37 @@ object Pocket {
         status = status.copy(running = true, hotspot = hot?.second, wifi = wifi, rooted = rooted, here = h, said = s)
     }
 
-    @Synchronized fun start(context: Context) {
+    /** Opens the room. Off the main thread: it opens network sockets. Any failure is shown, never thrown. */
+    fun start(context: Context) {
+        val app = context.applicationContext
+        Thread({ open(app) }, "pocket-start").start()
+    }
+
+    @Synchronized private fun open(context: Context) {
         if (server != null) return
-        val store = Store(context)
-        val r = PocketRoom(key(store)).apply { apply(store.details()); launch(0.0) }
+        val r: PocketRoom
         try {
+            val store = Store(context)
+            r = PocketRoom(key(store)).apply { apply(store.details()); launch(0.0) }
             val page = context.assets.open("room.html").use { it.readBytes().toString(Charsets.UTF_8) }
             server = PocketServer(PORT, r, page)
             dns = runCatching { PocketDns(DNS_PORT, "0.0.0.0") }.getOrNull()
-        } catch (e: Exception) {
-            status = HostStatus(problem = "Could not start: ${e.message}")
+        } catch (e: Throwable) {
+            runCatching { server?.stop() }; server = null
+            status = HostStatus(problem = "The room could not start: ${e.message ?: e.javaClass.simpleName}")
             return
         }
         room = r
         status = HostStatus(running = true)
         watcher = Thread({
             while (!Thread.currentThread().isInterrupted) {
-                look()
+                try { look() } catch (e: Throwable) { status = status.copy(problem = "Hotspot check failed: ${e.message ?: e.javaClass.simpleName}") }
                 try { Thread.sleep(4000) } catch (e: InterruptedException) { break }
             }
         }, "pocket-watch").apply { isDaemon = true; start() }
     }
+
+    fun fail(why: String) { status = HostStatus(problem = why) }
 
     @Synchronized fun stop() {
         watcher?.interrupt(); watcher = null
@@ -125,7 +136,7 @@ object Pocket {
         room?.vanish(); room = null
         seen = null
         Thread { unrule() }.start()
-        status = HostStatus()
+        status = HostStatus(problem = status.problem.takeIf { !status.running } ?: "")
     }
 }
 
@@ -144,8 +155,14 @@ class PocketService : Service() {
         val note = Notification.Builder(this, "room").setSmallIcon(R.drawable.ic_tile).setContentTitle("Hosting a room")
             .setContentText("Tap to open. Stopping ends the room.").setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, note)
-        awake = awake ?: getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speqifreqi:room").apply { acquire() }
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, note)
+        } catch (e: Throwable) {
+            // The phone refused to keep the room in the background. Say so and do not start it.
+            Pocket.fail("This phone would not let the room run in the background: ${e.message ?: e.javaClass.simpleName}")
+            stopSelf(); return START_NOT_STICKY
+        }
+        runCatching { awake = awake ?: getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speqifreqi:room").apply { acquire() } }
         Pocket.start(this)
         return START_STICKY
     }
@@ -158,7 +175,10 @@ class PocketService : Service() {
 
     companion object {
         const val STOP = "com.echoroom.STOP"
-        fun start(context: Context) = context.startForegroundService(Intent(context, PocketService::class.java))
+        fun start(context: Context) {
+            try { context.startForegroundService(Intent(context, PocketService::class.java)) }
+            catch (e: Throwable) { Pocket.fail("The room could not start: ${e.message ?: e.javaClass.simpleName}") }
+        }
         fun stop(context: Context) = context.stopService(Intent(context, PocketService::class.java))
     }
 }
