@@ -34,13 +34,13 @@ import kotlin.math.sin
 
 /**
  * Squigglevision, as in the artwork: every line is drawn a few slightly different ways and the
- * drawings are shown in turn, two a second, so the screen looks hand-drawn and alive.
+ * drawings are shown in turn, unhurriedly, so the screen looks hand-drawn and alive.
  * The pictures bring their own four frames; the shapes drawn here have eight, so their sway
  * takes twice as long to repeat.
  */
 val LocalFrame = compositionLocalOf { 0 }
 
-const val PACE_MS = 480L
+const val PACE_MS = 620L
 private const val DRAWINGS = 8
 
 /** Counts the drawings round and round. Held at [hold] when that is given (pictures of the screen). */
@@ -77,12 +77,12 @@ private fun wobbly(size: Size, radius: Float, frame: Int, amp: Float, inset: Flo
     }
     val measure = PathMeasure().apply { setPath(box, true) }
     val length = measure.length
-    val shape = size.width.toInt() * 31 + size.height.toInt()
     // Whole numbers of waves, so the line meets itself where it started.
     val long = (length / (150f * dp)).roundToInt().coerceAtLeast(1)
     val short = (length / (58f * dp)).roundToInt().coerceAtLeast(2)
     val turn = 2f * PI.toFloat()
-    val phase = FloatArray(4) { turn * chance(frame, shape, it) }
+    // One sway for the whole screen in each drawing, so a line inside another leans the same way and they never cross.
+    val phase = FloatArray(4) { turn * chance(frame, 0, it) }
     val steps = (length / (5f * dp)).toInt().coerceIn(16, 700)
     val pts = List(steps) { i ->
         val t = turn * i / steps
@@ -101,11 +101,11 @@ private fun wobbly(size: Size, radius: Float, frame: Int, amp: Float, inset: Flo
 
 /** Draws a hand-drawn rounded box behind the content: filled, outlined, or both. */
 @Composable
-fun Modifier.squiggle(fill: Color? = null, stroke: Color? = null, radius: Dp = 18.dp, width: Dp = 2.dp): Modifier {
+fun Modifier.squiggle(fill: Color? = null, stroke: Color? = null, radius: Dp = 18.dp, width: Dp = 2.5.dp): Modifier {
     val frame = LocalFrame.current
     return drawBehind {
         val w = width.toPx()
-        val path = wobbly(size, radius.toPx(), frame, amp = 2.6.dp.toPx(), inset = w + 2.dp.toPx(), dp = 1.dp.toPx())
+        val path = wobbly(size, radius.toPx(), frame, amp = 2.2.dp.toPx(), inset = 4.5.dp.toPx(), dp = 1.dp.toPx())
         if (fill != null) drawPath(path, fill)
         if (stroke != null) drawPath(path, stroke, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }

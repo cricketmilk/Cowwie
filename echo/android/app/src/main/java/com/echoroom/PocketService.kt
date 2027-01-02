@@ -101,7 +101,7 @@ object Pocket {
             su -> "present but refused. Allow this app in the root manager, then restart the room."
             else -> "not available on this phone."
         }
-        status = status.copy(running = true, hotspot = hot?.second, wifi = wifi, rooted = rooted, here = h, said = s, detail = detail)
+        status = status.copy(running = true, hotspot = hot?.second, wifi = wifi, rooted = rooted, here = h, said = s, detail = detail, problem = aside)
     }
 
     /** Opens the room. Off the main thread: it opens network sockets. Any failure is shown, never thrown. */
@@ -125,16 +125,18 @@ object Pocket {
             return
         }
         room = r
-        status = HostStatus(running = true)
+        status = HostStatus(running = true, problem = aside)
         watcher = Thread({
             while (!Thread.currentThread().isInterrupted) {
-                try { look() } catch (e: Throwable) { status = status.copy(problem = "Hotspot check failed: ${e.message ?: e.javaClass.simpleName}") }
+                try { look() } catch (e: Throwable) { status = status.copy(running = true, problem = "Hotspot check failed: ${e.message ?: e.javaClass.simpleName}") }
                 try { Thread.sleep(4000) } catch (e: InterruptedException) { break }
             }
         }, "pocket-watch").apply { isDaemon = true; start() }
     }
 
-    fun fail(why: String) { status = HostStatus(problem = why) }
+    @Volatile private var aside = ""
+    /** Something the host should know that does not stop the room. */
+    fun note(why: String) { aside = why; status = status.copy(problem = why) }
 
     @Synchronized fun stop() {
         watcher?.interrupt(); watcher = null
@@ -143,13 +145,15 @@ object Pocket {
         room?.vanish(); room = null
         seen = null
         Thread { unrule() }.start()
-        status = HostStatus(problem = status.problem.takeIf { !status.running } ?: "")
+        aside = ""
+        status = HostStatus()
     }
 }
 
 /** Keeps the room running while the app is off the screen, and says so in the notification shade. */
 class PocketService : Service() {
     private var awake: PowerManager.WakeLock? = null
+    private var kept = false   // true once the system has agreed to keep the room running in the background
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -162,20 +166,23 @@ class PocketService : Service() {
         val note = Notification.Builder(this, "room").setSmallIcon(R.drawable.ic_tile).setContentTitle("Hosting a room")
             .setContentText("Tap to open. Stopping ends the room.").setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
+        Pocket.start(this)   // already started by the screen; this covers the system bringing the service back
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, note)
         } catch (e: Throwable) {
             // The phone refused to keep the room in the background. Say so and do not start it.
-            Pocket.fail("This phone would not let the room run in the background: ${e.message ?: e.javaClass.simpleName}")
+            // The room itself is running. Say that it will only last while the app stays open.
+            Pocket.note("The room is running, but this phone would not let it continue in the background (${e.message ?: e.javaClass.simpleName}). Keep the app open.")
+            kept = false
             stopSelf(); return START_NOT_STICKY
         }
         runCatching { awake = awake ?: getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speqifreqi:room").apply { acquire() } }
-        Pocket.start(this)
+        kept = true
         return START_STICKY
     }
 
     override fun onDestroy() {
-        Pocket.stop()
+        if (kept) Pocket.stop()
         awake?.let { if (it.isHeld) it.release() }
         super.onDestroy()
     }
@@ -184,8 +191,8 @@ class PocketService : Service() {
         const val STOP = "com.echoroom.STOP"
         fun start(context: Context) {
             try { context.startForegroundService(Intent(context, PocketService::class.java)) }
-            catch (e: Throwable) { Pocket.fail("The room could not start: ${e.message ?: e.javaClass.simpleName}") }
+            catch (e: Throwable) { Pocket.note("The room is running, but only while the app stays open (${e.message ?: e.javaClass.simpleName}).") }
         }
-        fun stop(context: Context) = context.stopService(Intent(context, PocketService::class.java))
+        fun stop(context: Context) { runCatching { context.stopService(Intent(context, PocketService::class.java)) }; Pocket.stop() }
     }
 }

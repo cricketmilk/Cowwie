@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Speqi Freqi
  * Description: Curio comms for the curious. An anonymous chat room at one short address on this site, visible only while it is launched. Messages expire and nothing is kept.
- * Version: 0.8.0
+ * Version: 0.8.1
  * Requires PHP: 7.2
  * License: MIT
  */

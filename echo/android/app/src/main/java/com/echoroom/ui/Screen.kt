@@ -67,6 +67,7 @@ data class ScreenState(
     val host: HostStatus? = null,      // not null: this phone is, or is about to be, the room itself
     val pairLink: String = "",         // what the other phone scans to become this room's remote
     val sign: String = "",            // the text for the Bluetooth name; empty means the room's name
+    val version: String = "",
     val crash: String = "",           // why the app closed last time, if it closed unexpectedly
     val hold: Int? = null,             // hold the wobble on this drawing (for pictures of the screen)
 )
@@ -105,7 +106,7 @@ fun RoomScreen(s: ScreenState, a: Actions) {
     CompositionLocalProvider(LocalFrame provides rememberFrame(s.hold)) {
         Column(
             Modifier.fillMaxSize().background(Ink.Ground).systemBarsPadding().imePadding().padding(5.dp)
-                .squiggle(stroke = Ink.Text, radius = 28.dp, width = 3.dp).padding(horizontal = 9.dp, vertical = 10.dp),
+                .squiggle(stroke = Ink.Text, radius = 28.dp).padding(horizontal = 9.dp, vertical = 10.dp),
         ) {
             if (s.crash.isNotEmpty()) {
                 Column(
@@ -124,7 +125,7 @@ fun RoomScreen(s: ScreenState, a: Actions) {
                 Art(HeaderArt, 552f / 123f, "Speqi Freqi")
                 Column(
                     Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)
-                        .squiggle(stroke = Ink.Text, radius = 20.dp, width = 2.5.dp)
+                        .squiggle(stroke = Ink.Text, radius = 20.dp)
                         .padding(3.dp).verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(11.dp),
                 ) { Host(s, s.host, a) }
@@ -137,7 +138,7 @@ fun RoomScreen(s: ScreenState, a: Actions) {
                 Art(HeaderArt, 552f / 123f, "Speqi Freqi")
                 Column(
                     Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)
-                        .squiggle(stroke = Ink.Text, radius = 20.dp, width = 2.5.dp)
+                        .squiggle(stroke = Ink.Text, radius = 20.dp)
                         .padding(3.dp).verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(11.dp),
                 ) { Paired(s, s.site, a) }
@@ -239,6 +240,7 @@ private fun Host(s: ScreenState, h: HostStatus, a: Actions) {
     }
 
     Spacer(Modifier.height(4.dp))
+    if (s.version.isNotEmpty()) Say("Speqi Freqi ${s.version}", Ink.Faint, 14)
     if (!h.running) Say("Use this phone as a remote instead", Ink.Faint, 16, Modifier.clickable(role = Role.Button) { a.hostMode(false) }.padding(vertical = 8.dp))
     if (confirmStop) Confirm(
         "End the room?", "All messages and names are erased now, and open pages go blank. The hotspot stays on until it is turned off.",
@@ -253,7 +255,7 @@ private fun Host(s: ScreenState, h: HostStatus, a: Actions) {
 private fun CodeCard(title: String, text: String, caption: String) {
     val m = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0)) }
     Column(
-        Modifier.fillMaxWidth().squiggle(stroke = Ink.Text, radius = 22.dp).padding(5.dp).squiggle(fill = Ink.Text, radius = 18.dp, width = 0.dp).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().squiggle(fill = Ink.Text, radius = 18.dp, width = 0.dp).padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -401,7 +403,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, numb
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Say(label, Ink.Dim, 16, Modifier.padding(start = 6.dp))
         BasicTextField(
-            value, onChange, Modifier.fillMaxWidth().squiggle(fill = Ink.Text, radius = 18.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            value, onChange, Modifier.fillMaxWidth().squiggle(fill = Ink.Text, radius = 18.dp, width = 0.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             singleLine = true, cursorBrush = SolidColor(Ink.Red),
             textStyle = TextStyle(fontFamily = Hand, fontSize = 21.sp, color = Color.Black),
             keyboardOptions = KeyboardOptions(
@@ -425,7 +427,7 @@ private fun Tap(modifier: Modifier, enabled: Boolean, onClick: () -> Unit, conte
 /** The red button: the page's COME IN. */
 @Composable
 private fun Pill(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Tap(Modifier.fillMaxWidth().heightIn(min = 54.dp).squiggle(stroke = Ink.Red, radius = 28.dp).padding(4.dp).squiggle(fill = Ink.Red, radius = 24.dp, width = 0.dp), enabled, onClick) {
+    Tap(Modifier.fillMaxWidth().heightIn(min = 52.dp).squiggle(fill = Ink.Red, radius = 26.dp, width = 0.dp), enabled, onClick) {
         Say(label, Color.Black, 23, Modifier.padding(vertical = 9.dp))
     }
 }

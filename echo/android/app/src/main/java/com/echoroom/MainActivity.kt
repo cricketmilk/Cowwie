@@ -133,7 +133,8 @@ private fun App(incoming: MutableState<String?>) {
     }
 
     val shown = if (!host) state else state.copy(problem = notice, sign = signText, host = hostStatus, pairLink = hostAddress?.let { Pocket.pairLink(store, it) } ?: "")
-    RoomScreen(shown.copy(crash = crash), Actions(
+    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
+    RoomScreen(shown.copy(crash = crash, version = version), Actions(
         copyCrash = {
             context.getSystemService(android.content.ClipboardManager::class.java)
                 ?.setPrimaryClip(android.content.ClipData.newPlainText("Speqi Freqi report", crash))
@@ -142,7 +143,10 @@ private fun App(incoming: MutableState<String?>) {
         hostMode = { store.saveHost(it); host = it },
         hostStart = {
             if (android.os.Build.VERSION.SDK_INT >= 33) (context as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+            // The room starts here, in the app itself. The service only keeps it going off-screen.
+            Pocket.start(context)
             PocketService.start(context)
+            scope.launch { repeat(6) { delay(400); hostStatus = Pocket.status } }
         },
         hostStop = { PocketService.stop(context); Sign.restore(context, store); notice = ""; hostStatus = HostStatus() },
         editSign = { signText = it; store.saveSignText(it) },

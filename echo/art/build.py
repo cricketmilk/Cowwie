@@ -25,7 +25,7 @@ HEADER = (60, 18, 612, 141)
 BLANK = [(95, 10, 160, 46), (485, 10, 612, 44)]
 # How long each of the four frames is shown, in milliseconds. The page (the 1.92s in its style
 # sheet is four of these) and the app (Squiggle.kt) keep the same pace.
-PACE = 480
+PACE = 620
 ICONS = [(176, 498, 252, 534), (348, 498, 394, 536), (503, 498, 547, 534), (86, 470, 136, 522)]
 
 if '--cut' in sys.argv:
