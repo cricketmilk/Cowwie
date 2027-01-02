@@ -55,7 +55,8 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
         val t = s.replace(Regex("</?[a-z!][^>]*>?", RegexOption.IGNORE_CASE), "")
             .replace(Regex("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]+"), " ")
             .replace(Regex("(\\p{M}{3})\\p{M}+"), "$1")
-            .replace(Regex("(?U)\\s+"), " ").trim()
+            // Every kind of space, spelled out: Android's pattern engine has no (?U) flag and refuses a pattern that asks for it.
+            .replace(Regex("[\\s\\p{Z}]+"), " ").trim()
         return t.substring(0, t.offsetByCodePoints(0, minOf(limit, t.codePointCount(0, t.length)))).trim()
     }
 
