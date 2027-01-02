@@ -50,13 +50,39 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
         (if (pick in words.indices) words[pick] else words[(it[0].toInt() and 0xff) % words.size]) + "_" + "%02d".format((it[1].toInt() and 0xff) % 100)
     }
 
+    /**
+     * Plain text only: no tags, no control or direction-flipping characters, one line, capped.
+     * Written out by hand, with no patterns: Android's pattern engine and desktop Java's disagree
+     * about what a valid pattern is, and a disagreement here once kept the room from starting.
+     */
     private fun clean(s: Any?, limit: Int): String {
         if (s !is String || s.length > 4096) return ""
-        val t = s.replace(Regex("</?[a-z!][^>]*>?", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]+"), " ")
-            .replace(Regex("(\\p{M}{3})\\p{M}+"), "$1")
-            // Every kind of space, spelled out: Android's pattern engine has no (?U) flag and refuses a pattern that asks for it.
-            .replace(Regex("[\\s\\p{Z}]+"), " ").trim()
+        val out = StringBuilder()
+        var i = 0
+        var marks = 0
+        while (i < s.length) {
+            val c = s[i]
+            // A tag: "<", perhaps "/", a letter or "!", and on to the next ">" or the end.
+            if (c == '<') {
+                val j = if (i + 1 < s.length && s[i + 1] == '/') i + 2 else i + 1
+                if (j < s.length && (s[j] in 'a'..'z' || s[j] in 'A'..'Z' || s[j] == '!')) {
+                    val end = s.indexOf('>', j)
+                    i = if (end < 0) s.length else end + 1
+                    continue
+                }
+            }
+            val type = Character.getType(c).toByte()
+            val mark = type == Character.NON_SPACING_MARK || type == Character.ENCLOSING_MARK || type == Character.COMBINING_SPACING_MARK
+            marks = if (mark) marks + 1 else 0
+            val space = type == Character.CONTROL || c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069' || Character.isWhitespace(c) || Character.isSpaceChar(c)
+            when {
+                space -> if (out.isNotEmpty() && out.last() != ' ') out.append(' ')
+                mark && marks > 3 -> {}   // no more than three marks stacked on one letter
+                else -> out.append(c)
+            }
+            i++
+        }
+        val t = out.toString().trim()
         return t.substring(0, t.offsetByCodePoints(0, minOf(limit, t.codePointCount(0, t.length)))).trim()
     }
 
@@ -100,7 +126,7 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
             var slug = details.slug
             if (o.has("slug")) {
                 val s = o.optString("slug").trim(' ', '\t', '\n', '/').lowercase()
-                if (Regex("^[a-z0-9][a-z0-9-]{0,31}$").matches(s) && s != "api") slug = s
+                if (s.length in 1..32 && s[0] != '-' && s.all { it in 'a'..'z' || it in '0'..'9' || it == '-' } && s != "api") slug = s
                 else bad = "The address was not changed: use letters, digits and hyphens only."
             }
             apply(Details(slug, if (o.has("tag")) o.optString("tag") else details.tag, if (o.has("note")) o.optString("note") else details.note,
@@ -133,15 +159,15 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
             if (text.isEmpty()) return err(400, "empty")
             if (!details.open) return err(403, "closed")
         } else { tok = query["s"]; chosen = query["a"] }
-        if (tok == null || !Regex("^[a-f0-9]{32}$").matches(tok)) tok = ""
-        val since = query["since"]?.takeIf { !post && Regex("^[0-9]{1,15}$").matches(it) }?.toLong() ?: 0L
+        if (tok == null || tok.length != 32 || !tok.all { it in 'a'..'f' || it in '0'..'9' }) tok = ""
+        val since = query["since"]?.takeIf { !post && it.length in 1..15 && it.all(Char::isDigit) }?.toLongOrNull() ?: 0L
 
         val t = now()
         val ttl = details.ttlMinutes * 60_000L
         val iph = "i" + hex(mac("ip:$ip"), 16)
         val who = if (tok.isNotEmpty()) "s" + hex(mac("tok:$tok"), 16) else iph
         // Which of the twelve creatures they chose, counted from 0; failing that, who they chose to be before.
-        var pick = when (chosen) { is Int -> chosen; is String -> if (Regex("^[0-9]{1,2}$").matches(chosen)) chosen.toInt() else -1; else -> -1 }
+        var pick = when (chosen) { is Int -> chosen; is String -> if (chosen.length in 1..2 && chosen.all { it in '0'..'9' }) chosen.toInt() else -1; else -> -1 }
         if (pick !in words.indices) pick = here[who]?.third ?: -1
         val you = handle(who, pick)
 
@@ -255,7 +281,9 @@ class PocketServer(val port: Int, private val room: PocketRoom, private val page
         // A phone asking for some other site is checking whether it is online: send it to the room.
         val host = (headers["host"] ?: "").substringBeforeLast(':').lowercase()
         val mine = s.localAddress.hostAddress ?: ""
-        if (host.isNotEmpty() && !Regex("^(localhost|[0-9.]+|[a-z0-9-]+\\.local)$").matches(host) && Regex("^[0-9.]+$").matches(mine)) {
+        val numbers = { t: String -> t.isNotEmpty() && t.all { it in '0'..'9' || it == '.' } }
+        val ours = host == "localhost" || numbers(host) || (host.endsWith(".local") && host.length > 6 && host.dropLast(6).all { it in 'a'..'z' || it in '0'..'9' || it == '-' })
+        if (host.isNotEmpty() && !ours && numbers(mine)) {
             return send(s, 302, "text/plain", ByteArray(0), "Location: http://$mine${if (port == 80) "" else ":$port"}/\r\n")
         }
         if (path == "/api/echo") {

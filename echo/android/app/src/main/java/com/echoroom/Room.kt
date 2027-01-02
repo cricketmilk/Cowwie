@@ -42,7 +42,7 @@ object Room {
         }.toMap()
         val key = q["k"] ?: return null
         var site = q["u"] ?: return null
-        if (!Regex("^[a-f0-9]{48}$").matches(key)) return null
+        if (key.length != 48 || !key.all { it in 'a'..'f' || it in '0'..'9' }) return null
         val uri = runCatching { URI(site) }.getOrNull() ?: return null
         if (uri.scheme !in setOf("https", "http") || uri.host.isNullOrEmpty() || uri.query != null || uri.fragment != null) return null
         if (!site.endsWith("/")) site += "/"

@@ -57,7 +57,11 @@ object Pocket {
             if (!runCatching { n.isUp && !n.isLoopback }.getOrDefault(false)) continue
             val a = runCatching { n.inetAddresses.toList().firstOrNull { it is Inet4Address }?.hostAddress }.getOrNull() ?: continue
             // The hotspot's interface goes by several names; the phone's own Wi-Fi connection is wlan0.
-            if (Regex("^(wlan[1-9]|ap\\d|swlan\\d|softap\\d|wlan0-ap|wifi_br\\d|ap_br_.*)").containsMatchIn(n.name)) hot = hot ?: (n.name to a)
+            val name = n.name ?: continue
+            val numbered = { stem: String -> name.startsWith(stem) && name.length > stem.length && name[stem.length].isDigit() }
+            val hotspot = (numbered("wlan") && !name.startsWith("wlan0")) || numbered("ap") || numbered("swlan") || numbered("softap") ||
+                name.startsWith("wlan0-ap") || numbered("wifi_br") || name.startsWith("ap_br_")
+            if (hotspot) hot = hot ?: (name to a)
             else if (n.name == "wlan0") wifi = a
         }
         return hot to wifi
@@ -121,7 +125,9 @@ object Pocket {
             dns = runCatching { PocketDns(DNS_PORT, "0.0.0.0") }.getOrNull()
         } catch (e: Throwable) {
             runCatching { server?.stop() }; server = null
-            status = HostStatus(problem = "The room could not start: ${e.message ?: e.javaClass.simpleName}")
+            // Said in full, with where it happened, so that a report of it is enough to find the fault.
+            val where = e.stackTrace.take(4).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" }
+            status = HostStatus(problem = "The room could not start. ${e.javaClass.simpleName}: ${e.message} [$where]")
             return
         }
         room = r
