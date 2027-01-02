@@ -70,6 +70,13 @@ h2{margin:6px 4px 12px;font-size:20px;font-weight:400}
 #you p{margin:0 8px 10px;font-size:17px;color:var(--d)}
 .pill{padding:9px 22px;border:2px solid #000;outline:2px solid var(--r);border-radius:26px;background:var(--r);color:#000;font-size:19px;letter-spacing:.06em}
 #door{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:20px 22px;background:#000;text-align:center;overflow-y:auto}
+#q{display:none}
+.q #q{display:block}
+.q #ask,.q #pick,.q #read,.q #go{display:none}
+#qq{font-size:30px;margin:6px 0 18px}
+#yn{display:flex;gap:16px;justify-content:center}
+#yn .pill{min-width:104px;font-size:22px}
+#no{background:#000;color:var(--t);outline-color:var(--t)}
 #pick{display:grid;grid-template-columns:repeat(4,58px);gap:9px}
 #pick button{width:58px;height:58px;padding:0;border:3px solid #000;border-radius:15px;background:#000 var(--av) 0 0/400% 300%}
 #pick .on{border-color:var(--r)}
@@ -94,6 +101,7 @@ h2{margin:6px 4px 12px;font-size:20px;font-weight:400}
 </defs></svg>
 <section id="door">
 <div id="hero" role="img" aria-label="Speqi Freqi. Curio comms for the curious. Get close. Say hi."></div>
+<div id="q"><h2 id="qq">are you curious?</h2><div id="yn"><button id="yes" class="pill" type="button">YES</button><button id="no" class="pill" type="button">NO</button></div></div>
 <h2 id="ask">who are you tonight?</h2>
 <div id="pick" role="group" aria-label="Choose a creature"></div>
 <p id="read" aria-live="polite">Twelve creatures. Choose the one that feels like you.</p>
@@ -174,6 +182,17 @@ for(var c=0;c<12;c++)(function(c){
   b.style.backgroundPosition=(c%4)*100/3+"% "+(c>>2)*50+"%";b.onclick=function(){choose(c)};picks.appendChild(b)
 })(c);
 if(av>=0)choose(av);
+// Before the creatures, one question. Yes goes on to them. No ends the visit: the page says
+// goodnight and empties itself, and a host that is its own network stops answering this phone.
+var door=$("door"),asked=0;
+try{asked=sessionStorage.getItem("yes")?1:0}catch(e){}
+if(!asked&&!inside)door.className="q";
+$("yes").onclick=function(){try{sessionStorage.setItem("yes","1")}catch(e){}door.className=""};
+$("no").onclick=function(){
+  $("yn").style.display="none";$("qq").textContent="then this isn't for you. goodnight.";
+  try{fetch(API.replace(/\?.*$/,"")+"/bye",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).catch(function(){})}catch(e){}
+  setTimeout(gone,2600)
+};
 go.onclick=function(){if(av<0)return;inside=1;look();try{sessionStorage.setItem("in","1")}catch(e){}feed.scrollTop=feed.scrollHeight;poll()};
 // The three tabs: the chat, who is here, and you. Their pictures sit side by side on one strip.
 var tabs=$("tabs").children;

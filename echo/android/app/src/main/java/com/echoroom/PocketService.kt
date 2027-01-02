@@ -25,6 +25,7 @@ data class HostStatus(
     val here: Int = 0,
     val said: Int = 0,
     val problem: String = "",
+    val detail: String = "",         // what was found, in plain words, for working out why guests are not taken to the room
 )
 
 /**
@@ -94,7 +95,13 @@ object Pocket {
             }
         }
         val (h, s) = room?.takeIf { it.live }?.counts() ?: (0 to 0)
-        status = status.copy(running = true, hotspot = hot?.second, wifi = wifi, rooted = rooted, here = h, said = s)
+        val su = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su", "/debug_ramdisk/su", "/data/adb/ksu/bin/su", "/data/adb/ap/bin/su").any { runCatching { java.io.File(it).exists() }.getOrDefault(false) }
+        val detail = if (hot == null) "" else "Hotspot ${hot.first} at ${hot.second}. Root: " + when {
+            rooted == true -> "granted, guests are redirected."
+            su -> "present but refused. Allow this app in the root manager, then restart the room."
+            else -> "not available on this phone."
+        }
+        status = status.copy(running = true, hotspot = hot?.second, wifi = wifi, rooted = rooted, here = h, said = s, detail = detail)
     }
 
     /** Opens the room. Off the main thread: it opens network sockets. Any failure is shown, never thrown. */

@@ -187,6 +187,7 @@ private fun Host(s: ScreenState, h: HostStatus, a: Actions) {
         },
         if (h.running && h.hotspot == null) Ink.Warn else Ink.Dim, 17,
     )
+    if (h.detail.isNotEmpty()) Say(h.detail, Ink.Faint, 15)
     Problem(h.problem)
     Problem(s.problem)
     if (!h.running) Pill("START THE ROOM") { a.hostStart() }

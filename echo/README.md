@@ -54,6 +54,14 @@ creature names are listed in the same order in the page, `echo-core.php` and
 The folders and the plugin are still called `echo-room`; only what people see
 is Speqi Freqi.
 
+## The question at the door
+
+Before the creatures, the door asks one question: "are you curious?". Yes leads on to the
+creatures. No is answered with a goodnight, the page empties itself, and the visitor was never
+counted. Where the host is its own network (the phone or the laptop), that device is then left
+alone for ten minutes: no page, no chat, and no sign-in prompt. The question is `#qq` in
+`art/page.src.html`.
+
 ## Choosing a creature
 
 The door shows the twelve creatures and asks "who are you tonight?". Tapping one shows a line

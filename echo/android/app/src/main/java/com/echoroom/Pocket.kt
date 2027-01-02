@@ -65,7 +65,12 @@ class PocketRoom(val key: String, private val now: () -> Long = System::currentT
     @Synchronized fun launch(hours: Double) { wipe(); live = true; until = if (hours > 0) now() / 1000 + (hours * 3600).toLong() else 0 }
     @Synchronized fun vanish() { live = false; until = 0; wipe() }
     /** Every message, every name and the secret the names were made from. */
-    @Synchronized fun wipe() { secret = fresh(); last = 0; said = ArrayList(); here.clear(); quiet.clear(); rush.clear() }
+    @Synchronized fun wipe() { secret = fresh(); last = 0; said = ArrayList(); here.clear(); quiet.clear(); rush.clear(); away.clear() }
+
+    // Phones whose owner answered "no" at the door: nothing answers them for ten minutes.
+    private val away = HashMap<String, Long>()
+    @Synchronized fun turnAway(ip: String) { if (away.size > 2000) away.clear(); away[ip] = System.currentTimeMillis() + 600_000 }
+    @Synchronized fun turnedAway(ip: String): Boolean = (away[ip] ?: 0) > System.currentTimeMillis()
     @Synchronized fun apply(d: Details) {
         details = Details(d.slug, clean(d.tag, 24).uppercase().ifEmpty { "SPEQI FREQI" }, clean(d.note, 120), d.ttlMinutes.coerceIn(5, 1440), d.open)
     }
@@ -237,6 +242,15 @@ class PocketServer(val port: Int, private val room: PocketRoom, private val page
             return if (answer != null) send(s, 200, json, answer.toByteArray()) else send(s, 404, "text/plain", ByteArray(0))
         }
         if (!room.live) return send(s, 404, "text/plain", ByteArray(0))
+        // Someone who said "no" at the door is left alone: no page, no chat, no sign-in prompt.
+        val from = s.inetAddress
+        val guest = from.hostAddress ?: ""
+        if (!from.isLoopbackAddress && room.turnedAway(guest)) return send(s, 404, "text/plain", ByteArray(0))
+        if (path == "/api/echo/bye") {
+            if (method != "POST") return send(s, 404, "text/plain", ByteArray(0))
+            if (!from.isLoopbackAddress) room.turnAway(guest)
+            return send(s, 200, json, "{}".toByteArray())
+        }
         // A phone asking for some other site is checking whether it is online: send it to the room.
         val host = (headers["host"] ?: "").substringBeforeLast(':').lowercase()
         val mine = s.localAddress.hostAddress ?: ""

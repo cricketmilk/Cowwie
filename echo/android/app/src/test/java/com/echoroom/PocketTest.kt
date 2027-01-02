@@ -96,6 +96,16 @@ class PocketTest {
         } finally { dns.stop() }
     }
 
+    @Test fun `a guest who says no is left alone, and a wipe forgets it`() {
+        val room = PocketRoom(key).apply { launch(0.0) }
+        assertFalse(room.turnedAway("192.168.43.7"))
+        room.turnAway("192.168.43.7")
+        assertTrue(room.turnedAway("192.168.43.7"))
+        assertFalse(room.turnedAway("192.168.43.8"))
+        room.wipe()
+        assertFalse(room.turnedAway("192.168.43.7"))
+    }
+
     /** The whole start path a phone takes: the service comes up, the room opens, and stopping it ends the room. */
     @Test fun `the service starts the room with no network at all and ends it when stopped`() {
         val service = org.robolectric.Robolectric.buildService(PocketService::class.java).create()

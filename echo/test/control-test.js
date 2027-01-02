@@ -23,6 +23,7 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
 
   const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 400, height: 800 } });
   await page.goto(SITE + '/night');
+  await page.click('#yes');
   await page.click('#pick button:nth-child(3)');
   await page.click('#go');
   await page.waitForFunction(() => /slipped in as Raven/.test(document.body.textContent));

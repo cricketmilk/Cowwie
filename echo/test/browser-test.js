@@ -18,6 +18,8 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
     await page.goto(URL_);
     // The door: choose a creature (the moth, then the owl), read what it says, come in.
     const pick = first ? 7 : 10;
+    if (await page.isVisible('#pick')) errors.push('the creatures were shown before the question was answered');
+    await page.click('#yes');
     await page.click(`#pick button:nth-child(${pick + 1})`);
     if (!/^The (moth|owl)\. /.test(await page.textContent('#read')) || !/COME IN AS THE (MOTH|OWL)/.test(await page.textContent('#go'))) errors.push('the door did not answer the choice');
     if (first) { first = false; await page.screenshot({ path: OUT + '/door.png' }); }
@@ -58,6 +60,16 @@ let fails = 0; const ok = (name, cond, extra) => { console.log((cond ? '  ok   '
   ok('someone who already came in is not shown the door again', !(await b.isVisible('#door')));
   ok('a reload keeps the same handle', (await b.textContent('#feed')).includes('slipped in as ' + nameB));
   ok('and shows what was said before', /is anyone else seeing this/.test(await b.textContent('#feed')));
+
+  // Someone who answers "no" at the door: a goodnight, then an empty page, and the room never counted them.
+  const c = await (await browser.newContext(devices['Pixel 7'])).newPage();
+  await c.goto(URL_);
+  await c.click('#no');
+  ok('"no" is answered with a goodnight', /goodnight/.test(await c.textContent('#qq')));
+  await c.waitForFunction(() => document.body.textContent === '', null, { timeout: 6000 });
+  ok('and then the page empties itself', true);
+  await a.waitForTimeout(3000);
+  ok('they were never counted as here', /^2 here/.test(await a.textContent('#here')), await a.textContent('#here'));
 
   await a.screenshot({ path: OUT + '/room.png' });
   ok('no console errors (the strict policy blocks nothing the page needs)', errors.length === 0, errors);

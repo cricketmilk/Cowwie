@@ -127,8 +127,25 @@ const port = Number(process.env.PORT) || 8040;
 // Names this computer may rightly be asked for by. Anything else is a phone looking for another site.
 const ours = (host) => /^(localhost|\[[0-9a-f:.]+\]|[0-9.]+|[a-z0-9-]+\.local)$/i.test(host) || host === (process.env.ECHO_HOST || '').toLowerCase();
 
+// Phones whose owner answered "no" at the door: nothing here answers them for ten minutes.
+// Not for this computer's own address, which is many people when a proxy or a test stands in front.
+const away = new Map();
+const AWAY_MS = 10 * 60 * 1000;
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  const from = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  const local = from === '127.0.0.1' || from === '::1';
+  if (!local && away.get(from) > Date.now()) { res.writeHead(404, quiet); return res.end(); }
+  if (url.pathname === '/api/echo/bye') {
+    if (req.method === 'POST' && !local) {
+      if (away.size > 2000) away.clear();
+      away.set(from, Date.now() + AWAY_MS);
+    }
+    req.resume();
+    res.writeHead(req.method === 'POST' ? 200 : 404, { ...quiet, 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(req.method === 'POST' ? '{}' : '');
+  }
   const host = String(req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
   const here = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
   if (host && !ours(host) && /^[0-9.]+$/.test(here)) {
